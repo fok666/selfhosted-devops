@@ -226,8 +226,8 @@ docker_image = "fok666/github-runner:2.321.0-full"  # Pinned version + profile
 
 You can stitch together a custom `Dockerfile` (choosing your runner, base OS, target architectures, and modular DevOps tools) using the project's GitHub Pages app:
 
-- **Live Builder:** `https://fok666.github.io/selfhosted-devops/` (source in [`site/`](site/))
-- **Local Preview:** Open `site/index.html` via any local static server (e.g., `python3 -m http.server -d site 8080`)
+- **Live Builder:** `https://fok666.github.io/selfhosted-devops/` (source in [`docs/`](docs/))
+- **Local Preview:** Open `docs/index.html` via any local static server (e.g., `python3 -m http.server -d docs 8080`)
 - **Output:** Generates a self-contained BuildKit `Dockerfile` along with ready-to-run `docker build` / `docker buildx`, `docker run`, and Terraform `runner_docker_image` snippets.
 
 ### Building Custom Variants
