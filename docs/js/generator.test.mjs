@@ -14,6 +14,8 @@ import {
   sanitizeAptPackages,
   sanitizeTag
 } from './generator.js';
+import { highlightCode } from './highlight.js';
+import { validateConfig } from './validator.js';
 import { createZip } from './zip.js';
 
 test('resolveComponents includes required dependencies and preserves catalog order', () => {
@@ -228,6 +230,78 @@ test('generateStackBundleFiles and createZip build a valid PKZIP archive with al
   for (const name of names) {
     assert.ok(ascii.includes(name), `ZIP archive should contain ${name}`);
   }
+});
+
+test('highlightCode escapes HTML and emits syntax tokens for all 4 languages', () => {
+  const dfHtml = highlightCode('# comment\nFROM ubuntu:24.04\nRUN echo "<script>" --flag $VAR', 'dockerfile');
+  assert.doesNotMatch(dfHtml, /<script>/);
+  assert.match(dfHtml, /&lt;script&gt;/);
+  assert.match(dfHtml, /<span class="hl-comment"># comment<\/span>/);
+  assert.match(dfHtml, /<span class="hl-keyword">FROM<\/span>/);
+  assert.match(dfHtml, /<span class="hl-var">\$VAR<\/span>/);
+
+  const hclHtml = highlightCode('github_token = "<REPLACE_WITH_GITHUB_TOKEN>" # secret\nuse_spot_instances = true', 'hcl');
+  assert.match(hclHtml, /<span class="hl-key">github_token<\/span>/);
+  assert.match(hclHtml, /<span class="hl-placeholder">"&lt;REPLACE_WITH_GITHUB_TOKEN&gt;"<\/span>/);
+  assert.match(hclHtml, /<span class="hl-bool">true<\/span>/);
+
+  const yamlHtml = highlightCode('name: Build\nimage: ${{ env.REGISTRY }}', 'yaml');
+  assert.match(yamlHtml, /<span class="hl-key">name<\/span>/);
+  assert.match(yamlHtml, /<span class="hl-var">\$\{\{ env\.REGISTRY \}\}<\/span>/);
+
+  const bashHtml = highlightCode('docker build --platform linux/amd64 -t app:v1 .', 'bash');
+  assert.match(bashHtml, /<span class="hl-keyword">docker<\/span>/);
+  assert.match(bashHtml, /<span class="hl-flag">--platform<\/span>/);
+});
+
+test('validateConfig reports error modes for insecure/risky options and passes hardened config', () => {
+  const risky = validateConfig({
+    runner: 'github-runner',
+    nonRoot: false,
+    ephemeral: false,
+    pinVersions: false,
+    imageTag: 'latest',
+    extraAptPackages: 'make;rm -rf /',
+    components: ['docker-cli'],
+    infra: {
+      cloud: 'aws',
+      tier: 'production',
+      useSpot: true,
+      privateNetwork: false,
+      centralizedLogging: false
+    }
+  });
+  assert.equal(risky.status, 'error');
+  const ids = risky.findings.map((f) => f.id);
+  for (const expectedId of ['INPUT-001', 'SEC-001', 'NET-001', 'SEC-002', 'SEC-003', 'SEC-004', 'SEC-005', 'OPS-001', 'OPS-002', 'OPS-003']) {
+    assert.ok(ids.includes(expectedId), `Expected finding ${expectedId}`);
+  }
+  for (const finding of risky.findings) {
+    assert.ok(finding.errorMode && finding.errorMode.length > 20, `Finding ${finding.id} must describe errorMode`);
+    assert.ok(finding.remediation && finding.remediation.length > 10, `Finding ${finding.id} must include remediation`);
+    assert.match(finding.refUrl, /^https:\/\/.+/);
+  }
+
+  const hardened = validateConfig({
+    runner: 'github-runner',
+    nonRoot: true,
+    ephemeral: true,
+    pinVersions: true,
+    imageTag: 'devsecops-v1',
+    platforms: ['linux/amd64'],
+    components: ['podman', 'trivy'],
+    infra: {
+      cloud: 'aws',
+      tier: 'production',
+      useSpot: true,
+      privateNetwork: true,
+      centralizedLogging: true
+    }
+  });
+  assert.equal(hardened.status, 'pass');
+  assert.equal(hardened.counts.error, 0);
+  assert.equal(hardened.counts.warning, 0);
+  assert.equal(hardened.findings.length, 0);
 });
 
 test('every catalog option includes a documented best-practice reference', () => {

@@ -290,6 +290,19 @@
 
     <!-- RIGHT COLUMN: OUTPUTS -->
     <aside class="output-column" aria-label="Generated Outputs">
+      <section class="verify-card" aria-label="Stack Verification">
+        <details id="verify-details" open>
+          <summary class="verify-summary">
+            <span class="verify-title-group">
+              <span class="verify-title">Stack Verification &amp; Error Modes</span>
+              <span id="verify-status-pill" class="verify-pill verify-pill-pass">Verified</span>
+            </span>
+            <span id="verify-counts" class="verify-counts"></span>
+          </summary>
+          <div id="verify-list" class="verify-list"></div>
+        </details>
+      </section>
+
       <div class="output-card">
         <div class="tabs" role="tablist">
           <button id="tab-btn-dockerfile" class="tab active" role="tab" aria-selected="true" aria-controls="tab-dockerfile" data-tab="dockerfile" type="button">Dockerfile</button>
