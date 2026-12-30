@@ -162,6 +162,13 @@ for A in $(seq 1 $AGENT_COUNT); do
     docker rm -f "$CONTAINER_NAME" > /dev/null 2>&1 || true
   fi
   
+  AGENT_MONITORING_PORT=""
+  if [ "$ENABLE_MONITORING" = "true" ]; then
+    AGENT_METRICS_PORT=$((METRICS_PORT + A - 1))
+    AGENT_MONITORING_PORT="-p $AGENT_METRICS_PORT:$METRICS_PORT"
+    echo "  Exposing metrics on host port $AGENT_METRICS_PORT"
+  fi
+  
   docker run -d \
     --name "$CONTAINER_NAME" \
     --restart unless-stopped \
@@ -175,7 +182,7 @@ for A in $(seq 1 $AGENT_COUNT); do
     $MONITORING_ENV_VARS \
     -v /var/run/docker.sock:/var/run/docker.sock \
     -v "$WORK_DIR":/_work \
-    $MONITORING_PORT \
+    $AGENT_MONITORING_PORT \
     --privileged \
     fok666/azuredevops:latest
   
@@ -213,18 +220,24 @@ AGENT_STOP_SCRIPT
 
 chmod +x /usr/local/bin/stop_azdevops_agent.sh
 
-# Create EC2 Spot Termination monitor
+# Create EC2 Spot Termination monitor (IMDSv2-compatible)
 echo "Creating spot termination monitor..."
 cat > /usr/local/bin/ec2_monitor.sh << 'EC2_MONITOR_SCRIPT'
 #!/bin/bash
 # Monitor EC2 Instance Metadata for spot instance termination
 
+TOKEN_ENDPOINT="http://169.254.169.254/latest/api/token"
 METADATA_ENDPOINT="http://169.254.169.254/latest/meta-data/spot/instance-action"
 LOG_FILE="/var/log/ec2_monitor.log"
 
 while true; do
-  # Check for spot termination notice
-  HTTP_CODE=$(curl -s -o /tmp/spot-action.json -w "%%{http_code}" "$METADATA_ENDPOINT" 2>/dev/null)
+  # Obtain IMDSv2 session token (falls back to IMDSv1 if disabled)
+  TOKEN=$(curl -s -f -X PUT "$TOKEN_ENDPOINT" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600" 2>/dev/null || echo "")
+  if [ -n "$TOKEN" ]; then
+    HTTP_CODE=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" -o /tmp/spot-action.json -w "%%{http_code}" "$METADATA_ENDPOINT" 2>/dev/null)
+  else
+    HTTP_CODE=$(curl -s -o /tmp/spot-action.json -w "%%{http_code}" "$METADATA_ENDPOINT" 2>/dev/null)
+  fi
   
   if [ "$HTTP_CODE" == "200" ]; then
     echo "[$(date)] Spot termination notice received!" | tee -a "$LOG_FILE"
@@ -282,12 +295,6 @@ RestartSec=10
 [Install]
 WantedBy=multi-user.target
 EC2_MONITOR_SERVICE
-
-# Setup cron for monitoring (backup)
-echo "Setting up cron job..."
-cat > /etc/cron.d/ec2-monitor << 'CRON_MONITOR'
-*/1 * * * * root /usr/local/bin/ec2_monitor.sh >> /var/log/ec2_monitor.log 2>&1
-CRON_MONITOR
 
 # Reload systemd
 echo "Reloading systemd..."

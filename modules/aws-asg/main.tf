@@ -45,7 +45,7 @@ resource "aws_security_group" "runner" {
   dynamic "ingress" {
     for_each = length(var.ingress_cidr_blocks) > 0 ? [1] : []
     content {
-      from_port   = 0
+      from_port   = 22
       to_port     = 22
       protocol    = "tcp"
       cidr_blocks = var.ingress_cidr_blocks
@@ -96,6 +96,39 @@ resource "aws_iam_role" "runner" {
 resource "aws_iam_role_policy_attachment" "ssm" {
   role       = aws_iam_role.runner.name
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
+# Attach CloudWatch Agent policy when centralized logging is enabled
+resource "aws_iam_role_policy_attachment" "cloudwatch" {
+  count      = var.enable_cloudwatch_logs ? 1 : 0
+  role       = aws_iam_role.runner.name
+  policy_arn = "arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy"
+}
+
+# Attach S3 cache bucket policy when distributed caching is enabled
+resource "aws_iam_role_policy" "s3_cache" {
+  count = var.cache_s3_bucket_name != "" ? 1 : 0
+  name  = "${var.name_prefix}-s3-cache"
+  role  = aws_iam_role.runner.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "s3:GetObject",
+          "s3:PutObject",
+          "s3:DeleteObject",
+          "s3:ListBucket"
+        ]
+        Resource = [
+          "arn:aws:s3:::${var.cache_s3_bucket_name}",
+          "arn:aws:s3:::${var.cache_s3_bucket_name}/*"
+        ]
+      }
+    ]
+  })
 }
 
 # Instance profile

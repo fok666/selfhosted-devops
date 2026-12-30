@@ -143,8 +143,9 @@ write_files:
         
         # Add monitoring configuration if enabled
         if [ "$ENABLE_MONITORING" = "true" ]; then
-          echo "  Enabling metrics on port $METRICS_PORT"
-          DOCKER_ARGS+=(-p "$METRICS_PORT:$METRICS_PORT")
+          RUNNER_METRICS_PORT=$((METRICS_PORT + R - 1))
+          echo "  Enabling metrics on port $RUNNER_METRICS_PORT"
+          DOCKER_ARGS+=(-p "$RUNNER_METRICS_PORT:$METRICS_PORT")
         fi
         
         DOCKER_ARGS+=(
@@ -171,50 +172,19 @@ write_files:
       
       ENABLE_LOGGING="${enable_centralized_logging}"
       WORKSPACE_ID="${log_analytics_workspace_id}"
-      WORKSPACE_KEY="${log_analytics_workspace_key}"
       
       if [ "$ENABLE_LOGGING" != "true" ]; then
         echo "Centralized logging is disabled"
         exit 0
       fi
       
-      echo "Configuring Azure Log Analytics integration..."
-      
-      # Download and install OMS agent
-      wget https://raw.githubusercontent.com/Microsoft/OMS-Agent-for-Linux/master/installer/scripts/onboard_agent.sh
-      chmod +x onboard_agent.sh
-      
-      # Extract workspace ID from full resource ID if needed
-      if [[ "$WORKSPACE_ID" == /subscriptions/* ]]; then
-        WORKSPACE_ID=$(basename "$WORKSPACE_ID")
-      fi
-      
-      # Install and onboard the agent
-      ./onboard_agent.sh -w "$WORKSPACE_ID" -s "$WORKSPACE_KEY" -d opinsights.azure.com
-      
-      # Configure custom log collection for runner logs
-      cat > /etc/opt/microsoft/omsagent/$WORKSPACE_ID/conf/omsagent.d/github-runner.conf << 'LOGEOF'
-<source>
-  type tail
-  path /var/log/github-runner-init.log
-  pos_file /var/opt/microsoft/omsagent/state/github-runner-init.pos
-  tag oms.github.runner.init
-  format none
-</source>
-
-<source>
-  type tail
-  path /var/log/vmss_monitor.log
-  pos_file /var/opt/microsoft/omsagent/state/vmss-monitor.pos
-  tag oms.github.runner.monitor
-  format none
-</source>
-LOGEOF
-      
-      # Restart OMS agent
-      /opt/microsoft/omsagent/bin/service_control restart "$WORKSPACE_ID"
-      
-      echo "Azure Log Analytics configured successfully"
+      echo "Centralized logging enabled (workspace: $WORKSPACE_ID)."
+      echo "Logs are collected via the Azure Monitor Agent (AMA) VMSS extension."
+      echo "Ensure a Data Collection Rule (DCR) is associated with this VMSS to collect:"
+      echo "  - /var/log/github-runner-init.log"
+      echo "  - /var/log/vmss_monitor.log"
+      touch /var/log/github-runner-init.log /var/log/vmss_monitor.log
+      chmod 0644 /var/log/github-runner-init.log /var/log/vmss_monitor.log
 
 runcmd:
   # Start and enable Docker

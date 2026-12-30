@@ -164,3 +164,9 @@ variable "source_image_reference" {
     version   = "latest"
   }
 }
+
+variable "enable_azure_monitor_agent" {
+  description = "Install the Azure Monitor Agent (AMA) VMSS extension for centralized logging"
+  type        = bool
+  default     = false
+}

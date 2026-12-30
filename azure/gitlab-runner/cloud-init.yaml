@@ -157,8 +157,9 @@ write_files:
         
         # Add monitoring configuration if enabled
         if [ "$ENABLE_MONITORING" = "true" ]; then
-          echo "  Enabling Prometheus metrics on port $${METRICS_PORT}..."
-          DOCKER_ARGS+=(-p "$${METRICS_PORT}:9252")
+          RUNNER_METRICS_PORT=$((METRICS_PORT + R - 1))
+          echo "  Enabling Prometheus metrics on port $${RUNNER_METRICS_PORT}..."
+          DOCKER_ARGS+=(-p "$${RUNNER_METRICS_PORT}:9252")
         fi
         
         # Add volume mounts and finish
@@ -185,23 +186,26 @@ write_files:
         for R in $(seq 1 $RUNNER_COUNT); do
           CONFIG_DIR="/mnt/gitlab-runner$R/config"
           CONFIG_FILE="$CONFIG_DIR/config.toml"
+          CONTAINER_NAME="gitlab-runner-$R"
           
           # Wait for config file to be created by runner registration
           sleep 5
           
           if [ -f "$CONFIG_FILE" ]; then
-            # Append cache configuration to config.toml
-            cat >> "$${CONFIG_FILE}" << CACHEEOF
-
-[[runners.cache]]
-  Type = "$${CACHE_TYPE}"
-  Shared = $${CACHE_SHARED}
-  [runners.cache.azure]
-    AccountName = "$${CACHE_STORAGE_ACCOUNT}"
-    ContainerName = "$${CACHE_CONTAINER}"
-    StorageDomain = "blob.core.windows.net"
-CACHEEOF
+            # Append cache configuration under [[runners]] in config.toml
+            {
+              echo ""
+              echo "  [runners.cache]"
+              echo "    Type = \"$${CACHE_TYPE}\""
+              echo "    Shared = $${CACHE_SHARED}"
+              echo "    [runners.cache.azure]"
+              echo "      AccountName = \"$${CACHE_STORAGE_ACCOUNT}\""
+              echo "      ContainerName = \"$${CACHE_CONTAINER}\""
+              echo "      StorageDomain = \"blob.core.windows.net\""
+            } >> "$${CONFIG_FILE}"
             echo "  Cache configuration added to $${CONFIG_FILE}"
+            docker restart "$CONTAINER_NAME" > /dev/null 2>&1 || true
+            echo "  Restarted $CONTAINER_NAME to apply cache configuration"
           fi
         done
       fi
@@ -214,46 +218,19 @@ CACHEEOF
       
       ENABLE_LOGGING="${enable_centralized_logging}"
       WORKSPACE_ID="${log_analytics_workspace_id}"
-      WORKSPACE_KEY="${log_analytics_workspace_key}"
       
       if [ "$ENABLE_LOGGING" != "true" ]; then
         echo "Centralized logging not enabled, skipping..."
         exit 0
       fi
       
-      if [ -z "$WORKSPACE_ID" ] || [ -z "$WORKSPACE_KEY" ]; then
-        echo "Warning: Log Analytics credentials not provided, skipping logging configuration"
-        exit 0
-      fi
-      
-      echo "Installing Azure Monitor Agent..."
-      
-      # Download and install OMS Agent for Linux
-      wget -q https://raw.githubusercontent.com/Microsoft/OMS-Agent-for-Linux/master/installer/scripts/onboard_agent.sh
-      
-      # Extract workspace ID from full resource ID
-      WORKSPACE_ID_SHORT=$(echo "$WORKSPACE_ID" | rev | cut -d'/' -f1 | rev)
-      
-      # Install and configure agent
-      sh onboard_agent.sh -w "$WORKSPACE_ID_SHORT" -s "$WORKSPACE_KEY" -d opinsights.azure.com
-      
-      echo "Configuring log collection..."
-      
-      # Configure custom log collection for GitLab runners
-      cat > /etc/opt/microsoft/omsagent/"$WORKSPACE_ID_SHORT"/conf/omsagent.d/gitlab-runner.conf << 'LOGEOF'
-<source>
-  type tail
-  path /var/log/gitlab-runner-init.log,/var/log/vmss_monitor.log,/var/log/docker.log
-  pos_file /var/opt/microsoft/omsagent/state/gitlab-runner.pos
-  tag oms.gitlab.runner
-  format none
-</source>
-LOGEOF
-      
-      # Restart OMS agent
-      /opt/microsoft/omsagent/bin/service_control restart "$WORKSPACE_ID_SHORT"
-      
-      echo "Azure Monitor Agent configured successfully!"
+      echo "Centralized logging enabled (workspace: $WORKSPACE_ID)."
+      echo "Logs are collected via the Azure Monitor Agent (AMA) VMSS extension."
+      echo "Ensure a Data Collection Rule (DCR) is associated with this VMSS to collect:"
+      echo "  - /var/log/gitlab-runner-init.log"
+      echo "  - /var/log/vmss_monitor.log"
+      touch /var/log/gitlab-runner-init.log /var/log/vmss_monitor.log
+      chmod 0644 /var/log/gitlab-runner-init.log /var/log/vmss_monitor.log
 
 
 runcmd:
