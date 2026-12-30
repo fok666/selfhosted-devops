@@ -676,3 +676,297 @@ export function generateTerraformStack(inputConfig) {
     cost
   };
 }
+
+/**
+ * Generate a ready-to-commit CI/CD supply-chain pipeline (Buildx multi-arch,
+ * Trivy CVE scan, Syft SPDX SBOM, Cosign keyless signing, weekly patch rebuilds)
+ * tailored to the selected runner platform.
+ */
+export function generateCiPipeline(inputConfig) {
+  const cfg = normalizeConfig(inputConfig);
+  const runnerMeta = RUNNERS[cfg.runner];
+  const platformsCsv = cfg.platforms.join(',');
+  const imageName = runnerMeta.defaultImageName;
+  const tag = cfg.imageTag;
+
+  if (cfg.runner === 'github-runner') {
+    const filename = '.github/workflows/build-runner-image.yml';
+    const content = `name: Build, Scan & Sign Custom Runner Image
+
+on:
+  push:
+    branches: [main]
+    paths: ['Dockerfile', '.github/workflows/build-runner-image.yml']
+  schedule:
+    # Weekly rebuild to pick up upstream OS & CVE patches
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+  security-events: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: \${{ github.repository_owner }}/${imageName}
+
+jobs:
+  build-scan-sign:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: \${{ env.REGISTRY }}
+          username: \${{ github.actor }}
+          password: \${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push multi-arch runner image
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: ${platformsCsv}
+          push: true
+          tags: |
+            \${{ env.REGISTRY }}/\${{ env.IMAGE_NAME }}:${tag}
+            \${{ env.REGISTRY }}/\${{ env.IMAGE_NAME }}:\${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Scan image for HIGH/CRITICAL CVEs (Trivy)
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: \${{ env.REGISTRY }}/\${{ env.IMAGE_NAME }}@\${{ steps.build.outputs.digest }}
+          format: sarif
+          output: trivy-results.sarif
+          severity: CRITICAL,HIGH
+          exit-code: '1'
+
+      - name: Upload Trivy SARIF report
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-results.sarif
+
+      - name: Generate SPDX SBOM (Syft)
+        uses: anchore/sbom-action@v0
+        with:
+          image: \${{ env.REGISTRY }}/\${{ env.IMAGE_NAME }}@\${{ steps.build.outputs.digest }}
+          format: spdx-json
+          output-file: runner-sbom.spdx.json
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: Sign image digest with keyless OIDC (Cosign)
+        run: |
+          cosign sign --yes "\${REGISTRY}/\${IMAGE_NAME}@\${{ steps.build.outputs.digest }}"
+`;
+    return { filename, platformLabel: 'GitHub Actions', content };
+  }
+
+  if (cfg.runner === 'gitlab-runner') {
+    const filename = '.gitlab-ci.yml';
+    const content = `# Build, Scan & Sign Custom Runner Image (GitLab CI)
+# Configure a weekly Pipeline Schedule (e.g. Mondays 04:00 UTC) for automated OS/CVE patching.
+
+stages:
+  - build
+  - security
+  - sign
+
+variables:
+  IMAGE_REF: "$CI_REGISTRY_IMAGE/${imageName}:${tag}"
+  PLATFORMS: "${platformsCsv}"
+
+build-runner-image:
+  stage: build
+  image: docker:27-cli
+  services:
+    - docker:27-dind
+  before_script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+    - docker buildx create --use --name runner-builder || docker buildx use runner-builder
+  script:
+    - |
+      docker buildx build \\
+        --platform "$PLATFORMS" \\
+        --tag "$IMAGE_REF" \\
+        --tag "$CI_REGISTRY_IMAGE/${imageName}:$CI_COMMIT_SHORT_SHA" \\
+        --metadata-file metadata.json \\
+        --push .
+  artifacts:
+    paths:
+      - metadata.json
+
+trivy-cve-scan:
+  stage: security
+  image:
+    name: aquasec/trivy:latest
+    entrypoint: [""]
+  needs: ["build-runner-image"]
+  script:
+    - trivy image --exit-code 1 --severity CRITICAL,HIGH "$IMAGE_REF"
+
+syft-sbom:
+  stage: security
+  image:
+    name: anchore/syft:latest
+    entrypoint: [""]
+  needs: ["build-runner-image"]
+  script:
+    - syft "$IMAGE_REF" -o spdx-json=runner-sbom.spdx.json
+  artifacts:
+    paths:
+      - runner-sbom.spdx.json
+
+cosign-sign:
+  stage: sign
+  image: gcr.io/projectsigstore/cosign:v2.4.3
+  needs: ["build-runner-image", "trivy-cve-scan"]
+  id_tokens:
+    SIGSTORE_ID_TOKEN:
+      aud: sigstore
+  script:
+    - cosign sign --yes "$IMAGE_REF"
+`;
+    return { filename, platformLabel: 'GitLab CI', content };
+  }
+
+  // azure-devops-agent
+  const filename = 'azure-pipelines.yml';
+  const content = `# Build, Scan & Sign Custom Runner Image (Azure Pipelines)
+trigger:
+  branches:
+    include: [main]
+  paths:
+    include: [Dockerfile, azure-pipelines.yml]
+
+schedules:
+  - cron: '0 4 * * 1'
+    displayName: Weekly OS & CVE patch rebuild
+    branches:
+      include: [main]
+    always: true
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  ACR_SERVICE_CONNECTION: '<YOUR_ACR_SERVICE_CONNECTION>'
+  IMAGE_REPO: '<your-acr>.azurecr.io/${imageName}'
+  IMAGE_TAG: '${tag}'
+  PLATFORMS: '${platformsCsv}'
+
+stages:
+  - stage: BuildScanSign
+    displayName: Build, Scan & Sign Runner Image
+    jobs:
+      - job: BuildAndVerify
+        steps:
+          - task: Docker@2
+            displayName: Login to Container Registry
+            inputs:
+              command: login
+              containerRegistry: $(ACR_SERVICE_CONNECTION)
+
+          - script: |
+              docker run --privileged --rm tonistiigi/binfmt --install all
+              docker buildx create --use --name runner-builder || docker buildx use runner-builder
+              docker buildx build \\
+                --platform "$(PLATFORMS)" \\
+                -t "$(IMAGE_REPO):$(IMAGE_TAG)" \\
+                -t "$(IMAGE_REPO):$(Build.SourceVersion)" \\
+                --push .
+            displayName: Build & push multi-arch image
+
+          - script: |
+              curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
+              trivy image --exit-code 1 --severity CRITICAL,HIGH "$(IMAGE_REPO):$(IMAGE_TAG)"
+            displayName: Scan image with Trivy
+
+          - script: |
+              curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin
+              syft "$(IMAGE_REPO):$(IMAGE_TAG)" -o spdx-json=$(Build.ArtifactStagingDirectory)/runner-sbom.spdx.json
+            displayName: Generate SPDX SBOM (Syft)
+
+          - task: PublishBuildArtifacts@1
+            inputs:
+              PathtoPublish: $(Build.ArtifactStagingDirectory)/runner-sbom.spdx.json
+              ArtifactName: sbom
+
+          - script: |
+              curl -fsSL https://github.com/sigstore/cosign/releases/latest/download/cosign-linux-amd64 -o /usr/local/bin/cosign
+              chmod +x /usr/local/bin/cosign
+              cosign sign --yes "$(IMAGE_REPO):$(IMAGE_TAG)"
+            displayName: Sign image with Cosign
+`;
+  return { filename, platformLabel: 'Azure Pipelines', content };
+}
+
+/**
+ * Generate all files for a complete downloadable DevSecOps stack bundle (.zip).
+ */
+export function generateStackBundleFiles(inputConfig) {
+  const cfg = normalizeConfig(inputConfig);
+  const runnerMeta = RUNNERS[cfg.runner];
+  const dockerfile = generateDockerfile(cfg);
+  const commands = generateCommands(cfg);
+  const tfStack = generateTerraformStack(cfg);
+  const ci = generateCiPipeline(cfg);
+
+  const readme = `# Self-Hosted DevSecOps Runner Stack
+
+Generated by the [Self-Hosted DevOps Stack Builder](https://${REPO_OWNER}.github.io/${REPO_NAME}/).
+
+## Stack Summary
+
+- **Runner Platform:** ${runnerMeta.name} (\`${cfg.runner}\`)
+- **Base OS:** \`${cfg.baseImage}\`
+- **Target Platforms:** \`${cfg.platforms.join(', ')}\`
+- **Components (${cfg.components.length}):** ${cfg.components.length ? cfg.components.join(', ') : 'minimal'}
+- **Hardening:** non-root=\`${cfg.nonRoot}\`, ephemeral=\`${cfg.ephemeral}\`, pinned-versions=\`${cfg.pinVersions}\`
+- **Cloud Target:** \`${tfStack.directory}\` (\`${tfStack.cost.instanceType}\`, ${tfStack.cost.spotLabel}, est. ~$${tfStack.cost.low}-$${tfStack.cost.high}/mo)
+
+## Included Files
+
+1. \`Dockerfile\` — Self-contained BuildKit runner image
+2. \`${tfStack.directory}/terraform.tfvars\` — Ready-to-use Terraform variables
+3. \`${ci.filename}\` — Automated ${ci.platformLabel} build, Trivy CVE scan, Syft SBOM & Cosign signing pipeline
+
+## Quick Start
+
+### 1. Build the runner image locally (or commit \`${ci.filename}\`)
+
+\`\`\`bash
+${commands.buildCmd}
+\`\`\`
+
+### 2. Deploy infrastructure with Terraform
+
+Clone [\`${REPO_OWNER}/${REPO_NAME}\`](https://github.com/${REPO_OWNER}/${REPO_NAME}), copy \`${tfStack.directory}/terraform.tfvars\` into the matching directory, replace placeholder tokens (or pass them via \`TF_VAR_*\`), and run:
+
+\`\`\`bash
+${tfStack.deployCmd}
+\`\`\`
+`;
+
+  return [
+    { name: 'Dockerfile', content: dockerfile },
+    { name: `${tfStack.directory}/terraform.tfvars`, content: tfStack.tfvars },
+    { name: ci.filename, content: ci.content },
+    { name: 'README.md', content: readme }
+  ];
+}
