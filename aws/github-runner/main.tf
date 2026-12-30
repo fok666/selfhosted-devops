@@ -4,7 +4,7 @@ terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 6.27"
+      version = "~> 6.75"
     }
   }
 }
@@ -26,7 +26,7 @@ locals {
     runner_labels       = var.runner_labels
     runner_count        = var.runner_count_per_instance
     docker_image        = var.docker_image
-    runner_docker_image = "fok666/github-runner:latest"
+    runner_docker_image = var.docker_image
 
     # Production Features - Distributed Caching
     enable_distributed_cache = var.enable_distributed_cache

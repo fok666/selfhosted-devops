@@ -159,7 +159,7 @@ variable "source_image_reference" {
   })
   default = {
     publisher = "Canonical"
-    offer     = "ubuntu-24_04-lts"
+    offer     = "ubuntu-26_04-lts"
     sku       = "server"
     version   = "latest"
   }

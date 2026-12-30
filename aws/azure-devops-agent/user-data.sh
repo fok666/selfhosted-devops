@@ -81,6 +81,7 @@ AZP_TOKEN="${azp_token}"
 AZP_POOL="${azp_pool}"
 AZP_AGENT_NAME_PREFIX="${azp_agent_name}"
 AGENT_COUNT="${agent_count}"
+DOCKER_IMAGE="${docker_image}"
 
 # Production Features Configuration
 ENABLE_CACHE="${enable_distributed_cache}"
@@ -184,7 +185,7 @@ for A in $(seq 1 $AGENT_COUNT); do
     -v "$WORK_DIR":/_work \
     $AGENT_MONITORING_PORT \
     --privileged \
-    fok666/azuredevops:latest
+    "$DOCKER_IMAGE"
   
   echo "  Container $CONTAINER_NAME started successfully"
 done
