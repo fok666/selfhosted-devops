@@ -72,8 +72,8 @@ jobs:
               const release = releases.data[0];
               console.log(`Found release: ${release.name}`);
               
-              // Add additional information to release notes
-              const additionalNotes = `
+            const baseUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/blob/v${version}`;
+            const additionalNotes = `
             
             ## 🚀 Deployment Information
             
@@ -106,9 +106,9 @@ jobs:
             - Tests completed successfully
             
             ### 📚 Documentation
-            - [Quickstart Guide](https://github.com/${context.repo.owner}/${context.repo.repo}/blob/v${version}/QUICKSTART.md)
-            - [Security Guide](https://github.com/${context.repo.owner}/${context.repo.repo}/blob/v${version}/SECURITY.md)
-            - [Testing Guide](https://github.com/${context.repo.owner}/${context.repo.repo}/blob/v${version}/TESTING_GUIDE.md)
+            - [Quickstart Guide](${baseUrl}/QUICKSTART.md)
+            - [Security Guide](${baseUrl}/SECURITY.md)
+            - [Testing Guide](${baseUrl}/TESTING_GUIDE.md)
             
             ---
             *Released via GitHub Actions on ${new Date().toISOString()}*
@@ -134,9 +134,11 @@ jobs:
           echo "- **Tag:** ${{ github.ref }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Commit:** ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
+          VERSION="${{ steps.version.outputs.version }}"
+          REPO_URL="https://github.com/${{ github.repository }}"
           echo "### 🔗 Links" >> $GITHUB_STEP_SUMMARY
-          echo "- [Release Notes](https://github.com/${{ github.repository }}/releases/tag/v${{ steps.version.outputs.version }})" >> $GITHUB_STEP_SUMMARY
-          echo "- [Deployment Guide](https://github.com/${{ github.repository }}/blob/v${{ steps.version.outputs.version }}/QUICKSTART.md)" >> $GITHUB_STEP_SUMMARY
+          echo "- [Release Notes](${REPO_URL}/releases/tag/v${VERSION})" >> $GITHUB_STEP_SUMMARY
+          echo "- [Deployment Guide](${REPO_URL}/blob/v${VERSION}/QUICKSTART.md)" >> $GITHUB_STEP_SUMMARY
 
   validate-release:
     name: Validate Release Artifacts
@@ -163,7 +165,7 @@ jobs:
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v4
         with:
-          terraform_version: ~1.9.0
+          terraform_version: ~1.17.0
 
       - name: Validate Terraform Configuration
         run: |
@@ -209,7 +211,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '26'
 
       - name: Install conventional-changelog
         run: npm install -g conventional-changelog-cli
@@ -261,12 +263,14 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "All validation checks passed!" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
+          VERSION="${{ needs.prepare-release.outputs.version }}"
+          REPO_URL="https://github.com/${{ github.repository }}"
           echo "#### Next Steps:" >> $GITHUB_STEP_SUMMARY
-          echo "1. Review the [release notes](https://github.com/${{ github.repository }}/releases/tag/v${{ needs.prepare-release.outputs.version }})" >> $GITHUB_STEP_SUMMARY
+          echo "1. Review the [release notes](${REPO_URL}/releases/tag/v${VERSION})" >> $GITHUB_STEP_SUMMARY
           echo "2. Review and merge the CHANGELOG PR" >> $GITHUB_STEP_SUMMARY
           echo "3. Deploy using the instructions in the release notes" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "#### 📚 Documentation:" >> $GITHUB_STEP_SUMMARY
-          echo "- [Quickstart](https://github.com/${{ github.repository }}/blob/v${{ needs.prepare-release.outputs.version }}/QUICKSTART.md)" >> $GITHUB_STEP_SUMMARY
-          echo "- [Security](https://github.com/${{ github.repository }}/blob/v${{ needs.prepare-release.outputs.version }}/SECURITY.md)" >> $GITHUB_STEP_SUMMARY
-          echo "- [Testing](https://github.com/${{ github.repository }}/blob/v${{ needs.prepare-release.outputs.version }}/TESTING_GUIDE.md)" >> $GITHUB_STEP_SUMMARY
+          echo "- [Quickstart](${REPO_URL}/blob/v${VERSION}/QUICKSTART.md)" >> $GITHUB_STEP_SUMMARY
+          echo "- [Security](${REPO_URL}/blob/v${VERSION}/SECURITY.md)" >> $GITHUB_STEP_SUMMARY
+          echo "- [Testing](${REPO_URL}/blob/v${VERSION}/TESTING_GUIDE.md)" >> $GITHUB_STEP_SUMMARY

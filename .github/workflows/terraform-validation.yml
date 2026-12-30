@@ -2,14 +2,14 @@ name: Terraform Validation
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [main, develop]
     paths-ignore:
       - '**.md'
       - 'docs/**'
       - 'LICENSE'
       - '.gitignore'
   pull_request:
-    branches: [ main, develop ]
+    branches: [main, develop]
     paths-ignore:
       - '**.md'
       - 'docs/**'
@@ -46,13 +46,12 @@ jobs:
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v4
         with:
-          terraform_version: ~1.9.0
+          terraform_version: ~1.17.0
 
       - name: Terraform Format Check
         id: fmt
         run: terraform fmt -check
         working-directory: ${{ matrix.terraform-dir }}
-        continue-on-error: true
 
       - name: Terraform Init
         id: init
@@ -65,7 +64,9 @@ jobs:
         working-directory: ${{ matrix.terraform-dir }}
 
       - name: Comment PR (if applicable)
-        if: github.event_name == 'pull_request' && (steps.fmt.outcome == 'failure' || steps.validate.outcome == 'failure')
+        if: >-
+          github.event_name == 'pull_request' &&
+          (steps.fmt.outcome == 'failure' || steps.validate.outcome == 'failure')
         uses: actions/github-script@v9
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -119,7 +120,7 @@ jobs:
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v4
         with:
-          terraform_version: ~1.9.0
+          terraform_version: ~1.17.0
 
       - name: Terraform Init
         run: terraform init -backend=false
@@ -212,7 +213,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Run Trivy for Terraform
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: 'config'
           scan-ref: '.'
@@ -247,7 +248,8 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "**Note:** Documentation checks run in separate Documentation workflow" >> $GITHUB_STEP_SUMMARY
           
-          if [ "${{ needs.terraform-validation.result }}" != "success" ] || [ "${{ needs.terraform-test.result }}" != "success" ]; then
+          if [ "${{ needs.terraform-validation.result }}" != "success" ] || \
+             [ "${{ needs.terraform-test.result }}" != "success" ]; then
             echo "❌ Terraform validation or tests failed"
             exit 1
           fi
@@ -268,13 +270,13 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '26'
 
       - name: Install semantic-release
         run: |
           npm install -g \
-            semantic-release@^23.0.0 \
-            conventional-changelog-conventionalcommits@^7.0.0
+            semantic-release@^26.0.0 \
+            conventional-changelog-conventionalcommits@^8.0.0
 
       - name: Create .releaserc.json
         run: |
@@ -340,4 +342,5 @@ jobs:
           echo "✅ GitHub release published (if version bumped)" >> $GITHUB_STEP_SUMMARY
           echo "🚀 Release workflow will be triggered automatically" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Check [Releases](https://github.com/${{ github.repository }}/releases) for the new version." >> $GITHUB_STEP_SUMMARY
+          REPO_URL="https://github.com/${{ github.repository }}/releases"
+          echo "Check [Releases](${REPO_URL}) for the new version." >> $GITHUB_STEP_SUMMARY
