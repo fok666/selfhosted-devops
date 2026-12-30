@@ -25,7 +25,7 @@ export const RUNNERS = {
       { key: 'RUNNER_WORK_DIRECTORY', example: '/_work', required: false, desc: 'Working directory inside container' }
     ],
     terraformModule: 'aws/github-runner or azure/github-runner',
-    terraformVar: 'runner_docker_image',
+    terraformVar: 'docker_image',
     sizeMb: 210
   },
   'gitlab-runner': {
@@ -45,7 +45,7 @@ export const RUNNERS = {
       { key: 'RUNNER_NAME', example: 'custom-gitlab-runner', required: false, desc: 'Runner description' }
     ],
     terraformModule: 'aws/gitlab-runner or azure/gitlab-runner',
-    terraformVar: 'runner_docker_image',
+    terraformVar: 'docker_image',
     sizeMb: 120
   },
   'azure-devops-agent': {
@@ -66,7 +66,7 @@ export const RUNNERS = {
       { key: 'AZP_WORK', example: '/_work', required: false, desc: 'Agent work directory' }
     ],
     terraformModule: 'aws/azure-devops-agent or azure/azure-devops-agent',
-    terraformVar: 'runner_docker_image',
+    terraformVar: 'docker_image',
     sizeMb: 230
   }
 };
@@ -75,7 +75,7 @@ export const BASE_IMAGES = {
   'ubuntu:24.04': {
     id: 'ubuntu:24.04',
     label: 'Ubuntu 24.04 LTS (Noble)',
-    note: 'Recommended — matches project defaults, supported until 2029',
+    note: 'Recommended container base — Ubuntu 24.04 LTS, supported until 2029',
     sizeMb: 180
   },
   'ubuntu:22.04': {
@@ -150,7 +150,7 @@ RUN apt-get update \\
     sizeMb: 420,
     desc: 'Microsoft Azure command-line interface.',
     dockerfile: `# Azure CLI
-RUN curl -sL https://aka.ms/InstallAzureCLIDeb | bash \\
+RUN curl -fsSL https://aka.ms/InstallAzureCLIDeb | bash \\
     && rm -rf /var/lib/apt/lists/*`
   },
   'aws-cli': {
@@ -174,7 +174,7 @@ RUN ARCH=$([ "\${TARGETARCH}" = "arm64" ] && echo "aarch64" || echo "x86_64") \\
     desc: 'Google Cloud SDK for GCP deployments and Artifact Registry.',
     dockerfile: `# Google Cloud CLI
 RUN curl -fsSL https://packages.cloud.google.com/apt/doc/apt-key.gpg | gpg --dearmor -o /usr/share/keyrings/cloud.google.gpg \\
-    && echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main" > /etc/apt/sources.list.d/google-cloud-sdk.list \\
+    && echo "deb [arch=\${TARGETARCH} signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main" > /etc/apt/sources.list.d/google-cloud-sdk.list \\
     && apt-get update \\
     && apt-get install -y --no-install-recommends google-cloud-cli \\
     && rm -rf /var/lib/apt/lists/*`
@@ -323,8 +323,11 @@ RUN curl -fsSL https://fluxcd.io/install.sh | bash`
     category: 'shell',
     sizeMb: 220,
     desc: 'Cross-platform PowerShell 7 (multi-arch: x64 & arm64).',
-    dockerfile: `# PowerShell 7
-RUN PWSH_ARCH=$([ "\${TARGETARCH}" = "arm64" ] && echo "arm64" || echo "x64") \\
+    dockerfile: `# PowerShell 7 (includes libicu for .NET globalization on minimal bases)
+RUN apt-get update \\
+    && apt-get install -y --no-install-recommends libicu-dev \\
+    && rm -rf /var/lib/apt/lists/* \\
+    && PWSH_ARCH=$([ "\${TARGETARCH}" = "arm64" ] && echo "arm64" || echo "x64") \\
     && PWSH_VERSION=$(curl -fsSL https://api.github.com/repos/PowerShell/PowerShell/releases/latest | jq -r '.tag_name | ltrimstr("v")') \\
     && curl -fsSL "https://github.com/PowerShell/PowerShell/releases/download/v\${PWSH_VERSION}/powershell-\${PWSH_VERSION}-linux-\${PWSH_ARCH}.tar.gz" -o /tmp/powershell.tar.gz \\
     && mkdir -p /opt/microsoft/powershell/7 \\
@@ -434,8 +437,11 @@ ENV PATH="/usr/local/go/bin:\${PATH}"`
     category: 'languages',
     sizeMb: 420,
     desc: 'Microsoft .NET 8 SDK for C# / F# builds and tests.',
-    dockerfile: `# .NET 8 SDK
-RUN curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh \\
+    dockerfile: `# .NET 8 SDK (includes libicu for globalization on minimal bases)
+RUN apt-get update \\
+    && apt-get install -y --no-install-recommends libicu-dev \\
+    && rm -rf /var/lib/apt/lists/* \\
+    && curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh \\
     && chmod +x /tmp/dotnet-install.sh \\
     && /tmp/dotnet-install.sh --channel 8.0 --install-dir /usr/local/dotnet \\
     && ln -sf /usr/local/dotnet/dotnet /usr/local/bin/dotnet \\

@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  estimateSizeMb,
+  generateCommands,
+  generateDockerfile,
+  normalizeConfig,
+  resolveComponents,
+  sanitizeAptPackages,
+  sanitizeTag
+} from './generator.js';
+
+test('resolveComponents includes required dependencies and preserves catalog order', () => {
+  const resolved = resolveComponents(['az-pwsh', 'terraform']);
+  assert.ok(resolved.includes('powershell'), 'az-pwsh must pull in powershell');
+  assert.ok(resolved.includes('az-pwsh'));
+  assert.ok(resolved.includes('terraform'));
+  assert.ok(
+    resolved.indexOf('powershell') < resolved.indexOf('az-pwsh'),
+    'powershell must appear before az-pwsh'
+  );
+});
+
+test('sanitizeAptPackages keeps valid names and rejects injection payloads', () => {
+  const { valid, rejected } = sanitizeAptPackages('make, gcc;rm -rf / ripgrep $(whoami) make');
+  assert.deepEqual(valid, ['make', 'ripgrep']);
+  assert.deepEqual(rejected, ['gcc;rm', '-rf', '/', '$(whoami)']);
+});
+
+test('sanitizeTag strips unsafe characters and falls back to custom', () => {
+  assert.equal(sanitizeTag('custom-iac_1.0'), 'custom-iac_1.0');
+  assert.equal(sanitizeTag('bad tag;rm -rf /'), 'bad-tag-rm--rf--');
+  assert.equal(sanitizeTag('///'), 'custom');
+});
+
+test('generateCommands outputs docker_image Terraform variable for all runners', () => {
+  for (const runner of ['github-runner', 'gitlab-runner', 'azure-devops-agent']) {
+    const cmds = generateCommands({ runner, imageTag: 'v1' });
+    assert.match(cmds.tfSnippet, /^# Drop into .+\ndocker_image = "/m);
+    assert.doesNotMatch(cmds.tfSnippet, /runner_docker_image/);
+  }
+});
+
+test('generateDockerfile defaults TARGETARCH=amd64 and enforces least-privilege non-root', () => {
+  const df = generateDockerfile({
+    runner: 'github-runner',
+    nonRoot: true,
+    ephemeral: true,
+    components: ['docker-cli', 'powershell']
+  });
+  assert.match(df, /ARG TARGETARCH=amd64/);
+  assert.match(df, /USER runner/);
+  assert.doesNotMatch(df, /NOPASSWD:ALL/);
+  assert.match(df, /--ephemeral/);
+  assert.match(df, /libicu-dev/);
+  assert.match(df, /kill -TERM "\$\{RUNNER_PID\}"/);
+});
+
+test('gitlab-runner Dockerfile avoids exec so cleanup trap runs and handles glrt-* tokens', () => {
+  const df = generateDockerfile({ runner: 'gitlab-runner', nonRoot: true });
+  assert.doesNotMatch(df, /exec gitlab-runner run/);
+  assert.match(df, /gitlab-runner run --config "\$\{CONFIG_FILE\}" --working-directory \/builds &/);
+  assert.match(df, /glrt-\*/);
+});
+
+test('azure-devops-agent Dockerfile forwards signals and supports --once in ephemeral mode', () => {
+  const df = generateDockerfile({ runner: 'azure-devops-agent', ephemeral: true });
+  assert.match(df, /\.\/run\.sh --once &/);
+  assert.match(df, /kill -TERM "\$\{AGENT_PID\}"/);
+});
+
+test('estimateSizeMb scales with selected components and extra apt packages', () => {
+  const base = estimateSizeMb({ runner: 'github-runner', components: [] });
+  const larger = estimateSizeMb({
+    runner: 'github-runner',
+    components: ['terraform'],
+    extraAptPackages: 'ripgrep fd-find'
+  });
+  assert.ok(larger > base);
+});
+
+test('normalizeConfig falls back safely on invalid inputs', () => {
+  const cfg = normalizeConfig({ runner: 'invalid', baseImage: 'invalid', platforms: [] });
+  assert.equal(cfg.runner, 'github-runner');
+  assert.equal(cfg.baseImage, 'ubuntu:24.04');
+  assert.deepEqual(cfg.platforms, ['linux/amd64']);
+});

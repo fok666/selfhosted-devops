@@ -77,8 +77,8 @@
         </div>
         <div class="two-col">
           <div>
-            <label class="field-label">Target Platforms</label>
-            <div id="platform-list" class="stack-list"></div>
+            <span class="field-label" id="platforms-label">Target Platforms</span>
+            <div id="platform-list" class="stack-list" role="group" aria-labelledby="platforms-label"></div>
           </div>
           <div>
             <label class="field-label" for="base-image-select">Base OS Image</label>
@@ -126,7 +126,7 @@
             <input id="non-root-checkbox" type="checkbox" checked />
             <span>
               <strong>Run as non-root user (<code>runner</code>)</strong>
-              <small>Recommended security hardening (sudo enabled when needed)</small>
+              <small>Recommended least-privilege hardening (no passwordless sudo)</small>
             </span>
           </label>
           <label class="toggle-item">
@@ -144,12 +144,12 @@
     <aside class="output-column" aria-label="Generated Outputs">
       <div class="output-card">
         <div class="tabs" role="tablist">
-          <button class="tab active" role="tab" aria-selected="true" data-tab="dockerfile" type="button">Dockerfile</button>
-          <button class="tab" role="tab" aria-selected="false" data-tab="commands" type="button">Build &amp; Run</button>
+          <button id="tab-btn-dockerfile" class="tab active" role="tab" aria-selected="true" aria-controls="tab-dockerfile" data-tab="dockerfile" type="button">Dockerfile</button>
+          <button id="tab-btn-commands" class="tab" role="tab" aria-selected="false" aria-controls="tab-commands" data-tab="commands" type="button">Build &amp; Run</button>
         </div>
 
         <!-- TAB 1: DOCKERFILE -->
-        <div id="tab-dockerfile" class="tab-panel active" role="tabpanel">
+        <div id="tab-dockerfile" class="tab-panel active" role="tabpanel" aria-labelledby="tab-btn-dockerfile">
           <div class="panel-toolbar">
             <span class="file-pill">Dockerfile</span>
             <div class="toolbar-buttons">
