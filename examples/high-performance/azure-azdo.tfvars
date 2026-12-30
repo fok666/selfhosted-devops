@@ -19,9 +19,9 @@
 # REQUIRED: You MUST customize these values
 # -----------------------------------------------------------------------------
 project_name = "high-perf-azdo-agent"          # Change to your project name
-azdo_url     = "https://dev.azure.com/yourorg" # Your Azure DevOps organization URL
-azdo_token   = "xxxxx"                         # Get from Azure DevOps: User Settings > PAT
-azdo_pool    = "Default"                       # Agent pool name
+azp_url      = "https://dev.azure.com/yourorg" # Your Azure DevOps organization URL
+azp_token    = "xxxxx"                         # Get from Azure DevOps: User Settings > PAT
+azp_pool     = "Default"                       # Agent pool name
 
 # -----------------------------------------------------------------------------
 # Azure Configuration
@@ -31,7 +31,6 @@ location = "East US" # Change to your preferred region
 # -----------------------------------------------------------------------------
 # Agent Configuration
 # -----------------------------------------------------------------------------
-agent_tags = "docker,linux,azure,high-performance" # Tags for job matching
 
 # -----------------------------------------------------------------------------
 # Compute Configuration - High performance
@@ -50,7 +49,7 @@ default_instances = 5  # Normal load baseline
 # -----------------------------------------------------------------------------
 # Agent Instances per VM
 # -----------------------------------------------------------------------------
-agent_count_per_vm = 0 # 0 = auto (will use 4 for 4 vCPU)
+runner_count_per_instance = 0 # 0 = auto (will use 4 for 4 vCPU)
 
 # -----------------------------------------------------------------------------
 # Docker Configuration
@@ -72,8 +71,6 @@ os_disk_type    = "Premium_LRS" # Premium SSD for best I/O
 # -----------------------------------------------------------------------------
 # Autoscaling Thresholds - Very aggressive for performance
 # -----------------------------------------------------------------------------
-cpu_scale_out_threshold = 60 # Scale out at 60% CPU (very aggressive)
-cpu_scale_in_threshold  = 20 # Scale in at 20% CPU (very conservative)
 
 # -----------------------------------------------------------------------------
 # Tags

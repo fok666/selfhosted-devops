@@ -20,7 +20,6 @@
 project_name = "my-github-runner"   # Change to your project name
 github_url   = "https://github.com" # Or GitHub Enterprise URL
 github_token = "ghp_xxxxx"          # Get from GitHub: Settings > Developer settings > PAT
-github_scope = "repo"               # Repository or organization name
 
 # -----------------------------------------------------------------------------
 # Azure Configuration
@@ -30,7 +29,7 @@ location = "East US" # Change to your preferred region
 # -----------------------------------------------------------------------------
 # Runner Configuration
 # -----------------------------------------------------------------------------
-runner_tags = "docker,linux,azure,spot,minimal" # Tags for job matching
+runner_labels = "docker,linux,azure,spot,minimal" # Tags for job matching
 
 # -----------------------------------------------------------------------------
 # Compute Configuration - Optimized for minimum cost
@@ -49,7 +48,7 @@ default_instances = 0 # Start with zero instances
 # -----------------------------------------------------------------------------
 # Runner Instances per VM
 # -----------------------------------------------------------------------------
-runner_count_per_vm = 0 # 0 = auto (will use 2 for 2 vCPU)
+runner_count_per_instance = 0 # 0 = auto (will use 2 for 2 vCPU)
 
 # -----------------------------------------------------------------------------
 # Docker Configuration

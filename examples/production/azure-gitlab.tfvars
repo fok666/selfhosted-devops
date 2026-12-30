@@ -52,7 +52,7 @@ default_instances = 3  # Normal load baseline
 # -----------------------------------------------------------------------------
 # Runner Instances per VM
 # -----------------------------------------------------------------------------
-runner_count_per_vm = 0 # 0 = auto (will use 2 for 2 vCPU)
+runner_count_per_instance = 0 # 0 = auto (will use 2 for 2 vCPU)
 
 # -----------------------------------------------------------------------------
 # Docker Configuration
@@ -131,8 +131,6 @@ metrics_port             = 9252
 # Autoscaling Thresholds - Tuned for production
 # -----------------------------------------------------------------------------
 # Scale out more aggressively, scale in conservatively
-cpu_scale_out_threshold = 65 # Scale out at 65% CPU (more aggressive)
-cpu_scale_in_threshold  = 25 # Scale in at 25% CPU (more conservative)
 
 # -----------------------------------------------------------------------------
 # Tags

@@ -11,7 +11,7 @@ jobs:
   pre-commit:
     name: Run Pre-commit Checks
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -23,16 +23,28 @@ jobs:
         with:
           python-version: '3.13'
 
-      - name: Install pre-commit
-        run: pip install pre-commit
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ~1.17.0
 
-      - name: Run pre-commit on all files
-        run: pre-commit run --all-files --show-diff-on-failure || true
+      - name: Install pre-commit and yamllint
+        run: pip install pre-commit yamllint
+
+      - name: Run pre-commit on changed files
+        run: >-
+          pre-commit run
+          --from-ref "origin/${{ github.base_ref }}"
+          --to-ref HEAD
+          --show-diff-on-failure
+
+      - name: Run yamllint
+        run: yamllint .github/workflows azure/*/cloud-init.yaml
 
   shellcheck:
     name: Shellcheck
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v7

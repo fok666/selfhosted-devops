@@ -25,7 +25,7 @@ gitlab_token = "glrt-xxxxx"              # Get from GitLab: Settings > CI/CD > R
 # -----------------------------------------------------------------------------
 # AWS Configuration
 # -----------------------------------------------------------------------------
-region = "us-east-1" # Change to your preferred region
+aws_region = "us-east-1" # Change to your preferred region
 
 # -----------------------------------------------------------------------------
 # Runner Configuration
@@ -61,7 +61,6 @@ docker_image = "fok666/gitlab-runner:latest" # Pre-configured GitLab Runner
 # -----------------------------------------------------------------------------
 root_volume_size = 256   # 256GB for maximum caching
 root_volume_type = "gp3" # General Purpose SSD with better performance
-root_volume_iops = 3000  # Higher IOPS for better I/O
 
 # -----------------------------------------------------------------------------
 # Network Configuration - Use defaults
@@ -72,7 +71,6 @@ root_volume_iops = 3000  # Higher IOPS for better I/O
 # -----------------------------------------------------------------------------
 # Autoscaling Thresholds - Very aggressive for performance
 # -----------------------------------------------------------------------------
-target_cpu_utilization = 60 # Target 60% CPU (very aggressive)
 
 # -----------------------------------------------------------------------------
 # Tags

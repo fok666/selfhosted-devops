@@ -17,15 +17,20 @@ on:
       - '.gitignore'
 
 permissions:
-  contents: write  # Changed from read to write for tagging
-  security-events: write
-  pull-requests: write
+  contents: read
+
+concurrency:
+  group: terraform-validation-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   terraform-validation:
     name: Validate Terraform Configurations
     runs-on: ubuntu-latest
-    
+    permissions:
+      contents: read
+      pull-requests: write
+
     strategy:
       matrix:
         terraform-dir:
@@ -37,8 +42,10 @@ jobs:
           - azure/gitlab-runner
           - modules/aws-asg
           - modules/azure-vmss
+          - modules/aws-asg
+          - modules/azure-vmss
       fail-fast: false
-    
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -66,19 +73,20 @@ jobs:
       - name: Comment PR (if applicable)
         if: >-
           github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
           (steps.fmt.outcome == 'failure' || steps.validate.outcome == 'failure')
         uses: actions/github-script@v9
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const output = `#### Terraform Validation Results for \`${{ matrix.terraform-dir }}\`
-            
+
             #### Format Check 🖌 \`${{ steps.fmt.outcome }}\`
             #### Initialization ⚙️ \`${{ steps.init.outcome }}\`
             #### Validation 🤖 \`${{ steps.validate.outcome }}\`
-            
+
             *Pusher: @${{ github.actor }}, Action: \`${{ github.event_name }}\`*`;
-            
+
             github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
@@ -89,7 +97,10 @@ jobs:
   terraform-test:
     name: Run Terraform Tests
     runs-on: ubuntu-latest
-    
+    permissions:
+      contents: read
+      pull-requests: write
+
     strategy:
       matrix:
         include:
@@ -112,7 +123,7 @@ jobs:
           - test-dir: azure/azure-devops-agent
             name: Azure Azure DevOps Agent
       fail-fast: false
-    
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -141,29 +152,32 @@ jobs:
         continue-on-error: false
 
       - name: Comment Test Results on PR
-        if: github.event_name == 'pull_request'
+        if: >-
+          failure() &&
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/github-script@v9
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const output = `#### Terraform Test Results for \`${{ matrix.name }}\`
-            
+
             **Status:** ${{ steps.test.outputs.test_status == 'passed' && '✅ Passed' || '⚠️ Skipped' }}
-            
+
             <details>
             <summary>Test Details</summary>
-            
+
             Tests validate:
             - Variable validation and constraints
             - Security defaults (IMDSv2, no SSH, encryption)
             - Cost optimization (spot instances, scale-to-zero)
             - Autoscaling configuration
             - Network isolation
-            
+
             </details>
-            
+
             *Pusher: @${{ github.actor }}, Action: \`${{ github.event_name }}\`*`;
-            
+
             github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
@@ -174,7 +188,7 @@ jobs:
   terraform-lint:
     name: Lint Terraform with tflint
     runs-on: ubuntu-latest
-    
+
     strategy:
       matrix:
         terraform-dir:
@@ -184,8 +198,10 @@ jobs:
           - azure/azure-devops-agent
           - azure/github-runner
           - azure/gitlab-runner
+          - modules/aws-asg
+          - modules/azure-vmss
       fail-fast: false
-    
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -207,7 +223,10 @@ jobs:
   security-scan:
     name: Security Scan with Trivy
     runs-on: ubuntu-latest
-    
+    permissions:
+      contents: read
+      security-events: write
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -233,7 +252,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [terraform-validation, terraform-test, terraform-lint, security-scan]
     if: always()
-    
+
     steps:
       - name: Check validation results
         run: |
@@ -247,7 +266,7 @@ jobs:
           echo "| Security Scan | ${{ needs.security-scan.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "**Note:** Documentation checks run in separate Documentation workflow" >> $GITHUB_STEP_SUMMARY
-          
+
           if [ "${{ needs.terraform-validation.result }}" != "success" ] || \
              [ "${{ needs.terraform-test.result }}" != "success" ]; then
             echo "❌ Terraform validation or tests failed"
@@ -258,8 +277,12 @@ jobs:
     name: Semantic Release
     runs-on: ubuntu-latest
     needs: [summary]
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v7

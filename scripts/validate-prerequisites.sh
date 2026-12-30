@@ -28,9 +28,9 @@ echo ""
 # =============================================================================
 echo -n "Checking Terraform... "
 if command -v terraform &> /dev/null; then
-    TERRAFORM_VERSION=$(terraform version -json | grep -o '"terraform_version":"[^"]*"' | cut -d'"' -f4)
+    TERRAFORM_VERSION=$(terraform version -json | grep -o '"terraform_version":[[:space:]]*"[^"]*"' | cut -d'"' -f4)
     REQUIRED_VERSION="1.5.0"
-    
+
     if [ "$(printf '%s\n' "$REQUIRED_VERSION" "$TERRAFORM_VERSION" | sort -V | head -n1)" = "$REQUIRED_VERSION" ]; then
         echo -e "${GREEN}✓${NC} Found v${TERRAFORM_VERSION}"
     else
@@ -57,7 +57,7 @@ echo -n "Checking Azure CLI... "
 if command -v az &> /dev/null; then
     AZ_VERSION=$(az version --output json | grep -o '"azure-cli": "[^"]*"' | cut -d'"' -f4)
     echo -e "${GREEN}✓${NC} Found v${AZ_VERSION}"
-    
+
     # Check if logged in
     echo -n "  Checking Azure authentication... "
     if az account show &> /dev/null; then
@@ -79,7 +79,7 @@ echo -n "Checking AWS CLI... "
 if command -v aws &> /dev/null; then
     AWS_VERSION=$(aws --version 2>&1 | cut -d' ' -f1 | cut -d'/' -f2)
     echo -e "${GREEN}✓${NC} Found v${AWS_VERSION}"
-    
+
     # Check if configured
     echo -n "  Checking AWS credentials... "
     if aws sts get-caller-identity &> /dev/null; then
@@ -108,10 +108,10 @@ echo ""
 echo -n "Checking for terraform.tfvars... "
 if [ -f "terraform.tfvars" ]; then
     echo -e "${GREEN}✓${NC} Found"
-    
+
     # Validate required variables
     echo "  Validating configuration:"
-    
+
     # Detect platform-specific required variables from directory or tfvars
     CURRENT_DIR=$(basename "$(pwd)")
     case "$CURRENT_DIR" in
@@ -130,8 +130,8 @@ if [ -f "terraform.tfvars" ]; then
     for var in "${REQUIRED_VARS[@]}"; do
         echo -n "    ${var}... "
         if grep -q "^[[:space:]]*${var}[[:space:]]*=" terraform.tfvars 2>/dev/null; then
-            VALUE=$(grep "^[[:space:]]*${var}[[:space:]]*=" terraform.tfvars | cut -d'=' -f2 | tr -d ' "' | head -1)
-            if [ -n "$VALUE" ] && [ "$VALUE" != "xxxxx" ] && [[ "$VALUE" != your-* ]]; then
+            VALUE=$(grep "^[[:space:]]*${var}[[:space:]]*=" terraform.tfvars | head -1 | sed -E 's/^[^=]*=[[:space:]]*//; s/[[:space:]]*#.*$//; s/^"//; s/"$//')
+            if [ -n "$VALUE" ] && [ "$VALUE" != "xxxxx" ] && [[ "$VALUE" != *"xxxxx"* ]] && [[ "$VALUE" != your-* ]]; then
                 echo -e "${GREEN}✓${NC}"
             else
                 echo -e "${RED}✗${NC} Not configured (still has example value)"

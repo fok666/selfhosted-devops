@@ -19,9 +19,9 @@
 # REQUIRED: You MUST customize these values
 # -----------------------------------------------------------------------------
 project_name = "production-azdo-agent"         # Change to your project name
-azdo_url     = "https://dev.azure.com/yourorg" # Your Azure DevOps organization URL
-azdo_token   = "xxxxx"                         # Get from Azure DevOps: User Settings > PAT
-azdo_pool    = "Default"                       # Agent pool name
+azp_url      = "https://dev.azure.com/yourorg" # Your Azure DevOps organization URL
+azp_token    = "xxxxx"                         # Get from Azure DevOps: User Settings > PAT
+azp_pool     = "Default"                       # Agent pool name
 
 # -----------------------------------------------------------------------------
 # Azure Configuration
@@ -31,7 +31,6 @@ location = "East US" # Change to your preferred region
 # -----------------------------------------------------------------------------
 # Agent Configuration
 # -----------------------------------------------------------------------------
-agent_tags = "docker,linux,azure,production" # Tags for job matching
 
 # -----------------------------------------------------------------------------
 # Compute Configuration - Production-grade
@@ -50,7 +49,7 @@ default_instances = 3  # Normal load baseline
 # -----------------------------------------------------------------------------
 # Agent Instances per VM
 # -----------------------------------------------------------------------------
-agent_count_per_vm = 0 # 0 = auto (will use 2 for 2 vCPU)
+runner_count_per_instance = 0 # 0 = auto (will use 2 for 2 vCPU)
 
 # -----------------------------------------------------------------------------
 # Docker Configuration
@@ -73,8 +72,6 @@ os_disk_type    = "StandardSSD_LRS" # Standard SSD (good balance)
 # Autoscaling Thresholds - Tuned for production
 # -----------------------------------------------------------------------------
 # Scale out more aggressively, scale in conservatively
-cpu_scale_out_threshold = 65 # Scale out at 65% CPU (more aggressive)
-cpu_scale_in_threshold  = 25 # Scale in at 25% CPU (more conservative)
 
 # -----------------------------------------------------------------------------
 # Tags

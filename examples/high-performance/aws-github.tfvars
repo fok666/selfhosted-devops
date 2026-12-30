@@ -21,17 +21,16 @@
 project_name = "high-perf-github-runner" # Change to your project name
 github_url   = "https://github.com"      # Or GitHub Enterprise URL
 github_token = "ghp_xxxxx"               # Get from GitHub: Settings > Developer settings > PAT
-github_scope = "repo"                    # Repository or organization name
 
 # -----------------------------------------------------------------------------
 # AWS Configuration
 # -----------------------------------------------------------------------------
-region = "us-east-1" # Change to your preferred region
+aws_region = "us-east-1" # Change to your preferred region
 
 # -----------------------------------------------------------------------------
 # Runner Configuration
 # -----------------------------------------------------------------------------
-runner_tags = "docker,linux,aws,high-performance" # Tags for job matching
+runner_labels = "docker,linux,aws,high-performance" # Tags for job matching
 
 # -----------------------------------------------------------------------------
 # Compute Configuration - High performance
@@ -62,7 +61,6 @@ docker_image = "fok666/github-runner:latest" # Pre-configured GitHub Actions Run
 # -----------------------------------------------------------------------------
 root_volume_size = 256   # 256GB for maximum caching
 root_volume_type = "gp3" # General Purpose SSD with better performance
-root_volume_iops = 3000  # Higher IOPS for better I/O
 
 # -----------------------------------------------------------------------------
 # Network Configuration - Use defaults
@@ -73,7 +71,6 @@ root_volume_iops = 3000  # Higher IOPS for better I/O
 # -----------------------------------------------------------------------------
 # Autoscaling Thresholds - Very aggressive for performance
 # -----------------------------------------------------------------------------
-target_cpu_utilization = 60 # Target 60% CPU (very aggressive)
 
 # -----------------------------------------------------------------------------
 # Tags

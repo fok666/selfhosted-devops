@@ -21,17 +21,16 @@
 project_name = "production-github-runner" # Change to your project name
 github_url   = "https://github.com"       # Or GitHub Enterprise URL
 github_token = "ghp_xxxxx"                # Get from GitHub: Settings > Developer settings > PAT
-github_scope = "repo"                     # Repository or organization name
 
 # -----------------------------------------------------------------------------
 # AWS Configuration
 # -----------------------------------------------------------------------------
-region = "us-east-1" # Change to your preferred region
+aws_region = "us-east-1" # Change to your preferred region
 
 # -----------------------------------------------------------------------------
 # Runner Configuration
 # -----------------------------------------------------------------------------
-runner_tags = "docker,linux,aws,production" # Tags for job matching
+runner_labels = "docker,linux,aws,production" # Tags for job matching
 
 # -----------------------------------------------------------------------------
 # Compute Configuration - Production-grade
@@ -73,7 +72,6 @@ root_volume_type = "gp3" # General Purpose SSD
 # Autoscaling Thresholds - Tuned for production
 # -----------------------------------------------------------------------------
 # Scale out more aggressively, scale in conservatively
-target_cpu_utilization = 65 # Target 65% CPU utilization
 
 # -----------------------------------------------------------------------------
 # Tags

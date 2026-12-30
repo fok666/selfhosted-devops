@@ -49,7 +49,7 @@ default_instances = 1 # Start with 1 instance
 # -----------------------------------------------------------------------------
 # Runner Instances per VM
 # -----------------------------------------------------------------------------
-runner_count_per_vm = 0 # 0 = auto (will use 2 for 2 vCPU)
+runner_count_per_instance = 0 # 0 = auto (will use 2 for 2 vCPU)
 
 # -----------------------------------------------------------------------------
 # Docker Configuration

@@ -21,17 +21,16 @@
 project_name = "dev-github-runner"  # Change to your project name
 github_url   = "https://github.com" # Or GitHub Enterprise URL
 github_token = "ghp_xxxxx"          # Get from GitHub: Settings > Developer settings > PAT
-github_scope = "repo"               # Repository or organization name
 
 # -----------------------------------------------------------------------------
 # AWS Configuration
 # -----------------------------------------------------------------------------
-region = "us-east-1" # Change to your preferred region
+aws_region = "us-east-1" # Change to your preferred region
 
 # -----------------------------------------------------------------------------
 # Runner Configuration
 # -----------------------------------------------------------------------------
-runner_tags = "docker,linux,aws,development" # Tags for job matching
+runner_labels = "docker,linux,aws,development" # Tags for job matching
 
 # -----------------------------------------------------------------------------
 # Compute Configuration - Balanced for development
