@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as catalog from './catalog.js';
 import {
+  estimateMonthlyCost,
   estimateSizeMb,
   generateCommands,
   generateDockerfile,
+  generateTerraformStack,
   normalizeConfig,
   resolveComponents,
   sanitizeAptPackages,
@@ -123,6 +125,54 @@ test('pinVersions emits deterministic Dockerfile ARG version pins', () => {
   assert.match(df, /^ARG SOPS_VERSION=/m);
 });
 
+test('generateTerraformStack outputs accurate variables for all 6 cloud/runner combinations', () => {
+  for (const cloud of ['aws', 'azure']) {
+    for (const runner of ['github-runner', 'gitlab-runner', 'azure-devops-agent']) {
+      const stack = generateTerraformStack({
+        runner,
+        platforms: ['linux/arm64'],
+        infra: {
+          cloud,
+          tier: 'production',
+          useSpot: true,
+          privateNetwork: true,
+          distributedCache: true,
+          centralizedLogging: true,
+          runnerMonitoring: true
+        }
+      });
+      assert.equal(stack.directory, `${cloud}/${runner}`);
+      assert.match(stack.tfvars, /docker_image = "/);
+      assert.match(stack.tfvars, /use_spot_instances = true/);
+      assert.match(stack.tfvars, /enable_distributed_cache   = true/);
+      assert.match(stack.tfvars, /enable_centralized_logging = true/);
+      assert.match(stack.tfvars, /enable_runner_monitoring   = true/);
+      if (cloud === 'aws') {
+        assert.match(stack.tfvars, /aws_region/);
+        assert.match(stack.tfvars, /enable_imdsv2               = true/);
+        assert.match(stack.tfvars, /t4g\.large/);
+      } else {
+        assert.match(stack.tfvars, /location/);
+        assert.match(stack.tfvars, /Standard_D2ps_v5/);
+      }
+      assert.match(stack.deployCmd, new RegExp(`cd ${cloud}/${runner}`));
+    }
+  }
+});
+
+test('estimateMonthlyCost reflects Spot and ARM64 savings', () => {
+  const onDemandAmd = estimateMonthlyCost({
+    platforms: ['linux/amd64'],
+    infra: { cloud: 'aws', tier: 'production', useSpot: false }
+  });
+  const spotArm = estimateMonthlyCost({
+    platforms: ['linux/arm64'],
+    infra: { cloud: 'aws', tier: 'production', useSpot: true }
+  });
+  assert.ok(spotArm.low < onDemandAmd.low, 'Spot ARM64 must be cheaper than On-Demand AMD64');
+  assert.equal(spotArm.instanceType, 't4g.large');
+});
+
 test('every catalog option includes a documented best-practice reference', () => {
   const groups = [
     ['RUNNERS', Object.values(catalog.RUNNERS)],
@@ -130,7 +180,10 @@ test('every catalog option includes a documented best-practice reference', () =>
     ['PLATFORMS', catalog.PLATFORMS],
     ['COMPONENTS', Object.values(catalog.COMPONENTS)],
     ['PRESETS', Object.values(catalog.PRESETS)],
-    ['SECURITY_OPTIONS', Object.entries(catalog.SECURITY_OPTIONS).map(([id, bestPractice]) => ({ id, bestPractice }))]
+    ['SECURITY_OPTIONS', Object.entries(catalog.SECURITY_OPTIONS).map(([id, bestPractice]) => ({ id, bestPractice }))],
+    ['CLOUD_PROVIDERS', Object.values(catalog.CLOUD_PROVIDERS)],
+    ['SIZING_TIERS', Object.values(catalog.SIZING_TIERS)],
+    ['INFRA_OPTIONS', Object.entries(catalog.INFRA_OPTIONS).map(([id, bestPractice]) => ({ id, bestPractice }))]
   ];
 
   for (const [groupName, items] of groups) {

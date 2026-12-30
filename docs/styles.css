@@ -129,8 +129,8 @@ code {
 /* Stats strip */
 .stats-bar {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.65rem;
 }
 
 .stat {
@@ -853,6 +853,31 @@ code {
   color: var(--accent);
 }
 
+/* Cloud provider cards & cost banner */
+.cloud-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+.cost-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  margin-bottom: 0.75rem;
+  background: rgba(63, 185, 80, 0.1);
+  border: 1px solid rgba(63, 185, 80, 0.35);
+  border-radius: 8px;
+  font-size: 0.8rem;
+}
+
+.cost-banner strong {
+  color: var(--success);
+}
+
 /* Footer & Toast */
 .footer {
   max-width: 1440px;
@@ -896,6 +921,7 @@ code {
 @media (max-width: 680px) {
   .stats-bar,
   .runner-grid,
+  .cloud-grid,
   .two-col,
   .component-grid,
   .toggles-row {

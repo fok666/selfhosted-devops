@@ -1,10 +1,12 @@
 import {
   BASE_IMAGES,
+  CLOUD_PROVIDERS,
   COMPONENTS,
   PLATFORMS,
   REPO_NAME,
   REPO_OWNER,
-  RUNNERS
+  RUNNERS,
+  SIZING_TIERS
 } from './catalog.js';
 
 const APT_PKG_RE = /^[a-z0-9][a-z0-9+.-]{0,63}$/;
@@ -76,6 +78,15 @@ export function normalizeConfig(input = {}) {
       : input.extraAptPackages || ''
   );
 
+  const rawInfra = input.infra && typeof input.infra === 'object' ? input.infra : {};
+  const cloud = CLOUD_PROVIDERS[rawInfra.cloud] ? rawInfra.cloud : 'aws';
+  const cloudMeta = CLOUD_PROVIDERS[cloud];
+  const validRegions = cloudMeta.regions.map((r) => r.id);
+  const region = validRegions.includes(rawInfra.region) ? rawInfra.region : cloudMeta.defaultRegion;
+  const tier = SIZING_TIERS[rawInfra.tier] ? rawInfra.tier : 'production';
+  const rawProj = String(rawInfra.projectName || '').trim().replace(/[^a-zA-Z0-9-]/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
+  const projectName = rawProj || `${tier}-${runner}`;
+
   return {
     runner,
     baseImage,
@@ -86,7 +97,18 @@ export function normalizeConfig(input = {}) {
     nonRoot: input.nonRoot !== undefined ? Boolean(input.nonRoot) : true,
     pinVersions: Boolean(input.pinVersions),
     extraAptPackages,
-    rejectedAptPackages
+    rejectedAptPackages,
+    infra: {
+      cloud,
+      region,
+      tier,
+      projectName,
+      useSpot: rawInfra.useSpot !== undefined ? Boolean(rawInfra.useSpot) : true,
+      privateNetwork: rawInfra.privateNetwork !== undefined ? Boolean(rawInfra.privateNetwork) : true,
+      distributedCache: Boolean(rawInfra.distributedCache),
+      centralizedLogging: rawInfra.centralizedLogging !== undefined ? Boolean(rawInfra.centralizedLogging) : true,
+      runnerMonitoring: Boolean(rawInfra.runnerMonitoring)
+    }
   };
 }
 
@@ -429,5 +451,228 @@ export function generateCommands(inputConfig) {
     buildCmd,
     runCmd,
     tfSnippet
+  };
+}
+
+/**
+ * Estimate monthly infrastructure cost based on cloud, tier, Spot, ARM64, and add-ons.
+ */
+export function estimateMonthlyCost(inputConfig) {
+  const cfg = normalizeConfig(inputConfig);
+  const { cloud, tier, useSpot, distributedCache, centralizedLogging, runnerMonitoring } = cfg.infra;
+  const tierMeta = SIZING_TIERS[tier];
+  const cloudMeta = CLOUD_PROVIDERS[cloud];
+  const armOnly = cfg.platforms.length === 1 && cfg.platforms[0] === 'linux/arm64';
+  const arch = armOnly ? 'arm64' : 'amd64';
+  const instanceType = cloudMeta.instanceMap[tier][arch];
+
+  let [low, high] = tierMeta.baseMonthlyUsd[cloud];
+  if (useSpot) {
+    low = Math.round(low * 0.4);
+    high = Math.round(high * 0.45);
+  }
+  if (armOnly) {
+    low = Math.round(low * 0.78);
+    high = Math.round(high * 0.8);
+  }
+
+  // Add-on estimates
+  if (distributedCache) {
+    low += 3;
+    high += 10;
+  }
+  if (centralizedLogging) {
+    low += cloud === 'azure' ? 10 : 5;
+    high += cloud === 'azure' ? 35 : 20;
+  }
+  if (runnerMonitoring) {
+    low += 3;
+    high += 10;
+  }
+
+  return {
+    low: Math.max(3, low),
+    high: Math.max(10, high),
+    instanceType,
+    archLabel: armOnly ? 'ARM64 (Graviton/Ampere)' : 'AMD64 (x86-64)',
+    spotLabel: useSpot ? 'Spot (~60% savings)' : 'On-Demand'
+  };
+}
+
+/**
+ * Generate ready-to-use terraform.tfvars and deployment commands matching
+ * the exact variable names in aws/* and azure/* roots of this repository.
+ */
+export function generateTerraformStack(inputConfig) {
+  const cfg = normalizeConfig(inputConfig);
+  const {
+    cloud,
+    region,
+    tier,
+    projectName,
+    useSpot,
+    privateNetwork,
+    distributedCache,
+    centralizedLogging,
+    runnerMonitoring
+  } = cfg.infra;
+  const tierMeta = SIZING_TIERS[tier];
+  const cost = estimateMonthlyCost(cfg);
+  const commands = generateCommands(cfg);
+  const imageRef = cfg.platforms.length > 1 ? commands.registryRef : commands.localRef;
+  const directory = `${cloud}/${cfg.runner}`;
+
+  const lines = [
+    '# =============================================================================',
+    `# Self-Hosted DevOps Terraform Variables (${cloud.toUpperCase()} — ${RUNNERS[cfg.runner].name})`,
+    `# Sizing Tier: ${tierMeta.name} | Est. Cost: ~$${cost.low}-${cost.high}/mo (${cost.spotLabel})`,
+    `# Target Dir:  ${directory}/terraform.tfvars`,
+    '# =============================================================================',
+    '',
+    `project_name = "${projectName}"`
+  ];
+
+  // Runner-specific required credentials (placeholders — never commit real tokens!)
+  if (cfg.runner === 'github-runner') {
+    lines.push(
+      'github_url    = "https://github.com/<your-org-or-repo>"',
+      'github_token  = "<REPLACE_WITH_GITHUB_TOKEN>" # Prefer TF_VAR_github_token or Secrets Manager',
+      `runner_labels = "self-hosted,linux,${cloud},${tier}"`
+    );
+  } else if (cfg.runner === 'gitlab-runner') {
+    lines.push(
+      'gitlab_url   = "https://gitlab.com"',
+      'gitlab_token = "<REPLACE_WITH_GLRT_TOKEN>" # Prefer TF_VAR_gitlab_token or Secrets Manager',
+      `runner_tags  = "self-hosted,linux,${cloud},${tier}"`
+    );
+  } else {
+    lines.push(
+      'azp_url   = "https://dev.azure.com/<your-org>"',
+      'azp_token = "<REPLACE_WITH_AZDO_PAT>" # Prefer TF_VAR_azp_token or Key Vault',
+      'azp_pool  = "Default"'
+    );
+  }
+
+  lines.push('');
+
+  if (cloud === 'aws') {
+    lines.push(
+      '# AWS Compute & Autoscaling',
+      `aws_region         = "${region}"`
+    );
+    if (cfg.runner === 'azure-devops-agent') {
+      lines.push(
+        `instance_types     = ["${cost.instanceType}"]`,
+        `use_spot_instances = ${useSpot}`,
+        'spot_max_price     = ""',
+        `min_instances      = ${tierMeta.min}`,
+        `max_instances      = ${tierMeta.max}`,
+        `default_instances  = ${tierMeta.desired}`,
+        'agent_count_per_instance = 0'
+      );
+    } else {
+      lines.push(
+        `instance_type      = "${cost.instanceType}"`,
+        `use_spot_instances = ${useSpot}`,
+        'spot_max_price     = ""',
+        `min_size           = ${tierMeta.min}`,
+        `max_size           = ${tierMeta.max}`,
+        `desired_capacity   = ${tierMeta.desired}`,
+        'runner_count_per_instance = 0',
+        `root_volume_size   = ${tierMeta.diskGb}`,
+        'root_volume_type   = "gp3"'
+      );
+    }
+  } else {
+    lines.push(
+      '# Azure VMSS Compute & Autoscaling',
+      `location           = "${region}"`,
+      `vm_sku             = "${cost.instanceType}"`,
+      `use_spot_instances = ${useSpot}`,
+      'spot_max_price     = -1',
+      `min_instances      = ${tierMeta.min}`,
+      `max_instances      = ${tierMeta.max}`,
+      `default_instances  = ${tierMeta.desired}`,
+      `${cfg.runner === 'azure-devops-agent' ? 'agent_count_per_instance' : 'runner_count_per_instance'} = 0`,
+      `os_disk_size_gb    = ${tierMeta.diskGb}`,
+      'os_disk_type       = "StandardSSD_LRS"'
+    );
+  }
+
+  lines.push(
+    '',
+    '# Custom Runner Image',
+    `docker_image = "${imageRef}"`,
+    '',
+    '# Security Hardening'
+  );
+
+  if (cloud === 'aws') {
+    lines.push(
+      'enable_ssh_access           = false',
+      `enable_imdsv2               = ${privateNetwork}`,
+      `associate_public_ip_address = ${!privateNetwork}`,
+      `enable_vpc_flow_logs        = ${privateNetwork}`
+    );
+  } else {
+    lines.push(
+      'enable_ssh_access                   = false',
+      'nsg_outbound_protocol               = "Tcp"',
+      'nsg_outbound_destination_port_range = "443"'
+    );
+  }
+
+  lines.push(
+    '',
+    '# Production Add-ons',
+    `enable_distributed_cache   = ${distributedCache}`,
+    `enable_centralized_logging = ${centralizedLogging}`,
+    `enable_runner_monitoring   = ${runnerMonitoring}`
+  );
+
+  if (distributedCache) {
+    if (cloud === 'aws') {
+      lines.push(`cache_s3_bucket_name       = "${projectName}-cache"`);
+    } else {
+      lines.push(
+        `cache_storage_account_name   = "${projectName.replace(/[^a-z0-9]/g, '').slice(0, 18) || 'runner'}cache"`,
+        'cache_storage_account_key    = "<REPLACE_OR_USE_KEY_VAULT>"'
+      );
+    }
+  }
+
+  if (centralizedLogging) {
+    lines.push('log_retention_days         = 30');
+    if (cloud === 'azure') {
+      lines.push(
+        'log_analytics_workspace_id  = "<REPLACE_WITH_WORKSPACE_RESOURCE_ID>"',
+        'log_analytics_workspace_key = "<REPLACE_WITH_WORKSPACE_KEY>"'
+      );
+    }
+  }
+
+  if (runnerMonitoring && cloud === 'aws') {
+    lines.push('metrics_allowed_cidr_blocks = ["10.0.0.0/16"]');
+  }
+
+  lines.push('');
+
+  const deployCmd = [
+    `# 1. Save terraform.tfvars into ${directory}/`,
+    `cd ${directory}`,
+    '',
+    '# 2. Validate & preview infrastructure plan',
+    'terraform init',
+    'terraform plan -out=tfplan',
+    '',
+    '# 3. Apply when ready',
+    'terraform apply tfplan'
+  ].join('\n');
+
+  return {
+    directory,
+    tfvars: lines.join('\n'),
+    deployCmd,
+    cost
   };
 }
