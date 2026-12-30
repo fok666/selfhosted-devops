@@ -119,6 +119,13 @@ write_files:
           docker rm -f "$CONTAINER_NAME" > /dev/null 2>&1 || true
         fi
         
+        AGENT_MONITORING_PORT=""
+        if [ "$ENABLE_MONITORING" = "true" ]; then
+          AGENT_METRICS_PORT=$((METRICS_PORT + A - 1))
+          AGENT_MONITORING_PORT="-p $AGENT_METRICS_PORT:$METRICS_PORT"
+          echo "  Exposing metrics on host port $AGENT_METRICS_PORT"
+        fi
+        
         docker run -d \
           --name "$CONTAINER_NAME" \
           --restart unless-stopped \
@@ -132,7 +139,7 @@ write_files:
           $MONITORING_ENV_VARS \
           -v /var/run/docker.sock:/var/run/docker.sock \
           -v "$WORK_DIR":/_work \
-          $MONITORING_PORT \
+          $AGENT_MONITORING_PORT \
           --privileged \
           fok666/azuredevops:latest
         
@@ -141,19 +148,9 @@ write_files:
       
       echo "All agents started successfully!"
       
-      # Install Azure Monitor Agent (OMS) if centralized logging is enabled
       if [ "$ENABLE_LOGGING" = "true" ]; then
-        echo "Installing Azure Monitor Agent for centralized logging..."
-        if [ ! -z "$LOG_ANALYTICS_WORKSPACE_ID" ] && [ ! -z "$LOG_ANALYTICS_WORKSPACE_KEY" ]; then
-          wget https://raw.githubusercontent.com/Microsoft/OMS-Agent-for-Linux/master/installer/scripts/onboard_agent.sh
-          sh onboard_agent.sh -w "$LOG_ANALYTICS_WORKSPACE_ID" -s "$LOG_ANALYTICS_WORKSPACE_KEY" -d opinsights.azure.com
-          
-          # Configure syslog and Docker logs collection
-          sudo /opt/microsoft/omsagent/bin/service_control restart "$LOG_ANALYTICS_WORKSPACE_ID"
-          echo "Azure Monitor Agent installed and configured"
-        else
-          echo "WARNING: Centralized logging enabled but workspace credentials not provided"
-        fi
+        echo "Centralized logging enabled (workspace: $LOG_ANALYTICS_WORKSPACE_ID)."
+        echo "Logs are collected via the Azure Monitor Agent (AMA) VMSS extension."
       fi
 
   # Agent stop script (for graceful shutdown)
@@ -256,12 +253,6 @@ write_files:
       
       [Install]
       WantedBy=multi-user.target
-
-  # Cron job for periodic monitoring (backup)
-  - path: /etc/cron.d/vmss-monitor
-    permissions: '0644'
-    content: |
-      */1 * * * * root /usr/local/bin/vmss_monitor.sh >> /var/log/vmss_monitor.log 2>&1
 
 runcmd:
   # Add user to docker group

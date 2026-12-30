@@ -30,12 +30,12 @@ output "launch_template_id" {
 
 output "iam_role_name" {
   description = "IAM role name"
-  value       = aws_iam_role.agent.name
+  value       = module.agent_asg.iam_role_name
 }
 
 output "iam_role_arn" {
   description = "IAM role ARN"
-  value       = aws_iam_role.agent.arn
+  value       = module.agent_asg.iam_role_arn
 }
 
 output "azure_devops_pool" {

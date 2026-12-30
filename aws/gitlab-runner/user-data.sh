@@ -34,40 +34,63 @@ echo "All GitLab runners stopped successfully!"
 STOPEOF
 chmod +x /opt/stop.sh
 
-# Create EC2 spot termination monitor script
+# Create EC2 spot termination monitor script (IMDSv2-compatible)
 cat > /opt/ec2_monitor.sh << 'MONEOF'
 #!/bin/bash
 set -e
+TOKEN_ENDPOINT='http://169.254.169.254/latest/api/token'
 METADATA_ENDPOINT='http://169.254.169.254/latest/meta-data/spot/instance-action'
 STOP_SCRIPT='/opt/stop.sh'
-echo "Checking for EC2 spot instance termination notice..."
-RESPONSE=$(curl -s -f "$METADATA_ENDPOINT" 2>/dev/null || echo "")
-if [ -n "$RESPONSE" ]; then
-  echo "Spot instance termination notice detected!"
-  echo "Termination details: $RESPONSE"
-  TERMINATION_TIME=$(echo "$RESPONSE" | jq -r '.time' 2>/dev/null || echo "Unknown")
-  ACTION=$(echo "$RESPONSE" | jq -r '.action' 2>/dev/null || echo "terminate")
-  echo "Action: $ACTION"
-  echo "Termination time: $TERMINATION_TIME"
-  echo "Initiating graceful shutdown..."
-  if [ -x "$STOP_SCRIPT" ]; then
-    echo "Executing stop script: $STOP_SCRIPT"
-    "$STOP_SCRIPT"
+
+while true; do
+  TOKEN=$(curl -s -f -X PUT "$TOKEN_ENDPOINT" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600" 2>/dev/null || echo "")
+  if [ -n "$TOKEN" ]; then
+    RESPONSE=$(curl -s -f -H "X-aws-ec2-metadata-token: $TOKEN" "$METADATA_ENDPOINT" 2>/dev/null || echo "")
   else
-    echo "Warning: Stop script not found or not executable: $STOP_SCRIPT"
+    RESPONSE=$(curl -s -f "$METADATA_ENDPOINT" 2>/dev/null || echo "")
   fi
-  echo "Agents shutdown complete. Instance will terminate at: $TERMINATION_TIME"
-else
-  echo "No spot instance termination notice"
-fi
+
+  if [ -n "$RESPONSE" ]; then
+    echo "[$(date)] Spot instance termination notice detected!"
+    echo "Termination details: $RESPONSE"
+    TERMINATION_TIME=$(echo "$RESPONSE" | jq -r '.time' 2>/dev/null || echo "Unknown")
+    ACTION=$(echo "$RESPONSE" | jq -r '.action' 2>/dev/null || echo "terminate")
+    echo "Action: $ACTION"
+    echo "Termination time: $TERMINATION_TIME"
+    echo "Initiating graceful shutdown..."
+    if [ -x "$STOP_SCRIPT" ]; then
+      echo "Executing stop script: $STOP_SCRIPT"
+      "$STOP_SCRIPT"
+    else
+      echo "Warning: Stop script not found or not executable: $STOP_SCRIPT"
+    fi
+    echo "Agents shutdown complete. Instance will terminate at: $TERMINATION_TIME"
+    break
+  fi
+  sleep 5
+done
 MONEOF
 chmod +x /opt/ec2_monitor.sh
 
-# Set up EC2 spot termination monitoring (check every 5 seconds)
-(crontab -l 2>/dev/null; echo "* * * * * /opt/ec2_monitor.sh >> /var/log/ec2_monitor.log 2>&1") | crontab -
-(crontab -l 2>/dev/null; echo "* * * * * sleep 5; /opt/ec2_monitor.sh >> /var/log/ec2_monitor.log 2>&1") | crontab -
-(crontab -l 2>/dev/null; echo "* * * * * sleep 10; /opt/ec2_monitor.sh >> /var/log/ec2_monitor.log 2>&1") | crontab -
-(crontab -l 2>/dev/null; echo "* * * * * sleep 15; /opt/ec2_monitor.sh >> /var/log/ec2_monitor.log 2>&1") | crontab -
+# Set up systemd service for EC2 spot termination monitoring
+cat > /etc/systemd/system/ec2-monitor.service << 'SVCEOF'
+[Unit]
+Description=EC2 Spot Termination Monitor
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/opt/ec2_monitor.sh
+Restart=always
+RestartSec=10
+StandardOutput=append:/var/log/ec2_monitor.log
+StandardError=append:/var/log/ec2_monitor.log
+
+[Install]
+WantedBy=multi-user.target
+SVCEOF
+systemctl daemon-reload
+systemctl enable --now ec2-monitor.service
 
 # Create GitLab runner startup script
 cat > /opt/run-gitlab-runners.sh << 'RUNEOF'
@@ -150,8 +173,9 @@ for R in $(seq 1 $RUNNER_COUNT); do
   
   # Add monitoring configuration if enabled
   if [ "$ENABLE_MONITORING" = "true" ]; then
-    echo "  Enabling Prometheus metrics on port $METRICS_PORT"
-    DOCKER_ARGS+=(-p "$METRICS_PORT:$METRICS_PORT")
+    RUNNER_METRICS_PORT=$((METRICS_PORT + R - 1))
+    echo "  Enabling Prometheus metrics on port $RUNNER_METRICS_PORT"
+    DOCKER_ARGS+=(-p "$RUNNER_METRICS_PORT:$METRICS_PORT")
     DOCKER_ARGS+=(-e "RUNNER_LISTEN_ADDRESS=:$METRICS_PORT")
   fi
   
@@ -189,21 +213,23 @@ for R in $(seq 1 $RUNNER_COUNT); do
     # Use AWS region from variable or default to us-east-1
     CACHE_REGION="$${CACHE_S3_REGION:-us-east-1}"
     
-    # Add cache configuration to config.toml
+    # Add cache configuration to config.toml under [[runners]]
     if [ -f "$CONFIG_FILE" ]; then
       # Backup original config
       cp "$CONFIG_FILE" "$CONFIG_FILE.bak"
       
-      # Insert cache configuration before [[runners]] section
-      sed -i '/\[\[runners\]\]/i \
-  [runners.cache]\n\
-    Type = "s3"\n\
-    Shared = '"$CACHE_SHARED"'\n\
-    [runners.cache.s3]\n\
-      ServerAddress = "s3.amazonaws.com"\n\
-      BucketName = "'"$CACHE_S3_BUCKET"'"\n\
-      BucketLocation = "'"$CACHE_REGION"'"\n\
-' "$CONFIG_FILE"
+      # Append cache configuration under the [[runners]] table
+      cat >> "$CONFIG_FILE" << CACHEEOF
+
+  [runners.cache]
+    Type = "s3"
+    Path = "$CACHE_PATH"
+    Shared = $CACHE_SHARED
+    [runners.cache.s3]
+      ServerAddress = "s3.amazonaws.com"
+      BucketName = "$CACHE_S3_BUCKET"
+      BucketLocation = "$CACHE_REGION"
+CACHEEOF
       
       echo "    Cache configured: s3://$CACHE_S3_BUCKET/$CACHE_PATH"
       

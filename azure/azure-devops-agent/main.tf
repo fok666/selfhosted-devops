@@ -105,7 +105,8 @@ module "agent_vmss" {
   os_disk_size_gb = var.os_disk_size_gb
   os_disk_type    = var.os_disk_type
 
-  source_image_reference = var.source_image_reference
+  source_image_reference     = var.source_image_reference
+  enable_azure_monitor_agent = var.enable_centralized_logging
 
   tags = merge(
     var.tags,

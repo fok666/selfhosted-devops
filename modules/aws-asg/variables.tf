@@ -262,3 +262,15 @@ variable "warm_pool_min_size" {
   type        = number
   default     = 0
 }
+
+variable "enable_cloudwatch_logs" {
+  description = "Attach CloudWatchAgentServerPolicy to the runner IAM role for centralized logging"
+  type        = bool
+  default     = false
+}
+
+variable "cache_s3_bucket_name" {
+  description = "S3 bucket name for distributed runner cache (attaches scoped S3 IAM permissions when non-empty)"
+  type        = string
+  default     = ""
+}

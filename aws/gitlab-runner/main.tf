@@ -75,5 +75,9 @@ module "gitlab_runner_asg" {
   egress_to_port              = var.egress_to_port
   egress_protocol             = var.egress_protocol
 
+  # IAM permissions for production features
+  enable_cloudwatch_logs = var.enable_centralized_logging
+  cache_s3_bucket_name   = var.enable_distributed_cache ? var.cache_s3_bucket_name : ""
+
   tags = var.tags
 }

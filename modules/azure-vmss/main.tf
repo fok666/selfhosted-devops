@@ -189,3 +189,15 @@ resource "azurerm_monitor_autoscale_setting" "vmss_autoscale" {
 
   tags = var.tags
 }
+
+# Azure Monitor Agent (AMA) extension for centralized logging (replaces retired OMS agent)
+resource "azurerm_virtual_machine_scale_set_extension" "azure_monitor_agent" {
+  count                        = var.enable_azure_monitor_agent ? 1 : 0
+  name                         = "AzureMonitorLinuxAgent"
+  virtual_machine_scale_set_id = azurerm_linux_virtual_machine_scale_set.vmss.id
+  publisher                    = "Microsoft.Azure.Monitor"
+  type                         = "AzureMonitorLinuxAgent"
+  type_handler_version         = "1.33"
+  auto_upgrade_minor_version   = true
+  automatic_upgrade_enabled    = true
+}
