@@ -9,6 +9,17 @@ packages:
   - jq
 
 write_files:
+  - path: /etc/docker/daemon.json
+    permissions: '0644'
+    content: |
+      {
+        "log-driver": "json-file",
+        "log-opts": {
+          "max-size": "50m",
+          "max-file": "3"
+        }
+      }
+
   - path: /opt/stop.sh
     permissions: '0755'
     content: |
@@ -34,32 +45,51 @@ write_files:
       #!/bin/bash
       set -e
       METADATA_ENDPOINT='http://169.254.169.254/metadata/scheduledevents?api-version=2020-07-01'
-      EVENTS_FILE='/tmp/scheduledevents.json'
+      EVENTS_FILE='/run/scheduledevents.json'
       STOP_SCRIPT='/opt/stop.sh'
-      echo "Checking for VMSS scheduled events..."
-      curl -s "$METADATA_ENDPOINT" -H 'Metadata: true' > "$EVENTS_FILE"
-      if grep -q "Terminate" "$EVENTS_FILE"; then
-        echo "Terminate event detected! Initiating graceful shutdown..."
-        if [ -x "$STOP_SCRIPT" ]; then
-          echo "Executing stop script: $STOP_SCRIPT"
-          "$STOP_SCRIPT"
-        else
-          echo "Warning: Stop script not found or not executable: $STOP_SCRIPT"
+      while true; do
+        curl -s "$METADATA_ENDPOINT" -H 'Metadata: true' > "$EVENTS_FILE" || true
+        if grep -q "Terminate" "$EVENTS_FILE" 2>/dev/null; then
+          echo "[$(date)] Terminate event detected! Initiating graceful shutdown..."
+          if [ -x "$STOP_SCRIPT" ]; then
+            echo "Executing stop script: $STOP_SCRIPT"
+            "$STOP_SCRIPT"
+          else
+            echo "Warning: Stop script not found or not executable: $STOP_SCRIPT"
+          fi
+          EventId=$(jq -r '.Events[] | select(.EventType == "Terminate") | .EventId' "$EVENTS_FILE" 2>/dev/null || true)
+          if [ -n "$EventId" ]; then
+            echo "Acknowledging event: $EventId"
+            curl -s -X POST "$METADATA_ENDPOINT" \
+              -H 'Metadata: true' \
+              -d "{\"StartRequests\": [{\"EventId\": \"$${EventId}\"}]}"
+            echo "Event acknowledged successfully"
+          fi
+          break
         fi
-        EventId=$(jq -r '.Events[] | select(.EventType == "Terminate") | .EventId' "$EVENTS_FILE")
-        if [ -n "$EventId" ]; then
-          echo "Acknowledging event: $EventId"
-          curl -s -X POST "$METADATA_ENDPOINT" \
-            -H 'Metadata: true' \
-            -d "{\"StartRequests\": [{\"EventId\": \"$${EventId}\"}]}"
-          echo "Event acknowledged successfully"
-        fi
-      else
-        echo "No termination events scheduled"
-      fi
+        sleep 5
+      done
+
+  - path: /etc/systemd/system/vmss-monitor.service
+    permissions: '0644'
+    content: |
+      [Unit]
+      Description=Azure VMSS Spot Eviction Monitor
+      After=docker.service
+
+      [Service]
+      Type=simple
+      ExecStart=/opt/vmss_monitor.sh
+      Restart=always
+      RestartSec=5
+      StandardOutput=append:/var/log/vmss_monitor.log
+      StandardError=append:/var/log/vmss_monitor.log
+
+      [Install]
+      WantedBy=multi-user.target
 
   - path: /opt/run-gitlab-runners.sh
-    permissions: '0755'
+    permissions: '0700'
     content: |
       #!/bin/bash
       set -e
@@ -238,11 +268,12 @@ runcmd:
   - systemctl start docker
   - systemctl enable docker
   
-  # Add ubuntu user to docker group
-  - usermod -aG docker ubuntu
+  # Add admin user to docker group
+  - usermod -aG docker azureuser
   
-  # Set up VMSS monitoring cron job
-  - (crontab -l 2>/dev/null; echo "* * * * * /opt/vmss_monitor.sh >> /var/log/vmss_monitor.log 2>&1") | crontab -
+  # Enable and start VMSS Spot eviction monitor (5s polling for 30s eviction window)
+  - systemctl daemon-reload
+  - systemctl enable --now vmss-monitor.service
   
   # Configure centralized logging (if enabled)
   - /opt/configure-logging.sh >> /var/log/logging-setup.log 2>&1 || true

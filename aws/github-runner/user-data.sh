@@ -7,6 +7,18 @@ set -e
 apt-get update
 apt-get install -y docker.io curl jq
 
+# Configure Docker daemon log rotation to prevent disk exhaustion
+mkdir -p /etc/docker
+cat > /etc/docker/daemon.json << 'DOCKEREOF'
+{
+  "log-driver": "json-file",
+  "log-opts": {
+    "max-size": "50m",
+    "max-file": "3"
+  }
+}
+DOCKEREOF
+
 # Start and enable Docker
 systemctl start docker
 systemctl enable docker
@@ -194,7 +206,7 @@ done
 
 echo "All runners started successfully!"
 RUNEOF
-chmod +x /opt/run-github-runners.sh
+chmod 700 /opt/run-github-runners.sh
 
 # Configure CloudWatch Logs if enabled
 # shellcheck disable=SC2154  # enable_centralized_logging is injected by Terraform templatefile()
@@ -202,8 +214,9 @@ ENABLE_LOGGING="${enable_centralized_logging}"
 if [ "$ENABLE_LOGGING" = "true" ]; then
   echo "Configuring CloudWatch Logs..."
   
-  # Install CloudWatch agent
-  wget https://s3.amazonaws.com/amazoncloudwatch-agent/ubuntu/amd64/latest/amazon-cloudwatch-agent.deb
+  # Install CloudWatch agent (architecture-aware for amd64/arm64)
+  DEB_ARCH=$(dpkg --print-architecture)
+  wget -q "https://s3.amazonaws.com/amazoncloudwatch-agent/ubuntu/$DEB_ARCH/latest/amazon-cloudwatch-agent.deb"
   dpkg -i -E ./amazon-cloudwatch-agent.deb
   rm amazon-cloudwatch-agent.deb
   

@@ -14,12 +14,12 @@ provider "aws" {
 
   default_tags {
     tags = merge(
-      var.tags,
       {
         Environment = "production"
         ManagedBy   = "terraform"
         Purpose     = "azure-devops-agent"
-      }
+      },
+      var.tags
     )
   }
 }
@@ -78,8 +78,13 @@ module "agent_asg" {
   enable_monitoring = true
 
   # Security configuration
+  security_group_ids          = [local.security_group_id]
   enable_imdsv2               = var.enable_imdsv2
   associate_public_ip_address = var.associate_public_ip_address
+  egress_cidr_blocks          = var.egress_cidr_blocks
+  egress_from_port            = var.egress_from_port
+  egress_to_port              = var.egress_to_port
+  egress_protocol             = var.egress_protocol
 
   tags = merge(
     var.tags,

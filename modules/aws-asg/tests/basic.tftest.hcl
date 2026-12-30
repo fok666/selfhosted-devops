@@ -64,10 +64,15 @@ run "validate_spot_configuration" {
     desired_capacity   = 1
   }
 
-  # Verify spot configuration exists
+  # Verify spot configuration uses ASG mixed_instances_policy (not launch template instance_market_options)
   assert {
-    condition     = length(aws_launch_template.runner.instance_market_options) > 0
-    error_message = "Launch template should have instance market options for spot"
+    condition     = length(aws_autoscaling_group.runner.mixed_instances_policy) == 1
+    error_message = "ASG should configure mixed_instances_policy for spot instances"
+  }
+
+  assert {
+    condition     = length(aws_launch_template.runner.instance_market_options) == 0
+    error_message = "Launch template must not set instance_market_options when ASG uses mixed_instances_policy"
   }
 }
 

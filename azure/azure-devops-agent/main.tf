@@ -26,12 +26,12 @@ resource "azurerm_resource_group" "agent" {
   location = var.location
 
   tags = merge(
-    var.tags,
     {
       Environment = "production"
       ManagedBy   = "terraform"
       Purpose     = "azure-devops-agent"
-    }
+    },
+    var.tags
   )
 }
 

@@ -25,7 +25,7 @@ output "launch_template_latest_version" {
 
 output "security_group_id" {
   description = "ID of the security group"
-  value       = aws_security_group.runner.id
+  value       = length(var.security_group_ids) > 0 ? var.security_group_ids[0] : aws_security_group.runner[0].id
 }
 
 output "iam_role_arn" {

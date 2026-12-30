@@ -449,48 +449,44 @@ variable "egress_cidr_blocks" {
 variable "egress_from_port" {
   description = <<-EOT
     Starting port for outbound traffic - USE WITH UNDERSTANDING.
-    Default 443 with protocol "tcp" allows HTTPS traffic only.
-    
-    Common port restrictions:
-    - 443 only: HTTPS traffic only (may break some CI/CD operations)
-    - 80,443: HTTP/HTTPS only
-    - 0: All ports (required for some CI/CD operations)
+    Default 0 with protocol "-1" allows all outbound traffic (required for DNS, apt, Docker pulls, and GitLab API).
+    Restrict to specific ports if using VPC endpoints and private mirrors.
     
     Note: When protocol is "-1" (all), this must be 0.
-    Default: 443 (HTTPS only)
+    Default: 0 (all ports)
   EOT
   type        = number
-  default     = 443
+  default     = 0
 }
 
 variable "egress_to_port" {
   description = <<-EOT
     Ending port for outbound traffic - USE WITH UNDERSTANDING.
-    Default 443 with protocol "tcp" allows HTTPS traffic only.
+    Default 0 with protocol "-1" allows all outbound traffic (required for DNS, apt, Docker pulls, and GitLab API).
     
     Note: When protocol is "-1" (all), this must be 0.
-    Default: 443 (HTTPS only)
+    Default: 0 (all ports)
   EOT
   type        = number
-  default     = 443
+  default     = 0
 }
 
 variable "egress_protocol" {
   description = <<-EOT
     Protocol for outbound traffic - USE WITH UNDERSTANDING.
-    Default "tcp" allows TCP traffic only (e.g., HTTPS on port 443).
+    Default "-1" allows all protocols (TCP/UDP for HTTPS, HTTP, and DNS).
     
     Common values:
-    - "tcp": TCP only (default, for HTTPS/HTTP traffic)
+    - "-1": All protocols (default, required for DNS + HTTP/HTTPS CI/CD traffic)
+    - "tcp": TCP only (port 6)
     - "udp": UDP only (port 17)
     - "icmp": ICMP only (port 1)
-    - "-1": All protocols (required for some CI/CD operations)
     
     Note: Use protocol numbers (6 for TCP, 17 for UDP) or "-1" for all.
-    Default: "tcp" (TCP only)
+    Default: "-1" (all protocols)
   EOT
   type        = string
-  default     = "tcp"
+  default     = "-1"
 }
 
 variable "tags" {

@@ -143,6 +143,12 @@ variable "health_probe_id" {
   default     = null
 }
 
+variable "load_balancer_backend_address_pool_ids" {
+  description = "Optional list of Load Balancer backend address pool IDs for the VMSS network interface"
+  type        = list(string)
+  default     = null
+}
+
 variable "zones" {
   description = "Availability zones for VMSS"
   type        = list(string)
