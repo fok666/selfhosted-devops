@@ -2,12 +2,12 @@ name: Documentation
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [main, develop]
     paths:
       - '**.md'
       - 'docs/**'
   pull_request:
-    branches: [ main, develop ]
+    branches: [main, develop]
     paths:
       - '**.md'
       - 'docs/**'
@@ -60,7 +60,9 @@ jobs:
         with:
           use-quiet-mode: 'yes'
           use-verbose-mode: 'no'
-          config-file: ${{ steps.check-config.outputs.config_exists == 'true' && '.github/markdown-link-check-config.json' || '' }}
+          config-file: >-
+            ${{ steps.check-config.outputs.config_exists == 'true'
+            && '.github/markdown-link-check-config.json' || '' }}
         continue-on-error: true
 
       - name: Validate Mermaid diagrams
