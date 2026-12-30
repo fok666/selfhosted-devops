@@ -19,9 +19,9 @@
 # REQUIRED: You MUST customize these values
 # -----------------------------------------------------------------------------
 project_name = "high-perf-azdo-agent"          # Change to your project name
-azp_url     = "https://dev.azure.com/yourorg" # Your Azure DevOps organization URL
-azp_token   = "xxxxx"                         # Get from Azure DevOps: User Settings > PAT
-azp_pool    = "Default"                       # Agent pool name
+azp_url      = "https://dev.azure.com/yourorg" # Your Azure DevOps organization URL
+azp_token    = "xxxxx"                         # Get from Azure DevOps: User Settings > PAT
+azp_pool     = "Default"                       # Agent pool name
 
 # -----------------------------------------------------------------------------
 # Azure Configuration

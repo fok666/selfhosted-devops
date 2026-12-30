@@ -19,9 +19,9 @@
 # REQUIRED: You MUST customize these values
 # -----------------------------------------------------------------------------
 project_name = "production-azdo-agent"         # Change to your project name
-azp_url     = "https://dev.azure.com/yourorg" # Your Azure DevOps organization URL
-azp_token   = "xxxxx"                         # Get from Azure DevOps: User Settings > PAT
-azp_pool    = "Default"                       # Agent pool name
+azp_url      = "https://dev.azure.com/yourorg" # Your Azure DevOps organization URL
+azp_token    = "xxxxx"                         # Get from Azure DevOps: User Settings > PAT
+azp_pool     = "Default"                       # Agent pool name
 
 # -----------------------------------------------------------------------------
 # AWS Configuration
@@ -35,15 +35,15 @@ aws_region = "us-east-1" # Change to your preferred region
 # -----------------------------------------------------------------------------
 # Compute Configuration - Production-grade
 # -----------------------------------------------------------------------------
-instance_types      = ["t3.large"] # 2 vCPU, 8GB RAM (~$60/mo on-demand, ~$18/mo spot)
-use_spot_instances = true       # Still use spot for cost savings
-spot_max_price     = ""         # Empty = pay up to on-demand
+instance_types     = ["t3.large"] # 2 vCPU, 8GB RAM (~$60/mo on-demand, ~$18/mo spot)
+use_spot_instances = true         # Still use spot for cost savings
+spot_max_price     = ""           # Empty = pay up to on-demand
 
 # -----------------------------------------------------------------------------
 # Autoscaling - Always maintain baseline capacity
 # -----------------------------------------------------------------------------
-min_instances         = 2  # Always 2 instances for availability
-max_instances         = 10 # Scale up to 10 for peak load
+min_instances     = 2  # Always 2 instances for availability
+max_instances     = 10 # Scale up to 10 for peak load
 default_instances = 3  # Normal load baseline
 
 # -----------------------------------------------------------------------------

@@ -22,30 +22,30 @@ cd "$REPO_ROOT"
 run_tests() {
     local dir=$1
     local name=$2
-    
+
     if [ ! -d "$dir" ]; then
         echo -e "${RED}❌ Directory not found: $dir${NC}"
         return 1
     fi
-    
+
     if [ ! -d "$dir/tests" ]; then
         echo -e "${RED}❌ No tests directory in: $dir${NC}"
         return 1
     fi
-    
+
     echo -e "${BLUE}Testing: $name${NC}"
     echo "Location: $dir"
     echo ""
-    
+
     if (
         cd "$dir"
-        
+
         # Initialize if needed
         if [ ! -d ".terraform" ]; then
             echo "Initializing..."
             terraform init -backend=false -input=false > /dev/null
         fi
-        
+
         # Run tests
         terraform test -verbose
     ); then

@@ -49,7 +49,7 @@ prompt_with_default() {
     local prompt="$1"
     local default="$2"
     local result
-    
+
     echo -ne "${CYAN}?${NC} ${prompt} ${YELLOW}[${default}]${NC}: " >&2
     read -r result
     echo "${result:-$default}"
@@ -58,7 +58,7 @@ prompt_with_default() {
 prompt_secret() {
     local prompt="$1"
     local result
-    
+
     echo -ne "${CYAN}?${NC} ${prompt}: " >&2
     read -rs result
     echo "" >&2
@@ -244,20 +244,20 @@ print_success "Project: $PROJECT_NAME"
 if [ "$PLATFORM_NAME" = "gitlab-runner" ]; then
     PLATFORM_URL=$(prompt_with_default "GitLab URL" "https://gitlab.com")
     print_success "GitLab URL: $PLATFORM_URL"
-    
+
     echo ""
     print_info "GitLab Runner Token:"
     echo "  Get your token from: GitLab → Settings → CI/CD → Runners"
     echo "  Token format: glrt-xxxxx"
     PLATFORM_TOKEN=$(prompt_secret "Token")
-    
+
     if [[ ! $PLATFORM_TOKEN =~ ^glrt- ]]; then
         print_warning "Token doesn't start with 'glrt-'. Are you sure it's correct?"
     fi
 elif [ "$PLATFORM_NAME" = "github-runner" ]; then
     PLATFORM_URL=$(prompt_with_default "GitHub URL" "https://github.com")
     print_success "GitHub URL: $PLATFORM_URL"
-    
+
     echo ""
     print_info "GitHub Personal Access Token (PAT):"
     echo "  Create token at: GitHub → Settings → Developer settings → PAT"
@@ -266,7 +266,7 @@ elif [ "$PLATFORM_NAME" = "github-runner" ]; then
 else
     PLATFORM_URL=$(prompt_with_default "Azure DevOps URL" "https://dev.azure.com/yourorg")
     print_success "Azure DevOps URL: $PLATFORM_URL"
-    
+
     echo ""
     print_info "Azure DevOps Personal Access Token (PAT):"
     echo "  Create token at: Azure DevOps → User Settings → PAT"
