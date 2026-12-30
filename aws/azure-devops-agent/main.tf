@@ -4,7 +4,7 @@ terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 6.27"
+      version = "~> 6.75"
     }
   }
 }
@@ -35,6 +35,7 @@ locals {
     azp_pool                   = var.azp_pool
     azp_agent_name             = var.azp_agent_name_prefix
     agent_count                = var.agent_count_per_instance
+    docker_image               = var.docker_image
     enable_distributed_cache   = var.enable_distributed_cache
     cache_s3_bucket_name       = var.cache_s3_bucket_name
     cache_s3_region            = var.cache_s3_region != "" ? var.cache_s3_region : var.aws_region
@@ -60,7 +61,7 @@ module "agent_asg" {
   subnet_ids  = local.subnet_ids
 
   user_data    = local.user_data_rendered
-  docker_image = "fok666/azuredevops:latest"
+  docker_image = var.docker_image
 
   enable_cloudwatch_logs = var.enable_centralized_logging
   cache_s3_bucket_name   = var.enable_distributed_cache ? var.cache_s3_bucket_name : ""

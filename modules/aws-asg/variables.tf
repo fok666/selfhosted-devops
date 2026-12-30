@@ -56,7 +56,7 @@ variable "desired_capacity" {
 }
 
 variable "ami_id" {
-  description = "AMI ID for instances (defaults to latest Ubuntu 22.04 LTS)"
+  description = "AMI ID for instances (defaults to latest Ubuntu 26.04 LTS)"
   type        = string
   default     = "" # Will use data source if empty
 }

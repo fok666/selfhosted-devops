@@ -4,7 +4,7 @@ terraform {
   required_providers {
     azurerm = {
       source  = "hashicorp/azurerm"
-      version = "~> 4.57"
+      version = "~> 5.16"
     }
     tls = {
       source  = "hashicorp/tls"
@@ -57,6 +57,7 @@ locals {
     azp_pool       = var.azp_pool
     azp_agent_name = var.azp_agent_name_prefix
     agent_count    = var.runner_count_per_instance
+    docker_image   = var.docker_image
 
     # Production Features - Distributed Caching
     enable_distributed_cache     = var.enable_distributed_cache
@@ -92,7 +93,7 @@ module "agent_vmss" {
   ssh_public_key = tls_private_key.agent.public_key_openssh
 
   custom_data  = local.cloud_init
-  docker_image = "fok666/azuredevops:latest"
+  docker_image = var.docker_image
 
   vm_sku             = var.vm_sku
   min_instances      = var.min_instances

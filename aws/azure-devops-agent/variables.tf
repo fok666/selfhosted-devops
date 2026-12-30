@@ -736,3 +736,9 @@ variable "metrics_port" {
 }
 
 # =============================================================================
+
+variable "docker_image" {
+  description = "Docker image for Azure DevOps agent (pin to an immutable tag or digest in production)"
+  type        = string
+  default     = "fok666/azuredevops:latest"
+}

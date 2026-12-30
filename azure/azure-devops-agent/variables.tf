@@ -414,7 +414,7 @@ variable "source_image_reference" {
   })
   default = {
     publisher = "Canonical"
-    offer     = "ubuntu-24_04-lts"
+    offer     = "ubuntu-26_04-lts"
     sku       = "server"
     version   = "latest"
   }
@@ -677,4 +677,10 @@ variable "metrics_port" {
     condition     = var.metrics_port >= 1024 && var.metrics_port <= 65535
     error_message = "metrics_port must be between 1024 and 65535"
   }
+}
+
+variable "docker_image" {
+  description = "Docker image for Azure DevOps agent (pin to an immutable tag or digest in production)"
+  type        = string
+  default     = "fok666/azuredevops:latest"
 }

@@ -4,7 +4,7 @@ terraform {
   required_providers {
     azurerm = {
       source  = "hashicorp/azurerm"
-      version = ">= 3.0, < 5.0"
+      version = ">= 5.0, < 6.0"
     }
   }
 }
@@ -51,9 +51,9 @@ resource "azurerm_linux_virtual_machine_scale_set" "vmss" {
 
   # Network configuration
   network_interface {
-    name                          = "${var.vmss_name}-nic"
-    primary                       = true
-    enable_accelerated_networking = var.enable_accelerated_networking
+    name                           = "${var.vmss_name}-nic"
+    primary                        = true
+    accelerated_networking_enabled = var.enable_accelerated_networking
 
     ip_configuration {
       name                                   = "internal"
@@ -88,8 +88,8 @@ resource "azurerm_linux_virtual_machine_scale_set" "vmss" {
 
   # Automatic OS upgrades disabled for custom images
   automatic_os_upgrade_policy {
-    disable_automatic_rollback  = false
-    enable_automatic_os_upgrade = false
+    automatic_rollback_enabled   = true
+    automatic_os_upgrade_enabled = false
   }
 
   # Rolling upgrade policy (if upgrade_mode is "Rolling")
