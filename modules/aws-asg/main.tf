@@ -17,7 +17,7 @@ data "aws_ami" "ubuntu" {
 
   filter {
     name   = "name"
-    values = ["ubuntu/images/hvm-ssd-gp3/ubuntu-resolute-26.04-amd64-server-*"]
+    values = ["ubuntu/images/hvm-ssd-gp3/ubuntu-resolute-26.04-${var.architecture}-server-*"]
   }
 
   filter {
@@ -26,8 +26,9 @@ data "aws_ami" "ubuntu" {
   }
 }
 
-# Security group for runners
+# Security group for runners (created only when external security_group_ids are not provided)
 resource "aws_security_group" "runner" {
+  count       = length(var.security_group_ids) == 0 ? 1 : 0
   name_prefix = "${var.name_prefix}-runner-"
   description = "Security group for CI/CD runners"
   vpc_id      = var.vpc_id
@@ -147,28 +148,17 @@ resource "aws_iam_instance_profile" "runner" {
 
 # Launch template
 resource "aws_launch_template" "runner" {
-  name_prefix   = "${var.name_prefix}-runner-"
-  image_id      = var.ami_id != "" ? var.ami_id : data.aws_ami.ubuntu[0].id
-  instance_type = var.use_spot_instances ? null : var.instance_type
-  key_name      = var.key_name != "" ? var.key_name : null
-  user_data     = base64encode(var.user_data)
-
-  # Spot instance configuration
-  dynamic "instance_market_options" {
-    for_each = var.use_spot_instances ? [1] : []
-    content {
-      market_type = "spot"
-      spot_options {
-        max_price          = var.spot_max_price != "" ? var.spot_max_price : null
-        spot_instance_type = "one-time"
-      }
-    }
-  }
+  name_prefix            = "${var.name_prefix}-runner-"
+  image_id               = var.ami_id != "" ? var.ami_id : data.aws_ami.ubuntu[0].id
+  instance_type          = var.use_spot_instances ? null : var.instance_type
+  key_name               = var.key_name != "" ? var.key_name : null
+  user_data              = base64encode(var.user_data)
+  update_default_version = true
 
   # Network interfaces
   network_interfaces {
     associate_public_ip_address = var.associate_public_ip_address
-    security_groups             = [aws_security_group.runner.id]
+    security_groups             = length(var.security_group_ids) > 0 ? var.security_group_ids : [aws_security_group.runner[0].id]
     delete_on_termination       = true
   }
 
@@ -264,7 +254,6 @@ resource "aws_autoscaling_group" "runner" {
         on_demand_base_capacity                  = 0
         on_demand_percentage_above_base_capacity = 0
         spot_allocation_strategy                 = "price-capacity-optimized"
-        spot_instance_pools                      = length(var.spot_instance_types)
         spot_max_price                           = var.spot_max_price != "" ? var.spot_max_price : ""
       }
     }

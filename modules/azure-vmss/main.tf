@@ -59,9 +59,12 @@ resource "azurerm_linux_virtual_machine_scale_set" "vmss" {
       name                                   = "internal"
       primary                                = true
       subnet_id                              = var.subnet_id
-      load_balancer_backend_address_pool_ids = var.health_probe_id != null ? [var.health_probe_id] : null
+      load_balancer_backend_address_pool_ids = var.load_balancer_backend_address_pool_ids
     }
   }
+
+  # Optional health probe (required when automatic_instance_repair is enabled)
+  health_probe_id = var.health_probe_id
 
   # Custom data (cloud-init)
   custom_data = base64encode(var.custom_data)
@@ -117,7 +120,7 @@ resource "azurerm_linux_virtual_machine_scale_set" "vmss" {
   )
 
   lifecycle {
-    create_before_destroy = true
+    ignore_changes = [instances]
   }
 }
 

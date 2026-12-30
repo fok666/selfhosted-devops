@@ -50,7 +50,7 @@ output "quick_commands" {
     scale_manual    = "aws autoscaling set-desired-capacity --auto-scaling-group-name ${module.agent_asg.asg_name} --desired-capacity <number>"
     view_activity   = "aws autoscaling describe-scaling-activities --auto-scaling-group-name ${module.agent_asg.asg_name} --max-records 10"
     ssh_to_instance = "aws ssm start-session --target <instance-id>"
-    view_logs       = "aws logs tail /aws/ec2/azure-devops-agent --follow"
+    view_logs       = "aws logs tail ${var.cloudwatch_log_group_name} --follow"
   }
 }
 

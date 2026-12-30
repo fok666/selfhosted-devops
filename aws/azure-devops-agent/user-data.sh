@@ -51,8 +51,18 @@ apt-get install -y \
   ca-certificates \
   software-properties-common
 
-# Configure Docker
+# Configure Docker daemon log rotation to prevent disk exhaustion
 echo "Configuring Docker..."
+mkdir -p /etc/docker
+cat > /etc/docker/daemon.json << 'DOCKEREOF'
+{
+  "log-driver": "json-file",
+  "log-opts": {
+    "max-size": "50m",
+    "max-file": "3"
+  }
+}
+DOCKEREOF
 systemctl enable docker
 systemctl start docker
 
@@ -121,15 +131,17 @@ MAX_CPU=$((CPU_COUNT / AGENT_COUNT))
 [ $MAX_CPU -lt 1 ] && MAX_CPU=1
 
 # Configure distributed cache if enabled
-CACHE_ENV_VARS=""
+CACHE_DOCKER_ARGS=()
 if [ "$ENABLE_CACHE" = "true" ]; then
   echo "Configuring distributed cache (S3)..."
-  CACHE_ENV_VARS="-e CACHE_ENABLED=true \
-    -e CACHE_TYPE=s3 \
-    -e AWS_S3_BUCKET=$CACHE_S3_BUCKET \
-    -e AWS_REGION=$CACHE_S3_REGION \
-    -e AWS_S3_PREFIX=$CACHE_S3_PREFIX \
-    -e CACHE_SHARED=$CACHE_SHARED"
+  CACHE_DOCKER_ARGS=(
+    -e CACHE_ENABLED=true
+    -e CACHE_TYPE=s3
+    -e "AWS_S3_BUCKET=$CACHE_S3_BUCKET"
+    -e "AWS_REGION=$CACHE_S3_REGION"
+    -e "AWS_S3_PREFIX=$CACHE_S3_PREFIX"
+    -e "CACHE_SHARED=$CACHE_SHARED"
+  )
   echo "  Cache S3 bucket: $CACHE_S3_BUCKET"
   echo "  Cache S3 region: $CACHE_S3_REGION"
   echo "  Cache S3 prefix: $CACHE_S3_PREFIX"
@@ -137,19 +149,17 @@ if [ "$ENABLE_CACHE" = "true" ]; then
 fi
 
 # Configure monitoring if enabled
-MONITORING_ENV_VARS=""
-MONITORING_PORT=""
+MONITORING_DOCKER_ARGS=()
 if [ "$ENABLE_MONITORING" = "true" ]; then
   echo "Enabling agent monitoring (Prometheus metrics)..."
-  MONITORING_ENV_VARS="-e METRICS_ENABLED=true -e METRICS_PORT=$METRICS_PORT"
-  MONITORING_PORT="-p $METRICS_PORT:$METRICS_PORT"
+  MONITORING_DOCKER_ARGS=(-e METRICS_ENABLED=true -e "METRICS_PORT=$METRICS_PORT")
   echo "  Metrics port: $METRICS_PORT"
 fi
 
 echo "Starting $AGENT_COUNT Azure DevOps agent(s)..."
 
 # Start multiple agent containers
-for A in $(seq 1 $AGENT_COUNT); do
+for A in $(seq 1 "$AGENT_COUNT"); do
   AZP_AGENT_NAME="$AZP_AGENT_NAME_PREFIX-$(hostname)-$A"
   WORK_DIR="/azp/agent$A/_work"
   CONTAINER_NAME="azdevops-agent-$A"
@@ -163,29 +173,36 @@ for A in $(seq 1 $AGENT_COUNT); do
     docker rm -f "$CONTAINER_NAME" > /dev/null 2>&1 || true
   fi
   
-  AGENT_MONITORING_PORT=""
-  if [ "$ENABLE_MONITORING" = "true" ]; then
+  DOCKER_ARGS=(
+    -d
+    --name "$CONTAINER_NAME"
+    --restart unless-stopped
+    --cpus="$MAX_CPU"
+    -e "AZP_URL=$AZP_URL"
+    -e "AZP_TOKEN=$AZP_TOKEN"
+    -e "AZP_POOL=$AZP_POOL"
+    -e "AZP_AGENT_NAME=$AZP_AGENT_NAME"
+    -e "AZP_WORK=/_work"
+  )
+  
+  if [ "$${#CACHE_DOCKER_ARGS[@]}" -gt 0 ]; then
+    DOCKER_ARGS+=("$${CACHE_DOCKER_ARGS[@]}")
+  fi
+  if [ "$${#MONITORING_DOCKER_ARGS[@]}" -gt 0 ]; then
+    DOCKER_ARGS+=("$${MONITORING_DOCKER_ARGS[@]}")
     AGENT_METRICS_PORT=$((METRICS_PORT + A - 1))
-    AGENT_MONITORING_PORT="-p $AGENT_METRICS_PORT:$METRICS_PORT"
+    DOCKER_ARGS+=(-p "$AGENT_METRICS_PORT:$METRICS_PORT")
     echo "  Exposing metrics on host port $AGENT_METRICS_PORT"
   fi
   
-  docker run -d \
-    --name "$CONTAINER_NAME" \
-    --restart unless-stopped \
-    --cpus="$MAX_CPU" \
-    -e AZP_URL="$AZP_URL" \
-    -e AZP_TOKEN="$AZP_TOKEN" \
-    -e AZP_POOL="$AZP_POOL" \
-    -e AZP_AGENT_NAME="$AZP_AGENT_NAME" \
-    -e AZP_WORK="/_work" \
-    $CACHE_ENV_VARS \
-    $MONITORING_ENV_VARS \
-    -v /var/run/docker.sock:/var/run/docker.sock \
-    -v "$WORK_DIR":/_work \
-    $AGENT_MONITORING_PORT \
-    --privileged \
+  DOCKER_ARGS+=(
+    -v /var/run/docker.sock:/var/run/docker.sock
+    -v "$WORK_DIR":/_work
+    --privileged
     "$DOCKER_IMAGE"
+  )
+  
+  docker run "$${DOCKER_ARGS[@]}"
   
   echo "  Container $CONTAINER_NAME started successfully"
 done
@@ -193,7 +210,7 @@ done
 echo "All agents started successfully!"
 AGENT_START_SCRIPT
 
-chmod +x /usr/local/bin/start_azdevops_agent.sh
+chmod 700 /usr/local/bin/start_azdevops_agent.sh
 
 # Create agent stop script
 echo "Creating agent stop script..."
@@ -230,19 +247,20 @@ cat > /usr/local/bin/ec2_monitor.sh << 'EC2_MONITOR_SCRIPT'
 TOKEN_ENDPOINT="http://169.254.169.254/latest/api/token"
 METADATA_ENDPOINT="http://169.254.169.254/latest/meta-data/spot/instance-action"
 LOG_FILE="/var/log/ec2_monitor.log"
+ACTION_FILE="/run/spot-action.json"
 
 while true; do
   # Obtain IMDSv2 session token (falls back to IMDSv1 if disabled)
   TOKEN=$(curl -s -f -X PUT "$TOKEN_ENDPOINT" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600" 2>/dev/null || echo "")
   if [ -n "$TOKEN" ]; then
-    HTTP_CODE=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" -o /tmp/spot-action.json -w "%%{http_code}" "$METADATA_ENDPOINT" 2>/dev/null)
+    HTTP_CODE=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" -o "$ACTION_FILE" -w "%%{http_code}" "$METADATA_ENDPOINT" 2>/dev/null)
   else
-    HTTP_CODE=$(curl -s -o /tmp/spot-action.json -w "%%{http_code}" "$METADATA_ENDPOINT" 2>/dev/null)
+    HTTP_CODE=$(curl -s -o "$ACTION_FILE" -w "%%{http_code}" "$METADATA_ENDPOINT" 2>/dev/null)
   fi
   
   if [ "$HTTP_CODE" == "200" ]; then
     echo "[$(date)] Spot termination notice received!" | tee -a "$LOG_FILE"
-    cat /tmp/spot-action.json | jq '.' | tee -a "$LOG_FILE"
+    jq '.' "$ACTION_FILE" | tee -a "$LOG_FILE"
     
     # Stop agents gracefully
     /usr/local/bin/stop_azdevops_agent.sh 2>&1 | tee -a "$LOG_FILE"
@@ -269,16 +287,13 @@ Requires=docker.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-Environment="AZP_URL=${azp_url}"
-Environment="AZP_TOKEN=${azp_token}"
-Environment="AZP_POOL=${azp_pool}"
-Environment="AZP_AGENT_NAME=${azp_agent_name}-$(hostname)"
 ExecStart=/usr/local/bin/start_azdevops_agent.sh
 ExecStop=/usr/local/bin/stop_azdevops_agent.sh
 
 [Install]
 WantedBy=multi-user.target
 AGENT_SERVICE
+chmod 600 /etc/systemd/system/azdevops-agent.service
 
 # Create systemd service for spot monitor
 echo "Creating systemd service for spot monitor..."
@@ -304,8 +319,10 @@ systemctl daemon-reload
 # Install and configure CloudWatch Agent if centralized logging is enabled
 if [ "${enable_centralized_logging}" = "true" ]; then
   echo "Installing Amazon CloudWatch Agent for centralized logging..."
-  wget https://s3.amazonaws.com/amazoncloudwatch-agent/ubuntu/amd64/latest/amazon-cloudwatch-agent.deb
-  dpkg -i amazon-cloudwatch-agent.deb
+  DEB_ARCH=$(dpkg --print-architecture)
+  wget -q "https://s3.amazonaws.com/amazoncloudwatch-agent/ubuntu/$DEB_ARCH/latest/amazon-cloudwatch-agent.deb"
+  dpkg -i -E amazon-cloudwatch-agent.deb
+  rm -f amazon-cloudwatch-agent.deb
   
   # Create CloudWatch agent configuration
   cat > /opt/aws/amazon-cloudwatch-agent/etc/config.json << EOF

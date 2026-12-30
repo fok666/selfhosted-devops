@@ -10,7 +10,7 @@
 
 # Existing VPC (when using existing infrastructure)
 data "aws_vpc" "existing" {
-  count = var.create_vpc ? 0 : 1
+  count = !var.create_vpc && var.existing_vpc_id != "" ? 1 : 0
   id    = var.existing_vpc_id
 }
 
@@ -135,7 +135,10 @@ resource "aws_iam_role_policy" "vpc_flow_logs" {
           "logs:DescribeLogGroups",
           "logs:DescribeLogStreams"
         ]
-        Resource = "*"
+        Resource = [
+          aws_cloudwatch_log_group.vpc_flow_logs[0].arn,
+          "${aws_cloudwatch_log_group.vpc_flow_logs[0].arn}:*"
+        ]
       }
     ]
   })

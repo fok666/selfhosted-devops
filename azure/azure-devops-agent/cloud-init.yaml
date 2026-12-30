@@ -15,9 +15,20 @@ packages:
   - unzip
 
 write_files:
+  - path: /etc/docker/daemon.json
+    permissions: '0644'
+    content: |
+      {
+        "log-driver": "json-file",
+        "log-opts": {
+          "max-size": "50m",
+          "max-file": "3"
+        }
+      }
+
   # Azure DevOps Agent start script
   - path: /usr/local/bin/start_azdevops_agent.sh
-    permissions: '0755'
+    permissions: '0700'
     content: |
       #!/bin/bash
       set -e
@@ -70,27 +81,27 @@ write_files:
       [ $MAX_CPU -lt 1 ] && MAX_CPU=1
       
       # Configure distributed cache if enabled
-      CACHE_ENV_VARS=""
+      CACHE_DOCKER_ARGS=()
       if [ "$ENABLE_CACHE" = "true" ]; then
         echo "Configuring distributed cache (Azure Blob Storage)..."
-        CACHE_ENV_VARS="-e CACHE_ENABLED=true \
-          -e CACHE_TYPE=azure \
-          -e AZURE_STORAGE_ACCOUNT=$CACHE_STORAGE_ACCOUNT \
-          -e AZURE_STORAGE_KEY=$CACHE_STORAGE_KEY \
-          -e AZURE_STORAGE_CONTAINER=$CACHE_CONTAINER \
-          -e CACHE_SHARED=$CACHE_SHARED"
+        CACHE_DOCKER_ARGS=(
+          -e CACHE_ENABLED=true
+          -e CACHE_TYPE=azure
+          -e "AZURE_STORAGE_ACCOUNT=$CACHE_STORAGE_ACCOUNT"
+          -e "AZURE_STORAGE_KEY=$CACHE_STORAGE_KEY"
+          -e "AZURE_STORAGE_CONTAINER=$CACHE_CONTAINER"
+          -e "CACHE_SHARED=$CACHE_SHARED"
+        )
         echo "  Cache storage account: $CACHE_STORAGE_ACCOUNT"
         echo "  Cache container: $CACHE_CONTAINER"
         echo "  Shared cache: $CACHE_SHARED"
       fi
       
       # Configure monitoring if enabled
-      MONITORING_ENV_VARS=""
-      MONITORING_PORT=""
+      MONITORING_DOCKER_ARGS=()
       if [ "$ENABLE_MONITORING" = "true" ]; then
         echo "Enabling agent monitoring (Prometheus metrics)..."
-        MONITORING_ENV_VARS="-e METRICS_ENABLED=true -e METRICS_PORT=$METRICS_PORT"
-        MONITORING_PORT="-p $METRICS_PORT:$METRICS_PORT"
+        MONITORING_DOCKER_ARGS=(-e METRICS_ENABLED=true -e "METRICS_PORT=$METRICS_PORT")
         echo "  Metrics port: $METRICS_PORT"
       fi
       
@@ -106,7 +117,7 @@ write_files:
       echo "Starting $AGENT_COUNT Azure DevOps agent(s)..."
       
       # Start multiple agent containers
-      for A in $(seq 1 $AGENT_COUNT); do
+      for A in $(seq 1 "$AGENT_COUNT"); do
         AZP_AGENT_NAME="$AZP_AGENT_NAME_PREFIX-$(hostname)-$A"
         WORK_DIR="/azp/agent$A/_work"
         CONTAINER_NAME="azdevops-agent-$A"
@@ -120,29 +131,36 @@ write_files:
           docker rm -f "$CONTAINER_NAME" > /dev/null 2>&1 || true
         fi
         
-        AGENT_MONITORING_PORT=""
-        if [ "$ENABLE_MONITORING" = "true" ]; then
+        DOCKER_ARGS=(
+          -d
+          --name "$CONTAINER_NAME"
+          --restart unless-stopped
+          --cpus="$MAX_CPU"
+          -e "AZP_URL=$AZP_URL"
+          -e "AZP_TOKEN=$AZP_TOKEN"
+          -e "AZP_POOL=$AZP_POOL"
+          -e "AZP_AGENT_NAME=$AZP_AGENT_NAME"
+          -e "AZP_WORK=/_work"
+        )
+        
+        if [ "$${#CACHE_DOCKER_ARGS[@]}" -gt 0 ]; then
+          DOCKER_ARGS+=("$${CACHE_DOCKER_ARGS[@]}")
+        fi
+        if [ "$${#MONITORING_DOCKER_ARGS[@]}" -gt 0 ]; then
+          DOCKER_ARGS+=("$${MONITORING_DOCKER_ARGS[@]}")
           AGENT_METRICS_PORT=$((METRICS_PORT + A - 1))
-          AGENT_MONITORING_PORT="-p $AGENT_METRICS_PORT:$METRICS_PORT"
+          DOCKER_ARGS+=(-p "$AGENT_METRICS_PORT:$METRICS_PORT")
           echo "  Exposing metrics on host port $AGENT_METRICS_PORT"
         fi
         
-        docker run -d \
-          --name "$CONTAINER_NAME" \
-          --restart unless-stopped \
-          --cpus="$MAX_CPU" \
-          -e AZP_URL="$AZP_URL" \
-          -e AZP_TOKEN="$AZP_TOKEN" \
-          -e AZP_POOL="$AZP_POOL" \
-          -e AZP_AGENT_NAME="$AZP_AGENT_NAME" \
-          -e AZP_WORK="/_work" \
-          $CACHE_ENV_VARS \
-          $MONITORING_ENV_VARS \
-          -v /var/run/docker.sock:/var/run/docker.sock \
-          -v "$WORK_DIR":/_work \
-          $AGENT_MONITORING_PORT \
-          --privileged \
+        DOCKER_ARGS+=(
+          -v /var/run/docker.sock:/var/run/docker.sock
+          -v "$WORK_DIR":/_work
+          --privileged
           "$DOCKER_IMAGE"
+        )
+        
+        docker run "$${DOCKER_ARGS[@]}"
         
         echo "  Container $CONTAINER_NAME started successfully"
       done

@@ -68,6 +68,7 @@ module "gitlab_runner_asg" {
   root_volume_type    = var.root_volume_type
 
   # Security configuration
+  security_group_ids          = [local.security_group_id]
   enable_imdsv2               = var.enable_imdsv2
   associate_public_ip_address = var.associate_public_ip_address
   egress_cidr_blocks          = var.egress_cidr_blocks

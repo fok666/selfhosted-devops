@@ -274,3 +274,20 @@ variable "cache_s3_bucket_name" {
   type        = string
   default     = ""
 }
+
+variable "architecture" {
+  description = "CPU architecture for the default Ubuntu AMI lookup (amd64 or arm64)"
+  type        = string
+  default     = "amd64"
+
+  validation {
+    condition     = contains(["amd64", "arm64"], var.architecture)
+    error_message = "architecture must be either 'amd64' or 'arm64'."
+  }
+}
+
+variable "security_group_ids" {
+  description = "Optional list of existing security group IDs to attach instead of creating a new security group inside the module"
+  type        = list(string)
+  default     = []
+}

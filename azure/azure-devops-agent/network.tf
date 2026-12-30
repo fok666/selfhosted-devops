@@ -48,7 +48,7 @@ resource "azurerm_virtual_network" "agent" {
 resource "azurerm_subnet" "agent" {
   count                = var.create_subnet ? 1 : 0
   name                 = "${var.project_name}-subnet"
-  resource_group_name  = azurerm_resource_group.agent.name
+  resource_group_name  = var.create_vnet ? azurerm_resource_group.agent.name : (var.existing_vnet_resource_group_name != "" ? var.existing_vnet_resource_group_name : azurerm_resource_group.agent.name)
   virtual_network_name = var.create_vnet ? azurerm_virtual_network.agent[0].name : var.existing_vnet_name
   address_prefixes     = [var.subnet_address_prefix]
 }
