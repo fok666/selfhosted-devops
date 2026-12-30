@@ -4,6 +4,10 @@ Production-grade Terraform infrastructure for autoscaling, ephemeral CI/CD runne
 
 [![CodeQL](https://github.com/fok666/selfhosted-devops/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/fok666/selfhosted-devops/actions/workflows/github-code-scanning/codeql)
 [![Terraform Validation](https://github.com/fok666/selfhosted-devops/actions/workflows/terraform-validation.yml/badge.svg)](https://github.com/fok666/selfhosted-devops/actions/workflows/terraform-validation.yml)
+[![Deploy GitHub Pages](https://github.com/fok666/selfhosted-devops/actions/workflows/pages.yml/badge.svg)](https://github.com/fok666/selfhosted-devops/actions/workflows/pages.yml)
+
+> **Interactive DevSecOps Stack Builder:** [https://fok666.github.io/selfhosted-devops/](https://fok666.github.io/selfhosted-devops/)
+> Build and verify custom runner Dockerfiles, `terraform.tfvars`, CI/CD supply-chain pipelines, and downloadable `.zip` stack bundles right in your browser.
 
 ## Supported Platforms
 
@@ -26,7 +30,7 @@ Production-grade Terraform infrastructure for autoscaling, ephemeral CI/CD runne
 - **Enhanced Security** - IMDSv2, encrypted disks, least privilege
 - **Multi-Cloud** - Consistent Azure and AWS configuration
 - **Multi-Architecture** - AMD64 and ARM64 support
-- **Interactive Image Builder** - [Stitch a custom runner Dockerfile](https://fok666.github.io/selfhosted-devops/) with your preferred runner, platform, and DevOps tools
+- **Interactive DevSecOps Stack Builder** - [https://fok666.github.io/selfhosted-devops/](https://fok666.github.io/selfhosted-devops/) — generate custom runner Dockerfiles, `terraform.tfvars`, CI/CD pipelines, and `.zip` bundles with live option verification and best-practice tooltips
 
 See [ARCHITECTURE.md](ARCHITECTURE.md), [DOCKER_IMAGES.md](DOCKER_IMAGES.md), and [SECURITY.md](SECURITY.md) for details.
 
