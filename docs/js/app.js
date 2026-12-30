@@ -12,12 +12,15 @@ import {
 } from './catalog.js';
 import {
   estimateSizeMb,
+  generateCiPipeline,
   generateCommands,
   generateDockerfile,
+  generateStackBundleFiles,
   generateTerraformStack,
   normalizeConfig,
   resolveComponents
 } from './generator.js';
+import { createZip } from './zip.js';
 
 const state = {
   runner: 'github-runner',
@@ -623,6 +626,7 @@ function renderOutputs() {
   const dockerfile = generateDockerfile(cfg);
   const commands = generateCommands(cfg);
   const tfStack = generateTerraformStack(cfg);
+  const ci = generateCiPipeline(cfg);
   const sizeMb = estimateSizeMb(cfg);
 
   // Stats bar
@@ -671,6 +675,10 @@ function renderOutputs() {
     <span>Est. Monthly Cost: <strong>~$${tfStack.cost.low}–$${tfStack.cost.high}/mo</strong> (${escapeHtml(tfStack.cost.spotLabel)})</span>
     <span>Instance: <code>${escapeHtml(tfStack.cost.instanceType)}</code> · ${escapeHtml(tfStack.cost.archLabel)}</span>
   `;
+
+  // Tab 4: CI Pipeline
+  $('ci-file-pill').textContent = ci.filename;
+  $('ci-output').textContent = ci.content;
 }
 
 async function copyText(text, label = 'Copied to clipboard') {
@@ -682,8 +690,8 @@ async function copyText(text, label = 'Copied to clipboard') {
   }
 }
 
-function downloadFile(filename, content) {
-  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+function downloadFile(filename, content, mimeType = 'text/plain;charset=utf-8') {
+  const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -789,6 +797,26 @@ function bindEvents() {
   $('download-tfvars-btn').addEventListener('click', () => {
     downloadFile('terraform.tfvars', $('tfvars-output').textContent);
     showToast('Downloaded terraform.tfvars');
+  });
+
+  $('copy-ci-btn').addEventListener('click', () => {
+    copyText($('ci-output').textContent, 'CI pipeline copied!');
+  });
+
+  $('download-ci-btn').addEventListener('click', () => {
+    const ci = generateCiPipeline(state);
+    const basename = ci.filename.split('/').pop();
+    downloadFile(basename, ci.content);
+    showToast(`Downloaded ${basename}`);
+  });
+
+  $('download-bundle-btn').addEventListener('click', () => {
+    const cfg = normalizeConfig(state);
+    const files = generateStackBundleFiles(cfg);
+    const zipBytes = createZip(files);
+    const zipName = `selfhosted-devops-${cfg.runner}-${cfg.infra.cloud}.zip`;
+    downloadFile(zipName, zipBytes, 'application/zip');
+    showToast(`Downloaded ${zipName} (${files.length} files)`);
   });
 
   // Share button

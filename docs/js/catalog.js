@@ -916,6 +916,12 @@ export const SECURITY_OPTIONS = {
     summary: 'Emits explicit Dockerfile `ARG` version pins for downloaded binaries so rebuilds are reproducible, auditable, and overrideable via `--build-arg`.',
     refLabel: 'SLSA — Supply-Chain Levels for Software Artifacts',
     refUrl: 'https://slsa.dev/spec/v1.0/threats-overview'
+  },
+  ciPipeline: {
+    standard: 'SLSA Build L2+ / Automated CVE & Signing Gate',
+    summary: 'Builds multi-arch images on a weekly patch schedule, fails builds on HIGH/CRITICAL Trivy CVEs, generates an SPDX SBOM with Syft, and signs digests with keyless Cosign OIDC.',
+    refLabel: 'Sigstore Cosign — Keyless Signing in CI',
+    refUrl: 'https://docs.sigstore.dev/cosign/signing/signing_with_containers/'
   }
 };
 

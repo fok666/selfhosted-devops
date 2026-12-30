@@ -4,14 +4,17 @@ import * as catalog from './catalog.js';
 import {
   estimateMonthlyCost,
   estimateSizeMb,
+  generateCiPipeline,
   generateCommands,
   generateDockerfile,
+  generateStackBundleFiles,
   generateTerraformStack,
   normalizeConfig,
   resolveComponents,
   sanitizeAptPackages,
   sanitizeTag
 } from './generator.js';
+import { createZip } from './zip.js';
 
 test('resolveComponents includes required dependencies and preserves catalog order', () => {
   const resolved = resolveComponents(['az-pwsh', 'terraform']);
@@ -171,6 +174,60 @@ test('estimateMonthlyCost reflects Spot and ARM64 savings', () => {
   });
   assert.ok(spotArm.low < onDemandAmd.low, 'Spot ARM64 must be cheaper than On-Demand AMD64');
   assert.equal(spotArm.instanceType, 't4g.large');
+});
+
+test('generateCiPipeline outputs build, Trivy scan, Syft SBOM, and Cosign signing for all runners', () => {
+  const expectedFiles = {
+    'github-runner': '.github/workflows/build-runner-image.yml',
+    'gitlab-runner': '.gitlab-ci.yml',
+    'azure-devops-agent': 'azure-pipelines.yml'
+  };
+  for (const [runner, expectedName] of Object.entries(expectedFiles)) {
+    const ci = generateCiPipeline({
+      runner,
+      platforms: ['linux/amd64', 'linux/arm64'],
+      imageTag: 'devsecops-v1'
+    });
+    assert.equal(ci.filename, expectedName);
+    assert.match(ci.content, /linux\/amd64,linux\/arm64/);
+    assert.match(ci.content, /trivy/i);
+    assert.match(ci.content, /syft/i);
+    assert.match(ci.content, /cosign sign --yes/);
+  }
+});
+
+test('generateStackBundleFiles and createZip build a valid PKZIP archive with all 4 files', () => {
+  const files = generateStackBundleFiles({
+    runner: 'github-runner',
+    infra: { cloud: 'aws', tier: 'production' }
+  });
+  assert.equal(files.length, 4);
+  const names = files.map((f) => f.name);
+  assert.deepEqual(names, [
+    'Dockerfile',
+    'aws/github-runner/terraform.tfvars',
+    '.github/workflows/build-runner-image.yml',
+    'README.md'
+  ]);
+
+  const zipBytes = createZip(files);
+  assert.ok(zipBytes instanceof Uint8Array);
+  // Local file header signature PK\x03\x04
+  assert.equal(zipBytes[0], 0x50);
+  assert.equal(zipBytes[1], 0x4b);
+  assert.equal(zipBytes[2], 0x03);
+  assert.equal(zipBytes[3], 0x04);
+  // End of central directory signature PK\x05\x06 at tail - 22
+  const eocdOffset = zipBytes.length - 22;
+  assert.equal(zipBytes[eocdOffset], 0x50);
+  assert.equal(zipBytes[eocdOffset + 1], 0x4b);
+  assert.equal(zipBytes[eocdOffset + 2], 0x05);
+  assert.equal(zipBytes[eocdOffset + 3], 0x06);
+
+  const ascii = new TextDecoder('latin1').decode(zipBytes);
+  for (const name of names) {
+    assert.ok(ascii.includes(name), `ZIP archive should contain ${name}`);
+  }
 });
 
 test('every catalog option includes a documented best-practice reference', () => {

@@ -18,6 +18,9 @@
         </div>
       </div>
       <div class="topbar-actions">
+        <button id="download-bundle-btn" class="btn btn-primary" type="button" title="Download Dockerfile, terraform.tfvars, CI pipeline, and README as a .zip bundle">
+          Download Stack (.zip)
+        </button>
         <button id="share-btn" class="btn btn-secondary" type="button" title="Copy shareable URL with your current selections">
           Copy Share Link
         </button>
@@ -292,6 +295,7 @@
           <button id="tab-btn-dockerfile" class="tab active" role="tab" aria-selected="true" aria-controls="tab-dockerfile" data-tab="dockerfile" type="button">Dockerfile</button>
           <button id="tab-btn-commands" class="tab" role="tab" aria-selected="false" aria-controls="tab-commands" data-tab="commands" type="button">Build &amp; Run</button>
           <button id="tab-btn-terraform" class="tab" role="tab" aria-selected="false" aria-controls="tab-terraform" data-tab="terraform" type="button">Terraform Stack</button>
+          <button id="tab-btn-ci" class="tab" role="tab" aria-selected="false" aria-controls="tab-ci" data-tab="ci" type="button">CI Pipeline</button>
         </div>
 
         <!-- TAB 1: DOCKERFILE -->
@@ -365,6 +369,27 @@
             </div>
             <pre class="code-block code-block-sm"><code id="tf-deploy-cmd-output"></code></pre>
           </div>
+        </div>
+
+        <!-- TAB 4: CI PIPELINE -->
+        <div id="tab-ci" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-ci">
+          <div class="panel-toolbar">
+            <span class="component-top-right">
+              <span id="ci-file-pill" class="file-pill">.github/workflows/build-runner-image.yml</span>
+              <button
+                type="button"
+                class="bp-info-btn"
+                data-bp-group="security"
+                data-bp-id="ciPipeline"
+                aria-label="Best practice reference for CI supply-chain pipeline"
+              >i</button>
+            </span>
+            <div class="toolbar-buttons">
+              <button id="copy-ci-btn" class="btn btn-secondary btn-sm" type="button">Copy</button>
+              <button id="download-ci-btn" class="btn btn-primary btn-sm" type="button">Download</button>
+            </div>
+          </div>
+          <pre class="code-block"><code id="ci-output"></code></pre>
         </div>
       </div>
     </aside>
