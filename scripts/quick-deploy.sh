@@ -51,8 +51,18 @@ prompt_with_default() {
     local result
     
     echo -ne "${CYAN}?${NC} ${prompt} ${YELLOW}[${default}]${NC}: "
-    read result
+    read -r result
     echo "${result:-$default}"
+}
+
+sed_inplace() {
+    local expr="$1"
+    local file="$2"
+    if [[ "$OSTYPE" == "darwin"* ]]; then
+        sed -i '' "$expr" "$file"
+    else
+        sed -i "$expr" "$file"
+    fi
 }
 
 # =============================================================================
@@ -72,7 +82,7 @@ echo "  4. Validates prerequisites"
 echo "  5. Deploys the infrastructure"
 echo ""
 echo -n "Ready to get started? (y/n): "
-read START
+read -r START
 if [ "$START" != "y" ] && [ "$START" != "Y" ]; then
     echo "Exiting..."
     exit 0
@@ -123,14 +133,17 @@ PLATFORM=$(prompt_with_default "Choose" "1")
 case $PLATFORM in
     1|gitlab|GitLab)
         PLATFORM_NAME="gitlab-runner"
+        PLATFORM_PRESET="gitlab"
         PLATFORM_DISPLAY="GitLab Runner"
         ;;
     2|github|GitHub)
         PLATFORM_NAME="github-runner"
+        PLATFORM_PRESET="github"
         PLATFORM_DISPLAY="GitHub Actions"
         ;;
     3|azure-devops|azdo)
         PLATFORM_NAME="azure-devops-agent"
+        PLATFORM_PRESET="azdo"
         PLATFORM_DISPLAY="Azure DevOps Agent"
         ;;
     *)
@@ -265,7 +278,7 @@ cd "$DEPLOYMENT_DIR" || {
 }
 
 # Copy preset configuration
-PRESET_FILE="../../examples/${CONFIG_NAME}/${CLOUD_NAME}-gitlab.tfvars"
+PRESET_FILE="../../examples/${CONFIG_NAME}/${CLOUD_NAME}-${PLATFORM_PRESET}.tfvars"
 
 if [ ! -f "$PRESET_FILE" ]; then
     # Fallback to example file
@@ -279,18 +292,23 @@ print_success "Created terraform.tfvars from $CONFIG_DISPLAY preset"
 # Update configuration with user values
 print_info "Updating configuration with your values..."
 
-# Use sed to replace values (macOS compatible)
 if [ "$CLOUD_NAME" = "azure" ]; then
-    sed -i '' "s/^project_name.*$/project_name = \"$PROJECT_NAME\"/" terraform.tfvars
-    sed -i '' "s/^location.*$/location = \"$LOCATION\"/" terraform.tfvars
+    sed_inplace "s/^project_name.*$/project_name = \"$PROJECT_NAME\"/" terraform.tfvars
+    sed_inplace "s/^location.*$/location = \"$LOCATION\"/" terraform.tfvars
 else
-    sed -i '' "s/^project_name.*$/project_name = \"$PROJECT_NAME\"/" terraform.tfvars
-    sed -i '' "s/^region.*$/region = \"$REGION\"/" terraform.tfvars
+    sed_inplace "s/^project_name.*$/project_name = \"$PROJECT_NAME\"/" terraform.tfvars
+    sed_inplace "s/^aws_region.*$/aws_region = \"$REGION\"/" terraform.tfvars
 fi
 
 if [ "$PLATFORM_NAME" = "gitlab-runner" ]; then
-    sed -i '' "s|^gitlab_url.*$|gitlab_url = \"$PLATFORM_URL\"|" terraform.tfvars
-    sed -i '' "s|^gitlab_token.*$|gitlab_token = \"$PLATFORM_TOKEN\"|" terraform.tfvars
+    sed_inplace "s|^gitlab_url.*$|gitlab_url = \"$PLATFORM_URL\"|" terraform.tfvars
+    sed_inplace "s|^gitlab_token.*$|gitlab_token = \"$PLATFORM_TOKEN\"|" terraform.tfvars
+elif [ "$PLATFORM_NAME" = "github-runner" ]; then
+    sed_inplace "s|^github_url.*$|github_url = \"$PLATFORM_URL\"|" terraform.tfvars
+    sed_inplace "s|^github_token.*$|github_token = \"$PLATFORM_TOKEN\"|" terraform.tfvars
+else
+    sed_inplace "s|^azp_url.*$|azp_url = \"$PLATFORM_URL\"|" terraform.tfvars
+    sed_inplace "s|^azp_token.*$|azp_token = \"$PLATFORM_TOKEN\"|" terraform.tfvars
 fi
 
 print_success "Configuration updated"
@@ -330,7 +348,7 @@ echo ""
 echo -e "${YELLOW}This will create real cloud resources and incur costs.${NC}"
 echo ""
 echo -n "Proceed with deployment? (y/n): "
-read DEPLOY
+read -r DEPLOY
 
 if [ "$DEPLOY" != "y" ] && [ "$DEPLOY" != "Y" ]; then
     print_info "Deployment cancelled. Your terraform.tfvars is ready when you are."

@@ -100,8 +100,16 @@ jobs:
           # Integration tests
           - test-dir: aws/gitlab-runner
             name: AWS GitLab Runner
+          - test-dir: aws/github-runner
+            name: AWS GitHub Runner
+          - test-dir: aws/azure-devops-agent
+            name: AWS Azure DevOps Agent
           - test-dir: azure/gitlab-runner
             name: Azure GitLab Runner
+          - test-dir: azure/github-runner
+            name: Azure GitHub Runner
+          - test-dir: azure/azure-devops-agent
+            name: Azure Azure DevOps Agent
       fail-fast: false
     
     steps:
