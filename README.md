@@ -27,6 +27,7 @@ Production-grade Terraform infrastructure for autoscaling, ephemeral CI/CD runne
 - **Enhanced Security** - IMDSv2, encrypted disks, least privilege
 - **Multi-Cloud** - Consistent Azure and AWS configuration
 - **Multi-Architecture** - AMD64 and ARM64 support
+- **Interactive Image Builder** - [Stitch a custom runner Dockerfile](https://fok666.github.io/selfhosted-devops/) with your preferred runner, platform, and DevOps tools
 
 See [ARCHITECTURE.md](ARCHITECTURE.md), [DOCKER_IMAGES.md](DOCKER_IMAGES.md), and [SECURITY.md](SECURITY.md) for details.
 
