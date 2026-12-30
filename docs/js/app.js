@@ -20,6 +20,8 @@ import {
   normalizeConfig,
   resolveComponents
 } from './generator.js';
+import { highlightCode } from './highlight.js';
+import { validateConfig } from './validator.js';
 import { createZip } from './zip.js';
 
 const state = {
@@ -620,6 +622,93 @@ function renderInfraControls() {
   }
 }
 
+function applyVerificationFix(action) {
+  if (action === 'clearInvalidApt') {
+    const cfg = normalizeConfig(state);
+    state.extraAptPackages = cfg.extraAptPackages.join(' ');
+    $('extra-apt-input').value = state.extraAptPackages;
+  } else if (action === 'enableNonRoot') {
+    state.nonRoot = true;
+    $('non-root-checkbox').checked = true;
+  } else if (action === 'enableEphemeral') {
+    state.ephemeral = true;
+    $('ephemeral-checkbox').checked = true;
+  } else if (action === 'enablePinVersions') {
+    state.pinVersions = true;
+    $('pin-versions-checkbox').checked = true;
+  } else if (action === 'fixLatestTag') {
+    state.imageTag = `custom-${state.activePreset || 'v1'}`;
+    $('image-tag-input').value = state.imageTag;
+  } else if (action === 'enablePrivateNetwork') {
+    state.infra.privateNetwork = true;
+    $('infra-private-checkbox').checked = true;
+  } else if (action === 'enableLogging') {
+    state.infra.centralizedLogging = true;
+    $('infra-logging-checkbox').checked = true;
+  } else if (action === 'enableCache') {
+    state.infra.distributedCache = true;
+    $('infra-cache-checkbox').checked = true;
+  } else if (action === 'addTrivy') {
+    state.components = resolveComponents([...state.components, 'trivy']);
+    state.activePreset = detectPreset(state.components);
+    renderPresets();
+    renderComponents();
+  }
+  renderOutputs();
+  showToast('Applied recommended fix');
+}
+
+function renderVerification(report) {
+  const pill = $('verify-status-pill');
+  const countsEl = $('verify-counts');
+  const listEl = $('verify-list');
+
+  pill.className = `verify-pill verify-pill-${report.status}`;
+  if (report.status === 'error') {
+    pill.textContent = `${report.counts.error} Error${report.counts.error > 1 ? 's' : ''}`;
+  } else if (report.status === 'warning') {
+    pill.textContent = `${report.counts.warning} Warning${report.counts.warning > 1 ? 's' : ''}`;
+  } else {
+    pill.textContent = 'Verified';
+  }
+
+  const parts = [];
+  if (report.counts.error) parts.push(`${report.counts.error} error`);
+  if (report.counts.warning) parts.push(`${report.counts.warning} warn`);
+  if (report.counts.info) parts.push(`${report.counts.info} info`);
+  countsEl.textContent = parts.length ? parts.join(' · ') : '0 issues';
+
+  listEl.innerHTML = '';
+  if (report.findings.length === 0) {
+    listEl.innerHTML = '<p class="verify-pass-msg">All security, network, and operational checks passed with no error modes detected.</p>';
+    return;
+  }
+
+  for (const finding of report.findings) {
+    const item = document.createElement('div');
+    item.className = `verify-item verify-item-${finding.severity}`;
+    item.innerHTML = `
+      <div class="verify-item-head">
+        <span>
+          <span class="verify-item-id">${escapeHtml(finding.id)}</span>
+          <span class="verify-item-title">${escapeHtml(finding.title)}</span>
+        </span>
+      </div>
+      <p class="verify-item-error-mode"><strong>Error mode:</strong> ${escapeHtml(finding.errorMode)}</p>
+      <p class="verify-item-remediation"><strong>Fix:</strong> ${escapeHtml(finding.remediation)}</p>
+      <div class="verify-item-actions">
+        ${finding.fixAction ? `<button type="button" class="btn btn-secondary btn-sm" data-fix-action="${escapeHtml(finding.fixAction)}">${escapeHtml(finding.fixLabel || 'Apply fix')}</button>` : ''}
+        <a class="bp-tooltip-link" href="${escapeHtml(finding.refUrl)}" target="_blank" rel="noopener noreferrer">Docs ↗</a>
+      </div>
+    `;
+    const fixBtn = item.querySelector('[data-fix-action]');
+    if (fixBtn) {
+      fixBtn.addEventListener('click', () => applyVerificationFix(fixBtn.dataset.fixAction));
+    }
+    listEl.appendChild(item);
+  }
+}
+
 function renderOutputs() {
   const cfg = normalizeConfig(state);
   const runnerMeta = RUNNERS[cfg.runner];
@@ -627,7 +716,10 @@ function renderOutputs() {
   const commands = generateCommands(cfg);
   const tfStack = generateTerraformStack(cfg);
   const ci = generateCiPipeline(cfg);
+  const verification = validateConfig(cfg);
   const sizeMb = estimateSizeMb(cfg);
+
+  renderVerification(verification);
 
   // Stats bar
   $('stat-runner').textContent = runnerMeta.shortName;
@@ -648,13 +740,13 @@ function renderOutputs() {
     aptFeedback.classList.remove('error');
   }
 
-  // Tab 1: Dockerfile
-  $('dockerfile-output').textContent = dockerfile;
+  // Tab 1: Dockerfile (syntax highlighted; textContent preserves exact plain text)
+  $('dockerfile-output').innerHTML = highlightCode(dockerfile, 'dockerfile');
 
   // Tab 2: Build & Run
-  $('build-cmd-output').textContent = commands.buildCmd;
-  $('run-cmd-output').textContent = commands.runCmd;
-  $('tf-snippet-output').textContent = commands.tfSnippet;
+  $('build-cmd-output').innerHTML = highlightCode(commands.buildCmd, 'bash');
+  $('run-cmd-output').innerHTML = highlightCode(commands.runCmd, 'bash');
+  $('tf-snippet-output').innerHTML = highlightCode(commands.tfSnippet, 'hcl');
 
   const envBody = $('env-table-body');
   envBody.innerHTML = '';
@@ -669,8 +761,8 @@ function renderOutputs() {
 
   // Tab 3: Terraform Stack
   $('tf-file-pill').textContent = `${tfStack.directory}/terraform.tfvars`;
-  $('tfvars-output').textContent = tfStack.tfvars;
-  $('tf-deploy-cmd-output').textContent = tfStack.deployCmd;
+  $('tfvars-output').innerHTML = highlightCode(tfStack.tfvars, 'hcl');
+  $('tf-deploy-cmd-output').innerHTML = highlightCode(tfStack.deployCmd, 'bash');
   $('tf-cost-banner').innerHTML = `
     <span>Est. Monthly Cost: <strong>~$${tfStack.cost.low}–$${tfStack.cost.high}/mo</strong> (${escapeHtml(tfStack.cost.spotLabel)})</span>
     <span>Instance: <code>${escapeHtml(tfStack.cost.instanceType)}</code> · ${escapeHtml(tfStack.cost.archLabel)}</span>
@@ -678,7 +770,7 @@ function renderOutputs() {
 
   // Tab 4: CI Pipeline
   $('ci-file-pill').textContent = ci.filename;
-  $('ci-output').textContent = ci.content;
+  $('ci-output').innerHTML = highlightCode(ci.content, 'yaml');
 }
 
 async function copyText(text, label = 'Copied to clipboard') {
@@ -812,7 +904,8 @@ function bindEvents() {
 
   $('download-bundle-btn').addEventListener('click', () => {
     const cfg = normalizeConfig(state);
-    const files = generateStackBundleFiles(cfg);
+    const report = validateConfig(cfg);
+    const files = generateStackBundleFiles(cfg, report);
     const zipBytes = createZip(files);
     const zipName = `selfhosted-devops-${cfg.runner}-${cfg.infra.cloud}.zip`;
     downloadFile(zipName, zipBytes, 'application/zip');

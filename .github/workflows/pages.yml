@@ -35,7 +35,7 @@ jobs:
 
       - name: Syntax check & unit tests
         run: |
-          node --check docs/js/catalog.js docs/js/generator.js docs/js/zip.js docs/js/app.js
+          node --check docs/js/catalog.js docs/js/generator.js docs/js/highlight.js docs/js/validator.js docs/js/zip.js docs/js/app.js
           node --test docs/js/generator.test.mjs
 
   deploy:
