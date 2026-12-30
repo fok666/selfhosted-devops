@@ -81,7 +81,17 @@
             <div id="platform-list" class="stack-list" role="group" aria-labelledby="platforms-label"></div>
           </div>
           <div>
-            <label class="field-label" for="base-image-select">Base OS Image</label>
+            <div class="field-label-row">
+              <label class="field-label" for="base-image-select">Base OS Image</label>
+              <button
+                id="base-image-bp-btn"
+                type="button"
+                class="bp-info-btn"
+                data-bp-group="baseImage"
+                data-bp-id="ubuntu:24.04"
+                aria-label="Best practice reference for Base OS Image"
+              >i</button>
+            </div>
             <select id="base-image-select" class="input"></select>
             <p id="base-image-note" class="field-note"></p>
           </div>
@@ -111,12 +121,30 @@
         </div>
         <div class="two-col">
           <div>
-            <label class="field-label" for="image-tag-input">Image Tag</label>
+            <div class="field-label-row">
+              <label class="field-label" for="image-tag-input">Image Tag</label>
+              <button
+                type="button"
+                class="bp-info-btn"
+                data-bp-group="security"
+                data-bp-id="imageTag"
+                aria-label="Best practice reference for Image Tag"
+              >i</button>
+            </div>
             <input id="image-tag-input" type="text" class="input" value="custom" placeholder="e.g. custom-iac" maxlength="64" />
             <p class="field-note">Alphanumeric, <code>.</code>, <code>_</code>, <code>-</code> only.</p>
           </div>
           <div>
-            <label class="field-label" for="extra-apt-input">Extra APT Packages (optional)</label>
+            <div class="field-label-row">
+              <label class="field-label" for="extra-apt-input">Extra APT Packages (optional)</label>
+              <button
+                type="button"
+                class="bp-info-btn"
+                data-bp-group="security"
+                data-bp-id="extraAptPackages"
+                aria-label="Best practice reference for Extra APT Packages"
+              >i</button>
+            </div>
             <input id="extra-apt-input" type="text" class="input" placeholder="e.g. make gcc ripgrep zip" />
             <p id="extra-apt-feedback" class="field-note">Space-separated Debian/Ubuntu package names.</p>
           </div>
@@ -124,15 +152,33 @@
         <div class="toggles-row">
           <label class="toggle-item">
             <input id="non-root-checkbox" type="checkbox" checked />
-            <span>
-              <strong>Run as non-root user (<code>runner</code>)</strong>
+            <span class="toggle-body">
+              <span class="toggle-top">
+                <strong>Run as non-root user (<code>runner</code>)</strong>
+                <button
+                  type="button"
+                  class="bp-info-btn"
+                  data-bp-group="security"
+                  data-bp-id="nonRoot"
+                  aria-label="Best practice reference for running as non-root user"
+                >i</button>
+              </span>
               <small>Recommended least-privilege hardening (no passwordless sudo)</small>
             </span>
           </label>
           <label class="toggle-item">
             <input id="ephemeral-checkbox" type="checkbox" />
-            <span>
-              <strong>Ephemeral / single-job mode</strong>
+            <span class="toggle-body">
+              <span class="toggle-top">
+                <strong>Ephemeral / single-job mode</strong>
+                <button
+                  type="button"
+                  class="bp-info-btn"
+                  data-bp-group="security"
+                  data-bp-id="ephemeral"
+                  aria-label="Best practice reference for ephemeral mode"
+                >i</button>
+              </span>
               <small>Adds <code>--ephemeral</code> (GitHub) or <code>--once</code> (Azure DevOps) for autoscaling pools</small>
             </span>
           </label>
@@ -210,6 +256,7 @@
     </p>
   </footer>
 
+  <div id="bp-tooltip" class="bp-tooltip hidden" role="tooltip" aria-hidden="true"></div>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script type="module" src="./js/app.js"></script>

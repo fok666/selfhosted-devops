@@ -1,6 +1,9 @@
 /**
- * Catalog of runners, base images, architectures, presets, and modular
- * DevOps components for the Self-Hosted DevOps Custom Image Builder.
+ * Catalog of runners, base images, architectures, presets, security options,
+ * and modular DevOps components for the Self-Hosted DevOps Custom Image Builder.
+ *
+ * Every option includes a `bestPractice` reference anchoring it to documented
+ * vendor, CIS, NIST, or OWASP guidance surfaced in UI tooltips.
  */
 
 export const REPO_OWNER = 'fok666';
@@ -26,7 +29,13 @@ export const RUNNERS = {
     ],
     terraformModule: 'aws/github-runner or azure/github-runner',
     terraformVar: 'docker_image',
-    sizeMb: 210
+    sizeMb: 210,
+    bestPractice: {
+      standard: 'GitHub Actions Hardening',
+      summary: 'Use self-hosted runners only on private repos (or isolated ephemeral VMs) and deregister cleanly on SIGTERM so stale runners cannot be hijacked.',
+      refLabel: 'GitHub Docs — Hardening for Self-Hosted Runners',
+      refUrl: 'https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions#hardening-for-self-hosted-runners'
+    }
   },
   'gitlab-runner': {
     id: 'gitlab-runner',
@@ -46,7 +55,13 @@ export const RUNNERS = {
     ],
     terraformModule: 'aws/gitlab-runner or azure/gitlab-runner',
     terraformVar: 'docker_image',
-    sizeMb: 120
+    sizeMb: 120,
+    bestPractice: {
+      standard: 'GitLab Runner Security',
+      summary: 'Use runner authentication tokens, isolate untrusted jobs from the shell executor, and automatically unregister runners on container termination.',
+      refLabel: 'GitLab Docs — GitLab Runner Security',
+      refUrl: 'https://docs.gitlab.com/runner/security/'
+    }
   },
   'azure-devops-agent': {
     id: 'azure-devops-agent',
@@ -67,7 +82,13 @@ export const RUNNERS = {
     ],
     terraformModule: 'aws/azure-devops-agent or azure/azure-devops-agent',
     terraformVar: 'docker_image',
-    sizeMb: 230
+    sizeMb: 230,
+    bestPractice: {
+      standard: 'Azure Pipelines Agent Security',
+      summary: 'Scope the registration PAT strictly to Agent Pools (read, manage), remove the agent on shutdown, and avoid persisting tokens inside image layers.',
+      refLabel: 'Microsoft Learn — Run a Self-Hosted Agent in Docker',
+      refUrl: 'https://learn.microsoft.com/en-us/azure/devops/pipelines/agents/docker'
+    }
   }
 };
 
@@ -76,19 +97,37 @@ export const BASE_IMAGES = {
     id: 'ubuntu:24.04',
     label: 'Ubuntu 24.04 LTS (Noble)',
     note: 'Recommended container base — Ubuntu 24.04 LTS, supported until 2029',
-    sizeMb: 180
+    sizeMb: 180,
+    bestPractice: {
+      standard: 'CIS Docker Benchmark 4.2 / LTS Lifecycle',
+      summary: 'Use a trusted, actively maintained LTS official base image (supported through 2029) and rebuild regularly to pick up upstream CVE patches.',
+      refLabel: 'Docker Docs — Choose the Right Base Image',
+      refUrl: 'https://docs.docker.com/build/building/best-practices/#choose-the-right-base-image'
+    }
   },
   'ubuntu:22.04': {
     id: 'ubuntu:22.04',
     label: 'Ubuntu 22.04 LTS (Jammy)',
     note: 'Broad compatibility with legacy toolchains',
-    sizeMb: 175
+    sizeMb: 175,
+    bestPractice: {
+      standard: 'Ubuntu LTS Support Policy',
+      summary: 'Standard security maintenance runs until April 2027; use when legacy build toolchains require Jammy libraries, and plan migration to 24.04 LTS.',
+      refLabel: 'Ubuntu — Release & LTS Support Cycle',
+      refUrl: 'https://ubuntu.com/about/release-cycle'
+    }
   },
   'debian:bookworm-slim': {
     id: 'debian:bookworm-slim',
     label: 'Debian 12 (Bookworm Slim)',
     note: 'Lighter base footprint (~75MB before base packages)',
-    sizeMb: 130
+    sizeMb: 130,
+    bestPractice: {
+      standard: 'OWASP Docker Security / Minimal Base',
+      summary: 'Slim official images strip unnecessary OS packages, shrinking the attack surface, CVE count, and container pull times.',
+      refLabel: 'OWASP — Docker Security Cheat Sheet',
+      refUrl: 'https://cheatsheetseries.owasp.org/cheatsheets/Docker_Security_Cheat_Sheet.html'
+    }
   }
 };
 
@@ -96,12 +135,24 @@ export const PLATFORMS = [
   {
     id: 'linux/amd64',
     label: 'linux/amd64 (x86-64)',
-    desc: 'Standard Intel/AMD — AWS EC2, Azure D-series, GitHub hosted runners'
+    desc: 'Standard Intel/AMD — AWS EC2, Azure D-series, GitHub hosted runners',
+    bestPractice: {
+      standard: 'Docker Buildx Multi-Platform',
+      summary: 'Uses BuildKit TARGETARCH so the same Dockerfile builds deterministically for x86-64 without hardcoded architecture strings.',
+      refLabel: 'Docker Docs — Multi-Platform Builds',
+      refUrl: 'https://docs.docker.com/build/building/multi-platform/'
+    }
   },
   {
     id: 'linux/arm64',
     label: 'linux/arm64 (ARM64)',
-    desc: 'AWS Graviton2/3, Azure Ampere Altra, Apple Silicon (up to 40-50% cheaper)'
+    desc: 'AWS Graviton2/3, Azure Ampere Altra, Apple Silicon (up to 40-50% cheaper)',
+    bestPractice: {
+      standard: 'AWS Well-Architected Cost & Sustainability',
+      summary: 'Running CI workloads on ARM64 (Graviton / Ampere) delivers up to 40–50% better price-performance and lower energy consumption.',
+      refLabel: 'AWS Well-Architected — Select Compute Resources',
+      refUrl: 'https://docs.aws.amazon.com/wellarchitected/latest/cost-optimization-pillar/cost_select_resource_type_size_and_num_resources.html'
+    }
   }
 ];
 
@@ -122,6 +173,12 @@ export const COMPONENTS = {
     category: 'containers',
     sizeMb: 140,
     desc: 'Docker client, buildx, and compose plugin for DinD or mounted /var/run/docker.sock.',
+    bestPractice: {
+      standard: 'Docker Engine Security',
+      summary: 'Installed via Docker’s GPG-signed APT repository. Note: mounting /var/run/docker.sock grants host root-equivalent access—prefer isolated ephemeral VMs or rootless DinD.',
+      refLabel: 'Docker Docs — Docker Daemon Attack Surface',
+      refUrl: 'https://docs.docker.com/engine/security/#docker-daemon-attack-surface'
+    },
     dockerfile: `# Docker CLI, Buildx, and Compose plugin
 RUN install -m 0755 -d /etc/apt/keyrings \\
     && . /etc/os-release \\
@@ -138,6 +195,12 @@ RUN install -m 0755 -d /etc/apt/keyrings \\
     category: 'containers',
     sizeMb: 165,
     desc: 'Daemonless OCI container engine and image builder.',
+    bestPractice: {
+      standard: 'Rootless OCI Builds',
+      summary: 'Daemonless, rootless container builds avoid exposing a privileged Docker socket, reducing container-escape blast radius in CI.',
+      refLabel: 'Podman Docs — Rootless Mode',
+      refUrl: 'https://docs.podman.io/en/latest/markdown/podman.1.html#rootless-mode'
+    },
     dockerfile: `# Podman & Buildah
 RUN apt-get update \\
     && apt-get install -y --no-install-recommends podman buildah skopeo \\
@@ -149,6 +212,12 @@ RUN apt-get update \\
     category: 'cloud',
     sizeMb: 420,
     desc: 'Microsoft Azure command-line interface.',
+    bestPractice: {
+      standard: 'Azure Workload Identity / Managed Identity',
+      summary: 'Authenticate `az` in CI via Managed Identity or OIDC Workload Identity Federation instead of long-lived service principal secrets.',
+      refLabel: 'Microsoft Learn — Install Azure CLI on Linux',
+      refUrl: 'https://learn.microsoft.com/en-us/cli/azure/install-azure-cli-linux'
+    },
     dockerfile: `# Azure CLI
 RUN curl -fsSL https://aka.ms/InstallAzureCLIDeb | bash \\
     && rm -rf /var/lib/apt/lists/*`
@@ -159,6 +228,12 @@ RUN curl -fsSL https://aka.ms/InstallAzureCLIDeb | bash \\
     category: 'cloud',
     sizeMb: 240,
     desc: 'Official AWS CLI v2 (multi-arch: x86_64 & aarch64).',
+    bestPractice: {
+      standard: 'AWS IAM Temporary Credentials',
+      summary: 'Official multi-arch v2 bundle; pair with EC2 IAM instance profiles (IMDSv2) or OIDC AssumeRole instead of static IAM access keys.',
+      refLabel: 'AWS Docs — Install or Update AWS CLI v2',
+      refUrl: 'https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html'
+    },
     dockerfile: `# AWS CLI v2
 RUN ARCH=$([ "\${TARGETARCH}" = "arm64" ] && echo "aarch64" || echo "x86_64") \\
     && curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-\${ARCH}.zip" -o /tmp/awscliv2.zip \\
@@ -172,6 +247,12 @@ RUN ARCH=$([ "\${TARGETARCH}" = "arm64" ] && echo "aarch64" || echo "x86_64") \\
     category: 'cloud',
     sizeMb: 480,
     desc: 'Google Cloud SDK for GCP deployments and Artifact Registry.',
+    bestPractice: {
+      standard: 'GCP Signed APT & Workload Identity',
+      summary: 'Installed via Google’s signed APT keyring; use Workload Identity Federation in pipelines rather than exported JSON service account keys.',
+      refLabel: 'Google Cloud Docs — Install the gcloud CLI',
+      refUrl: 'https://cloud.google.com/sdk/docs/install#deb'
+    },
     dockerfile: `# Google Cloud CLI
 RUN curl -fsSL https://packages.cloud.google.com/apt/doc/apt-key.gpg | gpg --dearmor -o /usr/share/keyrings/cloud.google.gpg \\
     && echo "deb [arch=\${TARGETARCH} signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main" > /etc/apt/sources.list.d/google-cloud-sdk.list \\
@@ -185,6 +266,12 @@ RUN curl -fsSL https://packages.cloud.google.com/apt/doc/apt-key.gpg | gpg --dea
     category: 'cloud',
     sizeMb: 45,
     desc: 'Interact with GitHub PRs, releases, and workflows from jobs.',
+    bestPractice: {
+      standard: 'Least-Privilege GITHUB_TOKEN',
+      summary: 'Installed from GitHub’s signed APT keyring; always grant explicit minimal `permissions:` blocks to GITHUB_TOKEN in workflows.',
+      refLabel: 'GitHub CLI — Linux Installation & Docs',
+      refUrl: 'https://github.com/cli/cli/blob/trunk/docs/install_linux.md'
+    },
     dockerfile: `# GitHub CLI
 RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | dd of=/usr/share/keyrings/githubcli-archive-keyring.gpg \\
     && chmod go+r /usr/share/keyrings/githubcli-archive-keyring.gpg \\
@@ -199,6 +286,12 @@ RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | d
     category: 'iac',
     sizeMb: 95,
     desc: 'HashiCorp Terraform CLI from official apt repository.',
+    bestPractice: {
+      standard: 'HashiCorp Signed APT & Automation',
+      summary: 'Installed from HashiCorp’s GPG-signed APT repository; use remote state locking, `-input=false`, and separate plan/apply stages in CI.',
+      refLabel: 'HashiCorp Developer — Install Terraform',
+      refUrl: 'https://developer.hashicorp.com/terraform/install'
+    },
     dockerfile: `# HashiCorp Terraform
 RUN curl -fsSL https://apt.releases.hashicorp.com/gpg | gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg \\
     && . /etc/os-release \\
@@ -213,6 +306,12 @@ RUN curl -fsSL https://apt.releases.hashicorp.com/gpg | gpg --dearmor -o /usr/sh
     category: 'iac',
     sizeMb: 90,
     desc: 'Open-source Terraform-compatible IaC engine.',
+    bestPractice: {
+      standard: 'OpenTofu Official Deb Repository',
+      summary: 'Uses the official `--install-method deb` repository setup; supports client-side state encryption for sensitive IaC state files.',
+      refLabel: 'OpenTofu Docs — Installing via Deb',
+      refUrl: 'https://opentofu.org/docs/intro/install/deb/'
+    },
     dockerfile: `# OpenTofu
 RUN curl -fsSL https://get.opentofu.org/install-opentofu.sh -o /tmp/install-opentofu.sh \\
     && chmod +x /tmp/install-opentofu.sh \\
@@ -226,6 +325,12 @@ RUN curl -fsSL https://get.opentofu.org/install-opentofu.sh -o /tmp/install-open
     category: 'iac',
     sizeMb: 180,
     desc: 'Ruby-based Terraform/OpenTofu framework.',
+    bestPractice: {
+      standard: 'Minimal Build Tool Cleanup',
+      summary: 'Purges `build-essential` and skips gem documentation in the same RUN layer so compilers do not remain in the final runner image.',
+      refLabel: 'Terraspace Docs — Installation',
+      refUrl: 'https://terraspace.cloud/docs/install/'
+    },
     dockerfile: `# Terraspace (Ruby + gem)
 RUN apt-get update \\
     && apt-get install -y --no-install-recommends ruby-full build-essential \\
@@ -239,6 +344,12 @@ RUN apt-get update \\
     category: 'iac',
     sizeMb: 70,
     desc: 'DRY wrapper for Terraform/OpenTofu configurations.',
+    bestPractice: {
+      standard: 'DRY Multi-Environment IaC',
+      summary: 'Centralizes remote state and provider configuration across environments to prevent configuration drift in CI/CD.',
+      refLabel: 'Terragrunt Docs — Installation',
+      refUrl: 'https://terragrunt.gruntwork.io/docs/getting-started/install/'
+    },
     dockerfile: `# Terragrunt
 RUN TG_VERSION=$(curl -fsSL https://api.github.com/repos/gruntwork-io/terragrunt/releases/latest | jq -r '.tag_name') \\
     && curl -fsSL "https://github.com/gruntwork-io/terragrunt/releases/download/\${TG_VERSION}/terragrunt_linux_\${TARGETARCH}" -o /usr/local/bin/terragrunt \\
@@ -250,6 +361,12 @@ RUN TG_VERSION=$(curl -fsSL https://api.github.com/repos/gruntwork-io/terragrunt
     category: 'iac',
     sizeMb: 210,
     desc: 'Agentless configuration management and automation.',
+    bestPractice: {
+      standard: 'Agentless Configuration & Vault',
+      summary: 'Installed via distro APT with `--no-install-recommends`; encrypt inventory secrets with Ansible Vault or an external secrets manager.',
+      refLabel: 'Ansible Docs — Tips & Best Practices',
+      refUrl: 'https://docs.ansible.com/ansible/latest/tips_tricks/ansible_tips_tricks.html'
+    },
     dockerfile: `# Ansible
 RUN apt-get update \\
     && apt-get install -y --no-install-recommends ansible \\
@@ -261,6 +378,12 @@ RUN apt-get update \\
     category: 'kubernetes',
     sizeMb: 55,
     desc: 'Kubernetes command-line tool (latest stable).',
+    bestPractice: {
+      standard: 'Kubernetes Official Release & RBAC',
+      summary: 'Downloads the official `dl.k8s.io` binary for `TARGETARCH`; authenticate with short-lived OIDC/RBAC-scoped credentials rather than cluster-admin kubeconfigs.',
+      refLabel: 'Kubernetes Docs — Install kubectl on Linux',
+      refUrl: 'https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/'
+    },
     dockerfile: `# kubectl
 RUN KUBECTL_VERSION=$(curl -fsSL https://dl.k8s.io/release/stable.txt) \\
     && curl -fsSL "https://dl.k8s.io/release/\${KUBECTL_VERSION}/bin/linux/\${TARGETARCH}/kubectl" -o /usr/local/bin/kubectl \\
@@ -272,6 +395,12 @@ RUN KUBECTL_VERSION=$(curl -fsSL https://dl.k8s.io/release/stable.txt) \\
     category: 'kubernetes',
     sizeMb: 55,
     desc: 'Kubernetes package manager (v3).',
+    bestPractice: {
+      standard: 'Helm v3 Provenance & Pinning',
+      summary: 'Helm v3 removes Tiller for native Kubernetes RBAC enforcement; pin chart versions and verify provenance/digests in CI pipelines.',
+      refLabel: 'Helm Docs — Provenance & Integrity',
+      refUrl: 'https://helm.sh/docs/topics/provenance/'
+    },
     dockerfile: `# Helm
 RUN curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash`
   },
@@ -281,6 +410,12 @@ RUN curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm
     category: 'kubernetes',
     sizeMb: 35,
     desc: 'Kubernetes native configuration customization.',
+    bestPractice: {
+      standard: 'Declarative Kubernetes Overlays',
+      summary: 'Template-free YAML overlays make manifest diffs auditable in Git reviews before applying to clusters.',
+      refLabel: 'Kubernetes Docs — Managing Objects with Kustomize',
+      refUrl: 'https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/'
+    },
     dockerfile: `# Kustomize
 RUN curl -fsSL https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh | bash -s -- /usr/local/bin`
   },
@@ -290,6 +425,12 @@ RUN curl -fsSL https://raw.githubusercontent.com/kubernetes-sigs/kustomize/maste
     category: 'kubernetes',
     sizeMb: 40,
     desc: 'Azure Kubernetes Service Entra ID / AAD credential plugin.',
+    bestPractice: {
+      standard: 'AKS Entra ID & Non-Interactive Auth',
+      summary: 'Enables Azure Entra ID / Workload Identity authentication to AKS so pipelines never need static cluster-admin credentials.',
+      refLabel: 'Microsoft Learn — AKS-Managed Entra ID',
+      refUrl: 'https://learn.microsoft.com/en-us/azure/aks/managed-aad'
+    },
     dockerfile: `# kubelogin
 RUN KUBELOGIN_VERSION=$(curl -fsSL https://api.github.com/repos/Azure/kubelogin/releases/latest | jq -r '.tag_name') \\
     && curl -fsSL "https://github.com/Azure/kubelogin/releases/download/\${KUBELOGIN_VERSION}/kubelogin-linux-\${TARGETARCH}.zip" -o /tmp/kubelogin.zip \\
@@ -304,6 +445,12 @@ RUN KUBELOGIN_VERSION=$(curl -fsSL https://api.github.com/repos/Azure/kubelogin/
     category: 'kubernetes',
     sizeMb: 120,
     desc: 'GitOps continuous delivery CLI for Kubernetes.',
+    bestPractice: {
+      standard: 'CNCF GitOps Delivery',
+      summary: 'Decouples CI from cluster credentials by letting Argo CD pull signed Git state; use project-scoped API tokens with minimal RBAC.',
+      refLabel: 'Argo CD Docs — Security Considerations',
+      refUrl: 'https://argo-cd.readthedocs.io/en/stable/operator-manual/security/'
+    },
     dockerfile: `# Argo CD CLI
 RUN curl -fsSL "https://github.com/argoproj/argo-cd/releases/latest/download/argocd-linux-\${TARGETARCH}" -o /usr/local/bin/argocd \\
     && chmod +x /usr/local/bin/argocd`
@@ -314,6 +461,12 @@ RUN curl -fsSL "https://github.com/argoproj/argo-cd/releases/latest/download/arg
     category: 'kubernetes',
     sizeMb: 45,
     desc: 'GitOps toolkit CLI for Kubernetes.',
+    bestPractice: {
+      standard: 'CNCF Flux GitOps Security',
+      summary: 'Supports pull-based reconciliation, GPG/Cosign artifact verification, and multi-tenant RBAC isolation for Kubernetes clusters.',
+      refLabel: 'Flux Docs — Security Best Practices',
+      refUrl: 'https://fluxcd.io/flux/security/'
+    },
     dockerfile: `# Flux CLI
 RUN curl -fsSL https://fluxcd.io/install.sh | bash`
   },
@@ -323,6 +476,12 @@ RUN curl -fsSL https://fluxcd.io/install.sh | bash`
     category: 'shell',
     sizeMb: 220,
     desc: 'Cross-platform PowerShell 7 (multi-arch: x64 & arm64).',
+    bestPractice: {
+      standard: 'Cross-Platform PowerShell 7',
+      summary: 'Installed from official multi-arch GitHub release tarballs with libicu for .NET globalization; run CI scripts with `-NoLogo -NoProfile`.',
+      refLabel: 'Microsoft Learn — Install PowerShell on Linux',
+      refUrl: 'https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell-on-linux'
+    },
     dockerfile: `# PowerShell 7 (includes libicu for .NET globalization on minimal bases)
 RUN apt-get update \\
     && apt-get install -y --no-install-recommends libicu-dev \\
@@ -343,6 +502,12 @@ RUN apt-get update \\
     sizeMb: 260,
     requires: ['powershell'],
     desc: 'Core Az.Accounts & Az.Resources PowerShell modules (requires PowerShell).',
+    bestPractice: {
+      standard: 'Modular Az Installation',
+      summary: 'Installs only core `Az.Accounts` and `Az.Resources` instead of the monolithic `Az` meta-module, cutting image size and attack surface.',
+      refLabel: 'Microsoft Learn — Install Azure PowerShell on Linux',
+      refUrl: 'https://learn.microsoft.com/en-us/powershell/azure/install-azps-linux'
+    },
     dockerfile: `# Azure PowerShell modules
 RUN pwsh -NoLogo -NoProfile -Command "Set-PSRepository -Name PSGallery -InstallationPolicy Trusted; Install-Module -Name Az.Accounts,Az.Resources -Scope AllUsers -Force"`
   },
@@ -353,6 +518,12 @@ RUN pwsh -NoLogo -NoProfile -Command "Set-PSRepository -Name PSGallery -Installa
     sizeMb: 180,
     requires: ['powershell'],
     desc: 'AWS.Tools.Common & AWS.Tools.S3 PowerShell modules (requires PowerShell).',
+    bestPractice: {
+      standard: 'Modular AWS.Tools Packages',
+      summary: 'Uses modular `AWS.Tools.*` packages rather than monolithic `AWSPowerShell.NetCore` as recommended by AWS for containerized CI.',
+      refLabel: 'AWS Docs — Install AWS Tools for PowerShell on Linux',
+      refUrl: 'https://docs.aws.amazon.com/powershell/latest/userguide/pstools-getting-set-up-linux-mac.html'
+    },
     dockerfile: `# AWS Tools for PowerShell
 RUN pwsh -NoLogo -NoProfile -Command "Set-PSRepository -Name PSGallery -InstallationPolicy Trusted; Install-Module -Name AWS.Tools.Common,AWS.Tools.S3 -Scope AllUsers -Force"`
   },
@@ -362,6 +533,12 @@ RUN pwsh -NoLogo -NoProfile -Command "Set-PSRepository -Name PSGallery -Installa
     category: 'utilities',
     sizeMb: 18,
     desc: 'Lightweight JSON (jq) and YAML (mikefarah/yq) processors.',
+    bestPractice: {
+      standard: 'Safe Structured Parsing in CI',
+      summary: 'Using dedicated JSON/YAML parsers prevents brittle regex/sed text munging and shell injection bugs in pipeline scripts.',
+      refLabel: 'mikefarah/yq — Official Documentation',
+      refUrl: 'https://mikefarah.gitbook.io/yq/'
+    },
     dockerfile: `# yq (jq is included in base utilities)
 RUN curl -fsSL "https://github.com/mikefarah/yq/releases/latest/download/yq_linux_\${TARGETARCH}" -o /usr/local/bin/yq \\
     && chmod +x /usr/local/bin/yq`
@@ -372,6 +549,12 @@ RUN curl -fsSL "https://github.com/mikefarah/yq/releases/latest/download/yq_linu
     category: 'utilities',
     sizeMb: 85,
     desc: 'Vulnerability, IaC misconfiguration, and SBOM scanner.',
+    bestPractice: {
+      standard: 'NIST SSDF / Shift-Left Scanning',
+      summary: 'Enables automated CVE, IaC misconfiguration, secret, and SBOM checks inside CI before artifacts reach registries or production.',
+      refLabel: 'Aqua Security Trivy — CI/CD Integration',
+      refUrl: 'https://trivy.dev/latest/tutorials/integrations/github-actions/'
+    },
     dockerfile: `# Trivy security scanner
 RUN curl -fsSL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin`
   },
@@ -381,6 +564,12 @@ RUN curl -fsSL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib
     category: 'utilities',
     sizeMb: 35,
     desc: 'Pluggable Terraform linter.',
+    bestPractice: {
+      standard: 'IaC Static Analysis Gate',
+      summary: 'Catches cloud-provider-specific errors, deprecated syntax, and naming/security violations prior to `terraform plan`.',
+      refLabel: 'TFLint — Official Documentation',
+      refUrl: 'https://github.com/terraform-linters/tflint#readme'
+    },
     dockerfile: `# TFLint
 RUN curl -fsSL https://raw.githubusercontent.com/terraform-linters/tflint/master/install_linux.sh | bash`
   },
@@ -390,6 +579,12 @@ RUN curl -fsSL https://raw.githubusercontent.com/terraform-linters/tflint/master
     category: 'utilities',
     sizeMb: 35,
     desc: 'Encrypted secrets management for GitOps workflows.',
+    bestPractice: {
+      standard: 'OWASP Secrets Management / GitOps',
+      summary: 'Encrypts secret values at rest in Git with modern `age` keys or cloud KMS while keeping YAML/JSON structure diffable.',
+      refLabel: 'CNCF SOPS — Official Documentation',
+      refUrl: 'https://getsops.io/docs/'
+    },
     dockerfile: `# SOPS & age
 RUN SOPS_VERSION=$(curl -fsSL https://api.github.com/repos/getsops/sops/releases/latest | jq -r '.tag_name') \\
     && curl -fsSL "https://github.com/getsops/sops/releases/download/\${SOPS_VERSION}/sops-\${SOPS_VERSION}.linux.\${TARGETARCH}" -o /usr/local/bin/sops \\
@@ -402,6 +597,12 @@ RUN SOPS_VERSION=$(curl -fsSL https://api.github.com/repos/getsops/sops/releases
     category: 'languages',
     sizeMb: 120,
     desc: 'Python 3 runtime with pip and virtual environments.',
+    bestPractice: {
+      standard: 'PEP 668 / Isolated Virtual Environments',
+      summary: 'Includes `python3-venv` with `--no-install-recommends` so CI jobs isolate dependencies in virtualenvs instead of mutating system Python.',
+      refLabel: 'Docker Docs — APT Best Practices',
+      refUrl: 'https://docs.docker.com/build/building/best-practices/#apt-get'
+    },
     dockerfile: `# Python 3 + pip + venv
 RUN apt-get update \\
     && apt-get install -y --no-install-recommends python3 python3-pip python3-venv \\
@@ -413,6 +614,12 @@ RUN apt-get update \\
     category: 'languages',
     sizeMb: 150,
     desc: 'Node.js 22 LTS runtime from NodeSource.',
+    bestPractice: {
+      standard: 'Node.js Active LTS Release Line',
+      summary: 'Pins to an Active LTS major version (22.x) for predictable security fixes; prefer `npm ci` in pipelines for lockfile-verified installs.',
+      refLabel: 'Node.js — Release Schedule & LTS',
+      refUrl: 'https://nodejs.org/en/about/previous-releases'
+    },
     dockerfile: `# Node.js 22 LTS
 RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \\
     && apt-get install -y --no-install-recommends nodejs \\
@@ -424,6 +631,12 @@ RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \\
     category: 'languages',
     sizeMb: 260,
     desc: 'Go compiler and toolchain installed to /usr/local/go.',
+    bestPractice: {
+      standard: 'Official Go Multi-Arch Tarball',
+      summary: 'Installs the official Go distribution matching `TARGETARCH`; pair with `go mod verify` and `govulncheck` in CI.',
+      refLabel: 'Go Docs — Download and Install',
+      refUrl: 'https://go.dev/doc/install'
+    },
     dockerfile: `# Go toolchain
 RUN GO_VERSION=$(curl -fsSL https://go.dev/VERSION?m=text | head -n 1) \\
     && curl -fsSL "https://go.dev/dl/\${GO_VERSION}.linux-\${TARGETARCH}.tar.gz" -o /tmp/go.tar.gz \\
@@ -437,6 +650,12 @@ ENV PATH="/usr/local/go/bin:\${PATH}"`
     category: 'languages',
     sizeMb: 420,
     desc: 'Microsoft .NET 8 SDK for C# / F# builds and tests.',
+    bestPractice: {
+      standard: '.NET Long-Term Support (LTS)',
+      summary: 'Targets the official `.NET 8.0` LTS channel with `libicu` for globalization and extended security updates.',
+      refLabel: 'Microsoft — .NET Support Policy',
+      refUrl: 'https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core'
+    },
     dockerfile: `# .NET 8 SDK (includes libicu for globalization on minimal bases)
 RUN apt-get update \\
     && apt-get install -y --no-install-recommends libicu-dev \\
@@ -455,25 +674,49 @@ export const PRESETS = {
     id: 'minimal',
     name: 'Minimal',
     desc: 'Base OS + Git + runner only (~400MB)',
-    components: []
+    components: [],
+    bestPractice: {
+      standard: 'CIS Docker Benchmark 4.3 / Minimal Image',
+      summary: 'Installing only essential binaries minimizes image pull time, CVE exposure, and attack surface for lightweight CI jobs.',
+      refLabel: 'Docker Docs — Don’t Install Unnecessary Packages',
+      refUrl: 'https://docs.docker.com/build/building/best-practices/#dont-install-unnecessary-packages'
+    }
   },
   k8s: {
     id: 'k8s',
     name: 'Kubernetes',
     desc: 'Docker CLI + kubectl + helm + kustomize + kubelogin + jq/yq',
-    components: ['docker-cli', 'kubectl', 'helm', 'kustomize', 'kubelogin', 'jq-yq']
+    components: ['docker-cli', 'kubectl', 'helm', 'kustomize', 'kubelogin', 'jq-yq'],
+    bestPractice: {
+      standard: 'Workload-Scoped Runner Pool',
+      summary: 'Dedicated Kubernetes deployment profile keeps cluster CLIs isolated to deployment pools rather than general-purpose build runners.',
+      refLabel: 'Kubernetes Docs — Security Overview',
+      refUrl: 'https://kubernetes.io/docs/concepts/security/overview/'
+    }
   },
   iac: {
     id: 'iac',
     name: 'IaC',
     desc: 'Docker CLI + Azure/AWS CLIs + Terraform + OpenTofu + Terraspace + jq/yq',
-    components: ['docker-cli', 'azure-cli', 'aws-cli', 'terraform', 'opentofu', 'terraspace', 'jq-yq']
+    components: ['docker-cli', 'azure-cli', 'aws-cli', 'terraform', 'opentofu', 'terraspace', 'jq-yq'],
+    bestPractice: {
+      standard: 'Terraform in Automation',
+      summary: 'Dedicated IaC runner profile separates cloud-provisioning credentials and tooling from application build jobs.',
+      refLabel: 'HashiCorp Developer — Running Terraform in Automation',
+      refUrl: 'https://developer.hashicorp.com/terraform/tutorials/automation/automate-terraform'
+    }
   },
   'iac-pwsh': {
     id: 'iac-pwsh',
     name: 'IaC + PowerShell',
     desc: 'IaC profile plus PowerShell 7 and Az/AWS modules',
-    components: ['docker-cli', 'azure-cli', 'aws-cli', 'terraform', 'opentofu', 'terraspace', 'powershell', 'az-pwsh', 'aws-pwsh', 'jq-yq']
+    components: ['docker-cli', 'azure-cli', 'aws-cli', 'terraform', 'opentofu', 'terraspace', 'powershell', 'az-pwsh', 'aws-pwsh', 'jq-yq'],
+    bestPractice: {
+      standard: 'Modular Cloud Automation',
+      summary: 'Pairs IaC CLIs with minimal PowerShell Az/AWS modules to avoid bloating runner images with unused cmdlets.',
+      refLabel: 'Microsoft Learn — Install Azure PowerShell',
+      refUrl: 'https://learn.microsoft.com/en-us/powershell/azure/install-azure-powershell'
+    }
   },
   full: {
     id: 'full',
@@ -485,6 +728,39 @@ export const PRESETS = {
       'kubectl', 'helm', 'kustomize', 'kubelogin',
       'powershell', 'az-pwsh', 'aws-pwsh',
       'jq-yq', 'trivy'
-    ]
+    ],
+    bestPractice: {
+      standard: 'NIST SP 800-190 / Standardized Baseline',
+      summary: 'Provides a single audited enterprise image for polyglot teams; pair with Trivy scanning and scheduled rebuilds to manage larger CVE surface.',
+      refLabel: 'NIST SP 800-190 — Application Container Security Guide',
+      refUrl: 'https://csrc.nist.gov/pubs/sp/800/190/final'
+    }
+  }
+};
+
+export const SECURITY_OPTIONS = {
+  imageTag: {
+    standard: 'Immutable Image Tagging',
+    summary: 'Avoid mutable `:latest` tags in production Terraform/K8s configs—use versioned or SHA-pinned tags for deterministic rollbacks and supply-chain traceability.',
+    refLabel: 'Kubernetes Docs — Container Images Best Practices',
+    refUrl: 'https://kubernetes.io/docs/concepts/configuration/overview/#container-images'
+  },
+  extraAptPackages: {
+    standard: 'Docker APT Hygiene & Input Validation',
+    summary: 'Uses `--no-install-recommends`, clears `/var/lib/apt/lists/*` in the same layer, and strictly validates Debian package names to prevent shell injection.',
+    refLabel: 'Docker Docs — Dockerfile APT Best Practices',
+    refUrl: 'https://docs.docker.com/build/building/best-practices/#apt-get'
+  },
+  nonRoot: {
+    standard: 'CIS Docker Benchmark 4.1 / OWASP Rule #2',
+    summary: 'Runs the runner process as a dedicated least-privilege non-root user with no passwordless sudo, minimizing blast radius on compromise.',
+    refLabel: 'OWASP — Docker Security Cheat Sheet (Rule #2)',
+    refUrl: 'https://cheatsheetseries.owasp.org/cheatsheets/Docker_Security_Cheat_Sheet.html#rule-2-set-a-user'
+  },
+  ephemeral: {
+    standard: 'OWASP CI/CD-SEC-1 / Ephemeral Runners',
+    summary: 'Configures single-job execution (`--ephemeral` for GitHub, `--once` for Azure DevOps) so each job runs in a fresh container with no cross-job persistence. (Not applied to `gitlab-runner run`.)',
+    refLabel: 'GitHub Docs — Using Ephemeral Runners for Autoscaling',
+    refUrl: 'https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners/autoscaling-with-self-hosted-runners#using-ephemeral-runners-for-autoscaling'
   }
 };
