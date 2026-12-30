@@ -112,12 +112,26 @@ if [ -f "terraform.tfvars" ]; then
     # Validate required variables
     echo "  Validating configuration:"
     
-    # Check for common required variables
-    for var in "project_name" "gitlab_token" "gitlab_url"; do
+    # Detect platform-specific required variables from directory or tfvars
+    CURRENT_DIR=$(basename "$(pwd)")
+    case "$CURRENT_DIR" in
+        github-runner)
+            REQUIRED_VARS=("project_name" "github_url" "github_token")
+            ;;
+        azure-devops-agent)
+            REQUIRED_VARS=("project_name" "azp_url" "azp_token")
+            ;;
+        *)
+            REQUIRED_VARS=("project_name" "gitlab_url" "gitlab_token")
+            ;;
+    esac
+
+    # Check for required variables
+    for var in "${REQUIRED_VARS[@]}"; do
         echo -n "    ${var}... "
         if grep -q "^[[:space:]]*${var}[[:space:]]*=" terraform.tfvars 2>/dev/null; then
             VALUE=$(grep "^[[:space:]]*${var}[[:space:]]*=" terraform.tfvars | cut -d'=' -f2 | tr -d ' "' | head -1)
-            if [ ! -z "$VALUE" ] && [ "$VALUE" != "xxxxx" ] && [ "$VALUE" != "your-" ]; then
+            if [ -n "$VALUE" ] && [ "$VALUE" != "xxxxx" ] && [[ "$VALUE" != your-* ]]; then
                 echo -e "${GREEN}✓${NC}"
             else
                 echo -e "${RED}✗${NC} Not configured (still has example value)"

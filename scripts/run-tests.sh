@@ -34,16 +34,18 @@ run_tests() {
     echo "Location: $dir"
     echo ""
     
-    cd "$dir"
-    
-    # Initialize if needed
-    if [ ! -d ".terraform" ]; then
-        echo "Initializing..."
-        terraform init -backend=false > /dev/null 2>&1
-    fi
-    
-    # Run tests
-    if terraform test -verbose; then
+    if (
+        cd "$dir"
+        
+        # Initialize if needed
+        if [ ! -d ".terraform" ]; then
+            echo "Initializing..."
+            terraform init -backend=false > /dev/null 2>&1
+        fi
+        
+        # Run tests
+        terraform test -verbose
+    ); then
         echo -e "${GREEN}✅ Tests passed: $name${NC}"
         echo ""
         return 0
@@ -52,8 +54,6 @@ run_tests() {
         echo ""
         return 1
     fi
-    
-    cd - > /dev/null
 }
 
 # Track results
