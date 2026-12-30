@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Self-Hosted DevOps — Custom Runner Image Builder</title>
+  <meta name="description" content="Stitch together your own self-hosted GitHub Actions, GitLab Runner, or Azure DevOps Agent Docker image." />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">SD</div>
+        <div>
+          <h1>Self-Hosted DevOps Image Builder</h1>
+          <p class="subtitle">Stitch a custom CI/CD runner Dockerfile to build and run on your own infrastructure</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="share-btn" class="btn btn-secondary" type="button" title="Copy shareable URL with your current selections">
+          Copy Share Link
+        </button>
+        <a class="btn btn-ghost" href="https://github.com/fok666/selfhosted-devops" target="_blank" rel="noopener noreferrer">
+          GitHub Repo ↗
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- LEFT COLUMN: CONFIGURATION -->
+    <section class="config-column" aria-label="Image Configuration">
+      <!-- Summary strip -->
+      <div class="stats-bar">
+        <div class="stat">
+          <span class="stat-label">Runner</span>
+          <span class="stat-value" id="stat-runner">GitHub Actions</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Platforms</span>
+          <span class="stat-value" id="stat-platforms">linux/amd64</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Components</span>
+          <span class="stat-value" id="stat-components">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Est. Size</span>
+          <span class="stat-value" id="stat-size">~390 MB</span>
+        </div>
+      </div>
+
+      <!-- Step 1: Runner -->
+      <div class="card">
+        <div class="card-header">
+          <h2>1. Runner / Agent Platform</h2>
+          <span class="hint">Select the CI/CD platform this container will register with</span>
+        </div>
+        <div id="runner-grid" class="runner-grid" role="radiogroup" aria-label="CI/CD Runner"></div>
+      </div>
+
+      <!-- Step 2: Presets -->
+      <div class="card">
+        <div class="card-header">
+          <h2>2. Quick Presets</h2>
+          <span class="hint">Start from a standard profile matching DOCKER_IMAGES.md</span>
+        </div>
+        <div id="preset-row" class="preset-row"></div>
+      </div>
+
+      <!-- Step 3: Platform & Base OS -->
+      <div class="card">
+        <div class="card-header">
+          <h2>3. Target Architecture &amp; Base OS</h2>
+          <span class="hint">Multi-arch builds use Docker Buildx with TARGETARCH</span>
+        </div>
+        <div class="two-col">
+          <div>
+            <label class="field-label">Target Platforms</label>
+            <div id="platform-list" class="stack-list"></div>
+          </div>
+          <div>
+            <label class="field-label" for="base-image-select">Base OS Image</label>
+            <select id="base-image-select" class="input"></select>
+            <p id="base-image-note" class="field-note"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 4: Components -->
+      <div class="card">
+        <div class="card-header card-header-split">
+          <div>
+            <h2>4. Toolchain Components</h2>
+            <span class="hint">Pick the CLIs, IaC tools, and runtimes to bake into your image</span>
+          </div>
+          <div class="filter-controls">
+            <input id="component-search" type="search" class="input input-sm" placeholder="Filter tools (e.g. terraform, k8s)..." aria-label="Filter components" />
+            <button id="clear-components-btn" type="button" class="btn btn-ghost btn-sm">Clear all</button>
+          </div>
+        </div>
+        <div id="components-container" class="categories-container"></div>
+      </div>
+
+      <!-- Step 5: Options & Hardening -->
+      <div class="card">
+        <div class="card-header">
+          <h2>5. Image Tag &amp; Security Options</h2>
+          <span class="hint">Customize tag, runner user privileges, and extra apt packages</span>
+        </div>
+        <div class="two-col">
+          <div>
+            <label class="field-label" for="image-tag-input">Image Tag</label>
+            <input id="image-tag-input" type="text" class="input" value="custom" placeholder="e.g. custom-iac" maxlength="64" />
+            <p class="field-note">Alphanumeric, <code>.</code>, <code>_</code>, <code>-</code> only.</p>
+          </div>
+          <div>
+            <label class="field-label" for="extra-apt-input">Extra APT Packages (optional)</label>
+            <input id="extra-apt-input" type="text" class="input" placeholder="e.g. make gcc ripgrep zip" />
+            <p id="extra-apt-feedback" class="field-note">Space-separated Debian/Ubuntu package names.</p>
+          </div>
+        </div>
+        <div class="toggles-row">
+          <label class="toggle-item">
+            <input id="non-root-checkbox" type="checkbox" checked />
+            <span>
+              <strong>Run as non-root user (<code>runner</code>)</strong>
+              <small>Recommended security hardening (sudo enabled when needed)</small>
+            </span>
+          </label>
+          <label class="toggle-item">
+            <input id="ephemeral-checkbox" type="checkbox" />
+            <span>
+              <strong>Ephemeral / single-job mode</strong>
+              <small>Adds <code>--ephemeral</code> (GitHub) or <code>--once</code> (Azure DevOps) for autoscaling pools</small>
+            </span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: OUTPUTS -->
+    <aside class="output-column" aria-label="Generated Outputs">
+      <div class="output-card">
+        <div class="tabs" role="tablist">
+          <button class="tab active" role="tab" aria-selected="true" data-tab="dockerfile" type="button">Dockerfile</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="commands" type="button">Build &amp; Run</button>
+        </div>
+
+        <!-- TAB 1: DOCKERFILE -->
+        <div id="tab-dockerfile" class="tab-panel active" role="tabpanel">
+          <div class="panel-toolbar">
+            <span class="file-pill">Dockerfile</span>
+            <div class="toolbar-buttons">
+              <button id="copy-dockerfile-btn" class="btn btn-secondary btn-sm" type="button">Copy</button>
+              <button id="download-dockerfile-btn" class="btn btn-primary btn-sm" type="button">Download Dockerfile</button>
+            </div>
+          </div>
+          <pre class="code-block"><code id="dockerfile-output"></code></pre>
+        </div>
+
+        <!-- TAB 2: BUILD & RUN -->
+        <div id="tab-commands" class="tab-panel" role="tabpanel">
+          <div class="command-section">
+            <div class="command-header">
+              <h3>Build Locally</h3>
+              <button class="btn btn-secondary btn-sm" data-copy-target="build-cmd-output" type="button">Copy</button>
+            </div>
+            <pre class="code-block code-block-sm"><code id="build-cmd-output"></code></pre>
+          </div>
+
+          <div class="command-section">
+            <div class="command-header">
+              <h3>Run Container</h3>
+              <button class="btn btn-secondary btn-sm" data-copy-target="run-cmd-output" type="button">Copy</button>
+            </div>
+            <pre class="code-block code-block-sm"><code id="run-cmd-output"></code></pre>
+          </div>
+
+          <div class="command-section">
+            <div class="command-header">
+              <h3>Use in Terraform (this project)</h3>
+              <button class="btn btn-secondary btn-sm" data-copy-target="tf-snippet-output" type="button">Copy</button>
+            </div>
+            <pre class="code-block code-block-sm"><code id="tf-snippet-output"></code></pre>
+          </div>
+
+          <div class="env-table-wrap">
+            <h3>Required &amp; Optional Environment Variables</h3>
+            <table class="env-table">
+              <thead>
+                <tr>
+                  <th>Variable</th>
+                  <th>Description</th>
+                </tr>
+              </thead>
+              <tbody id="env-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    <p>
+      Built for <a href="https://github.com/fok666/selfhosted-devops" target="_blank" rel="noopener noreferrer">fok666/selfhosted-devops</a>.
+      Generated Dockerfiles use <code># syntax=docker/dockerfile:1</code> and are 100% self-contained.
+    </p>
+  </footer>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
