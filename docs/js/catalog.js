@@ -93,6 +93,18 @@ export const RUNNERS = {
 };
 
 export const BASE_IMAGES = {
+  'ubuntu:26.04': {
+    id: 'ubuntu:26.04',
+    label: 'Ubuntu 26.04 LTS (Resolute)',
+    note: 'Newest LTS — matches project VM host defaults, supported until 2031',
+    sizeMb: 185,
+    bestPractice: {
+      standard: 'CIS Docker Benchmark 4.2 / LTS Parity',
+      summary: 'Matches the repository’s Ubuntu 26.04 LTS host VM default for kernel/glibc parity and longest security maintenance window.',
+      refLabel: 'Ubuntu — Release & LTS Support Cycle',
+      refUrl: 'https://ubuntu.com/about/release-cycle'
+    }
+  },
   'ubuntu:24.04': {
     id: 'ubuntu:24.04',
     label: 'Ubuntu 24.04 LTS (Noble)',
@@ -158,11 +170,12 @@ export const PLATFORMS = [
 
 export const COMPONENT_CATEGORIES = [
   { id: 'containers', name: 'Containers & Runtime' },
+  { id: 'security', name: 'DevSecOps & Security' },
   { id: 'cloud', name: 'Cloud CLIs' },
   { id: 'iac', name: 'Infrastructure as Code' },
   { id: 'kubernetes', name: 'Kubernetes & GitOps' },
   { id: 'shell', name: 'PowerShell & Automation' },
-  { id: 'utilities', name: 'Utilities & Security' },
+  { id: 'utilities', name: 'Utilities & Linters' },
   { id: 'languages', name: 'Language Runtimes' }
 ];
 
@@ -343,6 +356,7 @@ RUN apt-get update \\
     name: 'Terragrunt',
     category: 'iac',
     sizeMb: 70,
+    versionPin: { arg: 'TERRAGRUNT_VERSION', default: 'v0.75.4' },
     desc: 'DRY wrapper for Terraform/OpenTofu configurations.',
     bestPractice: {
       standard: 'DRY Multi-Environment IaC',
@@ -351,7 +365,7 @@ RUN apt-get update \\
       refUrl: 'https://terragrunt.gruntwork.io/docs/getting-started/install/'
     },
     dockerfile: `# Terragrunt
-RUN TG_VERSION=$(curl -fsSL https://api.github.com/repos/gruntwork-io/terragrunt/releases/latest | jq -r '.tag_name') \\
+RUN TG_VERSION="\${TERRAGRUNT_VERSION:-\$(curl -fsSL https://api.github.com/repos/gruntwork-io/terragrunt/releases/latest | jq -r '.tag_name')}" \\
     && curl -fsSL "https://github.com/gruntwork-io/terragrunt/releases/download/\${TG_VERSION}/terragrunt_linux_\${TARGETARCH}" -o /usr/local/bin/terragrunt \\
     && chmod +x /usr/local/bin/terragrunt`
   },
@@ -377,6 +391,7 @@ RUN apt-get update \\
     name: 'kubectl',
     category: 'kubernetes',
     sizeMb: 55,
+    versionPin: { arg: 'KUBECTL_VERSION', default: 'v1.32.2' },
     desc: 'Kubernetes command-line tool (latest stable).',
     bestPractice: {
       standard: 'Kubernetes Official Release & RBAC',
@@ -385,8 +400,8 @@ RUN apt-get update \\
       refUrl: 'https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/'
     },
     dockerfile: `# kubectl
-RUN KUBECTL_VERSION=$(curl -fsSL https://dl.k8s.io/release/stable.txt) \\
-    && curl -fsSL "https://dl.k8s.io/release/\${KUBECTL_VERSION}/bin/linux/\${TARGETARCH}/kubectl" -o /usr/local/bin/kubectl \\
+RUN KUBECTL_VER="\${KUBECTL_VERSION:-\$(curl -fsSL https://dl.k8s.io/release/stable.txt)}" \\
+    && curl -fsSL "https://dl.k8s.io/release/\${KUBECTL_VER}/bin/linux/\${TARGETARCH}/kubectl" -o /usr/local/bin/kubectl \\
     && chmod +x /usr/local/bin/kubectl`
   },
   'helm': {
@@ -546,7 +561,7 @@ RUN curl -fsSL "https://github.com/mikefarah/yq/releases/latest/download/yq_linu
   'trivy': {
     id: 'trivy',
     name: 'Trivy Security Scanner',
-    category: 'utilities',
+    category: 'security',
     sizeMb: 85,
     desc: 'Vulnerability, IaC misconfiguration, and SBOM scanner.',
     bestPractice: {
@@ -557,6 +572,123 @@ RUN curl -fsSL "https://github.com/mikefarah/yq/releases/latest/download/yq_linu
     },
     dockerfile: `# Trivy security scanner
 RUN curl -fsSL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin`
+  },
+  'gitleaks': {
+    id: 'gitleaks',
+    name: 'Gitleaks Secret Scanner',
+    category: 'security',
+    sizeMb: 18,
+    versionPin: { arg: 'GITLEAKS_VERSION', default: '8.24.2' },
+    desc: 'Fast Git secret and credential leak detection for CI gates.',
+    bestPractice: {
+      standard: 'OWASP CI/CD-SEC-6 / Secret Hygiene',
+      summary: 'Detects hardcoded API keys, tokens, and private keys in commits and PR diffs before credentials reach shared repositories.',
+      refLabel: 'Gitleaks — Official Documentation',
+      refUrl: 'https://github.com/gitleaks/gitleaks#readme'
+    },
+    dockerfile: `# Gitleaks secret scanner
+RUN GL_ARCH=$([ "\${TARGETARCH}" = "arm64" ] && echo "arm64" || echo "x64") \\
+    && GITLEAKS_VER="\${GITLEAKS_VERSION:-\$(curl -fsSL https://api.github.com/repos/gitleaks/gitleaks/releases/latest | jq -r '.tag_name | ltrimstr(\"v\")')}" \\
+    && curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v\${GITLEAKS_VER}/gitleaks_\${GITLEAKS_VER}_linux_\${GL_ARCH}.tar.gz" -o /tmp/gitleaks.tar.gz \\
+    && tar -xzf /tmp/gitleaks.tar.gz -C /usr/local/bin gitleaks \\
+    && chmod +x /usr/local/bin/gitleaks \\
+    && rm -f /tmp/gitleaks.tar.gz`
+  },
+  'cosign': {
+    id: 'cosign',
+    name: 'Cosign (Sigstore)',
+    category: 'security',
+    sizeMb: 60,
+    versionPin: { arg: 'COSIGN_VERSION', default: 'v2.4.3' },
+    desc: 'Keyless OIDC container signing, verification, and attestation.',
+    bestPractice: {
+      standard: 'SLSA / Sigstore Supply-Chain Integrity',
+      summary: 'Signs container images and attestations using ephemeral OIDC identities so deployment clusters can verify artifact provenance.',
+      refLabel: 'Sigstore Docs — Signing with Cosign',
+      refUrl: 'https://docs.sigstore.dev/signing/quickstart/'
+    },
+    dockerfile: `# Cosign (Sigstore)
+RUN COSIGN_VER="\${COSIGN_VERSION:-\$(curl -fsSL https://api.github.com/repos/sigstore/cosign/releases/latest | jq -r '.tag_name')}" \\
+    && curl -fsSL "https://github.com/sigstore/cosign/releases/download/\${COSIGN_VER}/cosign-linux-\${TARGETARCH}" -o /usr/local/bin/cosign \\
+    && chmod +x /usr/local/bin/cosign`
+  },
+  'syft': {
+    id: 'syft',
+    name: 'Syft SBOM Generator',
+    category: 'security',
+    sizeMb: 35,
+    versionPin: { arg: 'SYFT_VERSION', default: '1.20.0' },
+    desc: 'Generate SPDX & CycloneDX Software Bill of Materials (SBOM).',
+    bestPractice: {
+      standard: 'NTIA / Executive Order 14028 SBOM',
+      summary: 'Produces machine-readable SPDX/CycloneDX SBOMs during CI builds to track transitive dependencies and accelerate CVE response.',
+      refLabel: 'Anchore Syft — Official Documentation',
+      refUrl: 'https://github.com/anchore/syft#readme'
+    },
+    dockerfile: `# Syft SBOM generator
+RUN SYFT_VER="\${SYFT_VERSION:-\$(curl -fsSL https://api.github.com/repos/anchore/syft/releases/latest | jq -r '.tag_name | ltrimstr(\"v\")')}" \\
+    && curl -fsSL "https://github.com/anchore/syft/releases/download/v\${SYFT_VER}/syft_\${SYFT_VER}_linux_\${TARGETARCH}.tar.gz" -o /tmp/syft.tar.gz \\
+    && tar -xzf /tmp/syft.tar.gz -C /usr/local/bin syft \\
+    && chmod +x /usr/local/bin/syft \\
+    && rm -f /tmp/syft.tar.gz`
+  },
+  'checkov': {
+    id: 'checkov',
+    name: 'Checkov IaC Scanner',
+    category: 'security',
+    sizeMb: 190,
+    requires: ['python'],
+    desc: 'Static analysis for Terraform, Kubernetes, Dockerfile, and CloudFormation (requires Python).',
+    bestPractice: {
+      standard: 'CIS Cloud Benchmarks / Policy-as-Code',
+      summary: 'Evaluates Terraform, Kubernetes, and Dockerfiles against 1,000+ CIS and cloud security policies before infrastructure is applied.',
+      refLabel: 'Checkov — Official Documentation',
+      refUrl: 'https://www.checkov.io/1.Welcome/Quick%20Start.html'
+    },
+    dockerfile: `# Checkov IaC policy scanner (isolated venv)
+RUN python3 -m venv /opt/checkov \\
+    && /opt/checkov/bin/pip install --no-cache-dir checkov \\
+    && ln -sf /opt/checkov/bin/checkov /usr/local/bin/checkov`
+  },
+  'hadolint': {
+    id: 'hadolint',
+    name: 'Hadolint Dockerfile Linter',
+    category: 'security',
+    sizeMb: 15,
+    versionPin: { arg: 'HADOLINT_VERSION', default: 'v2.12.0' },
+    desc: 'Haskell Dockerfile linter with ShellCheck integration.',
+    bestPractice: {
+      standard: 'Docker & ShellCheck Best Practices',
+      summary: 'Validates Dockerfiles and inline RUN shell commands against Docker build and ShellCheck best-practice rules in CI.',
+      refLabel: 'Hadolint — Official Documentation',
+      refUrl: 'https://github.com/hadolint/hadolint#readme'
+    },
+    dockerfile: `# Hadolint Dockerfile linter
+RUN HL_ARCH=$([ "\${TARGETARCH}" = "arm64" ] && echo "arm64" || echo "x86_64") \\
+    && HL_VER="\${HADOLINT_VERSION:-\$(curl -fsSL https://api.github.com/repos/hadolint/hadolint/releases/latest | jq -r '.tag_name')}" \\
+    && curl -fsSL "https://github.com/hadolint/hadolint/releases/download/\${HL_VER}/hadolint-Linux-\${HL_ARCH}" -o /usr/local/bin/hadolint \\
+    && chmod +x /usr/local/bin/hadolint`
+  },
+  'conftest': {
+    id: 'conftest',
+    name: 'Conftest (OPA Policy)',
+    category: 'security',
+    sizeMb: 45,
+    versionPin: { arg: 'CONFTEST_VERSION', default: '0.58.0' },
+    desc: 'Open Policy Agent (Rego) testing for Terraform, K8s, and Dockerfiles.',
+    bestPractice: {
+      standard: 'CNCF Open Policy Agent (OPA)',
+      summary: 'Enforces custom organizational Rego policies against structured configuration files (Terraform plan JSON, K8s manifests, Dockerfiles).',
+      refLabel: 'Conftest — Official Documentation',
+      refUrl: 'https://www.conftest.dev/'
+    },
+    dockerfile: `# Conftest (OPA Rego policy tester)
+RUN CF_ARCH=$([ "\${TARGETARCH}" = "arm64" ] && echo "arm64" || echo "x86_64") \\
+    && CF_VER="\${CONFTEST_VERSION:-\$(curl -fsSL https://api.github.com/repos/open-policy-agent/conftest/releases/latest | jq -r '.tag_name | ltrimstr(\"v\")')}" \\
+    && curl -fsSL "https://github.com/open-policy-agent/conftest/releases/download/v\${CF_VER}/conftest_\${CF_VER}_Linux_\${CF_ARCH}.tar.gz" -o /tmp/conftest.tar.gz \\
+    && tar -xzf /tmp/conftest.tar.gz -C /usr/local/bin conftest \\
+    && chmod +x /usr/local/bin/conftest \\
+    && rm -f /tmp/conftest.tar.gz`
   },
   'tflint': {
     id: 'tflint',
@@ -576,8 +708,9 @@ RUN curl -fsSL https://raw.githubusercontent.com/terraform-linters/tflint/master
   'sops-age': {
     id: 'sops-age',
     name: 'SOPS & age',
-    category: 'utilities',
+    category: 'security',
     sizeMb: 35,
+    versionPin: { arg: 'SOPS_VERSION', default: 'v3.9.4' },
     desc: 'Encrypted secrets management for GitOps workflows.',
     bestPractice: {
       standard: 'OWASP Secrets Management / GitOps',
@@ -586,8 +719,8 @@ RUN curl -fsSL https://raw.githubusercontent.com/terraform-linters/tflint/master
       refUrl: 'https://getsops.io/docs/'
     },
     dockerfile: `# SOPS & age
-RUN SOPS_VERSION=$(curl -fsSL https://api.github.com/repos/getsops/sops/releases/latest | jq -r '.tag_name') \\
-    && curl -fsSL "https://github.com/getsops/sops/releases/download/\${SOPS_VERSION}/sops-\${SOPS_VERSION}.linux.\${TARGETARCH}" -o /usr/local/bin/sops \\
+RUN SOPS_VER="\${SOPS_VERSION:-\$(curl -fsSL https://api.github.com/repos/getsops/sops/releases/latest | jq -r '.tag_name')}" \\
+    && curl -fsSL "https://github.com/getsops/sops/releases/download/\${SOPS_VER}/sops-\${SOPS_VER}.linux.\${TARGETARCH}" -o /usr/local/bin/sops \\
     && chmod +x /usr/local/bin/sops \\
     && apt-get update && apt-get install -y --no-install-recommends age && rm -rf /var/lib/apt/lists/*`
   },
@@ -718,6 +851,21 @@ export const PRESETS = {
       refUrl: 'https://learn.microsoft.com/en-us/powershell/azure/install-azure-powershell'
     }
   },
+  devsecops: {
+    id: 'devsecops',
+    name: 'DevSecOps',
+    desc: 'Security-first CI gates: Trivy + Gitleaks + Cosign + Syft + Checkov + Hadolint + Conftest + SOPS',
+    components: [
+      'docker-cli', 'trivy', 'gitleaks', 'cosign', 'syft',
+      'checkov', 'hadolint', 'conftest', 'sops-age', 'jq-yq'
+    ],
+    bestPractice: {
+      standard: 'NIST SSDF SP 800-218 / SLSA',
+      summary: 'Combines secret scanning, IaC/Dockerfile linting, CVE & SBOM generation, and keyless Cosign signing into a dedicated DevSecOps runner.',
+      refLabel: 'NIST SP 800-218 — Secure Software Development Framework',
+      refUrl: 'https://csrc.nist.gov/pubs/sp/800/218/final'
+    }
+  },
   full: {
     id: 'full',
     name: 'Full Enterprise',
@@ -759,8 +907,14 @@ export const SECURITY_OPTIONS = {
   },
   ephemeral: {
     standard: 'OWASP CI/CD-SEC-1 / Ephemeral Runners',
-    summary: 'Configures single-job execution (`--ephemeral` for GitHub, `--once` for Azure DevOps) so each job runs in a fresh container with no cross-job persistence. (Not applied to `gitlab-runner run`.)',
+    summary: 'Configures single-job execution (`--ephemeral` for GitHub, `run-single --max-builds 1` for GitLab, `--once` for Azure DevOps) so each job runs in a fresh container with no cross-job persistence.',
     refLabel: 'GitHub Docs — Using Ephemeral Runners for Autoscaling',
     refUrl: 'https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners/autoscaling-with-self-hosted-runners#using-ephemeral-runners-for-autoscaling'
+  },
+  pinVersions: {
+    standard: 'SLSA Build L2+ / Deterministic Builds',
+    summary: 'Emits explicit Dockerfile `ARG` version pins for downloaded binaries so rebuilds are reproducible, auditable, and overrideable via `--build-arg`.',
+    refLabel: 'SLSA — Supply-Chain Levels for Software Artifacts',
+    refUrl: 'https://slsa.dev/spec/v1.0/threats-overview'
   }
 };

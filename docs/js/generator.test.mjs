@@ -87,6 +87,42 @@ test('normalizeConfig falls back safely on invalid inputs', () => {
   assert.deepEqual(cfg.platforms, ['linux/amd64']);
 });
 
+test('gitlab-runner ephemeral mode uses run-single --max-builds 1', () => {
+  const df = generateDockerfile({ runner: 'gitlab-runner', ephemeral: true });
+  assert.match(df, /gitlab-runner run-single --max-builds 1 --config "\$\{CONFIG_FILE\}" --working-directory \/builds &/);
+});
+
+test('devsecops preset resolves checkov python dependency and includes all security scanners', () => {
+  const resolved = resolveComponents(catalog.PRESETS.devsecops.components);
+  for (const tool of ['trivy', 'gitleaks', 'cosign', 'syft', 'checkov', 'hadolint', 'conftest', 'sops-age', 'python']) {
+    assert.ok(resolved.includes(tool), `devsecops preset should include ${tool}`);
+  }
+  const df = generateDockerfile({ baseImage: 'ubuntu:26.04', components: resolved });
+  assert.match(df, /^FROM ubuntu:26\.04$/m);
+  assert.match(df, /\/usr\/local\/bin\/gitleaks/);
+  assert.match(df, /\/usr\/local\/bin\/cosign/);
+  assert.match(df, /\/usr\/local\/bin\/syft/);
+  assert.match(df, /\/usr\/local\/bin\/checkov/);
+  assert.match(df, /\/usr\/local\/bin\/hadolint/);
+  assert.match(df, /\/usr\/local\/bin\/conftest/);
+});
+
+test('pinVersions emits deterministic Dockerfile ARG version pins', () => {
+  const df = generateDockerfile({
+    runner: 'github-runner',
+    components: ['kubectl', 'gitleaks', 'cosign', 'syft', 'hadolint', 'conftest', 'sops-age'],
+    pinVersions: true
+  });
+  assert.match(df, /^ARG GITHUB_RUNNER_VERSION=/m);
+  assert.match(df, /^ARG KUBECTL_VERSION=/m);
+  assert.match(df, /^ARG GITLEAKS_VERSION=/m);
+  assert.match(df, /^ARG COSIGN_VERSION=/m);
+  assert.match(df, /^ARG SYFT_VERSION=/m);
+  assert.match(df, /^ARG HADOLINT_VERSION=/m);
+  assert.match(df, /^ARG CONFTEST_VERSION=/m);
+  assert.match(df, /^ARG SOPS_VERSION=/m);
+});
+
 test('every catalog option includes a documented best-practice reference', () => {
   const groups = [
     ['RUNNERS', Object.values(catalog.RUNNERS)],
