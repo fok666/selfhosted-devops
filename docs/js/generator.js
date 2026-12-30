@@ -131,11 +131,19 @@ RUNNER_WORK_DIRECTORY="\${RUNNER_WORK_DIRECTORY:-/_work}"
 
 cd /home/runner/actions-runner
 
+RUNNER_PID=""
+CLEANED_UP=0
 cleanup() {
+  if [ "\${CLEANED_UP}" -eq 1 ]; then return; fi
+  CLEANED_UP=1
+  if [ -n "\${RUNNER_PID}" ] && kill -0 "\${RUNNER_PID}" 2>/dev/null; then
+    kill -TERM "\${RUNNER_PID}" 2>/dev/null || true
+    wait "\${RUNNER_PID}" 2>/dev/null || true
+  fi
   echo "Deregistering GitHub Actions runner..."
   ./config.sh remove --token "\${GITHUB_TOKEN}" || true
 }
-trap cleanup EXIT INT TERM
+trap cleanup INT TERM EXIT
 
 ./config.sh \\
   --unattended \\
@@ -147,7 +155,8 @@ trap cleanup EXIT INT TERM
   --work "\${RUNNER_WORK_DIRECTORY}"${ephemeralFlag}
 
 ./run.sh &
-wait \$!
+RUNNER_PID=\$!
+wait "\${RUNNER_PID}"
 EOF`;
   }
 
@@ -171,24 +180,39 @@ CONFIG_FILE="\${CONFIG_FILE:-/etc/gitlab-runner/config.toml}"
 
 mkdir -p "\$(dirname "\${CONFIG_FILE}")"
 
+RUNNER_PID=""
+CLEANED_UP=0
 cleanup() {
+  if [ "\${CLEANED_UP}" -eq 1 ]; then return; fi
+  CLEANED_UP=1
+  if [ -n "\${RUNNER_PID}" ] && kill -0 "\${RUNNER_PID}" 2>/dev/null; then
+    kill -TERM "\${RUNNER_PID}" 2>/dev/null || true
+    wait "\${RUNNER_PID}" 2>/dev/null || true
+  fi
   echo "Unregistering GitLab runner..."
   gitlab-runner unregister --all-runners --config "\${CONFIG_FILE}" || true
 }
-trap cleanup EXIT INT TERM
+trap cleanup INT TERM EXIT
 
 if [ ! -f "\${CONFIG_FILE}" ]; then
-  gitlab-runner register \\
-    --non-interactive \\
-    --config "\${CONFIG_FILE}" \\
-    --url "\${GITLAB_URL}" \\
-    --token "\${GITLAB_TOKEN}" \\
-    --executor "\${RUNNER_EXECUTOR}" \\
-    --name "\${RUNNER_NAME}" \\
-    --tag-list "\${RUNNER_TAGS}"
+  REGISTER_ARGS=(
+    --non-interactive
+    --config "\${CONFIG_FILE}"
+    --url "\${GITLAB_URL}"
+    --token "\${GITLAB_TOKEN}"
+    --executor "\${RUNNER_EXECUTOR}"
+    --name "\${RUNNER_NAME}"
+  )
+  # Legacy registration tokens accept --tag-list; GitLab 17+ auth tokens (glrt-*) manage tags server-side
+  if [[ "\${GITLAB_TOKEN}" != glrt-* ]]; then
+    REGISTER_ARGS+=(--tag-list "\${RUNNER_TAGS}")
+  fi
+  gitlab-runner register "\${REGISTER_ARGS[@]}"
 fi
 
-exec gitlab-runner run --config "\${CONFIG_FILE}" --working-directory /builds
+gitlab-runner run --config "\${CONFIG_FILE}" --working-directory /builds &
+RUNNER_PID=\$!
+wait "\${RUNNER_PID}"
 EOF`;
   }
 
@@ -217,11 +241,19 @@ AZP_WORK="\${AZP_WORK:-/_work}"
 
 cd /azp
 
+AGENT_PID=""
+CLEANED_UP=0
 cleanup() {
+  if [ "\${CLEANED_UP}" -eq 1 ]; then return; fi
+  CLEANED_UP=1
+  if [ -n "\${AGENT_PID}" ] && kill -0 "\${AGENT_PID}" 2>/dev/null; then
+    kill -TERM "\${AGENT_PID}" 2>/dev/null || true
+    wait "\${AGENT_PID}" 2>/dev/null || true
+  fi
   echo "Removing Azure DevOps agent..."
   ./config.sh remove --unattended --auth pat --token "\${AZP_TOKEN}" || true
 }
-trap cleanup EXIT INT TERM
+trap cleanup INT TERM EXIT
 
 ./config.sh \\
   --unattended \\
@@ -235,7 +267,8 @@ trap cleanup EXIT INT TERM
   --work "\${AZP_WORK}"
 
 ./run.sh${onceFlag} &
-wait \$!
+AGENT_PID=\$!
+wait "\${AGENT_PID}"
 EOF`;
 }
 
@@ -263,7 +296,7 @@ export function generateDockerfile(inputConfig) {
     '',
     `FROM ${cfg.baseImage}`,
     '',
-    'ARG TARGETARCH',
+    'ARG TARGETARCH=amd64',
     'ENV DEBIAN_FRONTEND=noninteractive',
     '',
     `LABEL org.opencontainers.image.source="https://github.com/${REPO_OWNER}/${REPO_NAME}" \\`,
@@ -281,7 +314,6 @@ export function generateDockerfile(inputConfig) {
     '        jq \\',
     '        lsb-release \\',
     '        openssh-client \\',
-    '        sudo \\',
     '        tar \\',
     '        unzip \\',
     '        wget \\',
@@ -302,6 +334,14 @@ export function generateDockerfile(inputConfig) {
     );
   }
 
+  if (cfg.nonRoot) {
+    lines.push(
+      '',
+      '# Create dedicated least-privilege non-root runner user',
+      'RUN useradd -m -s /bin/bash runner'
+    );
+  }
+
   lines.push('', renderRunnerInstallBlock(cfg));
 
   if (cfg.nonRoot) {
@@ -313,12 +353,9 @@ export function generateDockerfile(inputConfig) {
 
     lines.push(
       '',
-      '# Create dedicated non-root runner user',
-      `RUN useradd -m -s /bin/bash runner \\`,
-      `    && mkdir -p ${ownedDirs} \\`,
-      `    && chown -R runner:runner ${ownedDirs} \\`,
-      `    && echo "runner ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/runner \\`,
-      '    && chmod 0440 /etc/sudoers.d/runner',
+      '# Ensure runner user owns working directories',
+      `RUN mkdir -p ${ownedDirs} \\`,
+      `    && chown -R runner:runner ${ownedDirs}`,
       '',
       'USER runner'
     );

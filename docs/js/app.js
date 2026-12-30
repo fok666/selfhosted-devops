@@ -76,16 +76,17 @@ function loadStateFromUrl() {
 }
 
 function buildShareUrl() {
+  const cfg = normalizeConfig(state);
   const url = new URL(window.location.href);
   url.search = '';
-  url.searchParams.set('runner', state.runner);
-  url.searchParams.set('base', state.baseImage);
-  url.searchParams.set('platforms', state.platforms.join(','));
-  url.searchParams.set('components', state.components.join(','));
-  url.searchParams.set('tag', state.imageTag);
-  if (state.ephemeral) url.searchParams.set('ephemeral', '1');
-  if (!state.nonRoot) url.searchParams.set('nonRoot', '0');
-  if (state.extraAptPackages.trim()) url.searchParams.set('apt', state.extraAptPackages.trim());
+  url.searchParams.set('runner', cfg.runner);
+  url.searchParams.set('base', cfg.baseImage);
+  url.searchParams.set('platforms', cfg.platforms.join(','));
+  url.searchParams.set('components', cfg.components.join(','));
+  url.searchParams.set('tag', cfg.imageTag);
+  if (cfg.ephemeral) url.searchParams.set('ephemeral', '1');
+  if (!cfg.nonRoot) url.searchParams.set('nonRoot', '0');
+  if (cfg.extraAptPackages.length) url.searchParams.set('apt', cfg.extraAptPackages.join(' '));
   return url.toString();
 }
 
@@ -274,6 +275,13 @@ function renderComponents() {
     block.appendChild(grid);
     container.appendChild(block);
   }
+
+  if (container.children.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'field-note';
+    empty.textContent = `No components match "${state.searchQuery.trim()}".`;
+    container.appendChild(empty);
+  }
 }
 
 function renderOutputs() {
@@ -360,6 +368,8 @@ function bindEvents() {
   $('clear-components-btn').addEventListener('click', () => {
     state.components = [];
     state.activePreset = 'minimal';
+    state.imageTag = 'custom-minimal';
+    $('image-tag-input').value = state.imageTag;
     renderPresets();
     renderComponents();
     renderOutputs();
