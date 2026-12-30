@@ -179,7 +179,23 @@
                   aria-label="Best practice reference for ephemeral mode"
                 >i</button>
               </span>
-              <small>Adds <code>--ephemeral</code> (GitHub) or <code>--once</code> (Azure DevOps) for autoscaling pools</small>
+              <small>Adds <code>--ephemeral</code> (GitHub), <code>run-single --max-builds 1</code> (GitLab), or <code>--once</code> (AzDO)</small>
+            </span>
+          </label>
+          <label class="toggle-item">
+            <input id="pin-versions-checkbox" type="checkbox" />
+            <span class="toggle-body">
+              <span class="toggle-top">
+                <strong>Pin tool versions via Dockerfile <code>ARG</code>s</strong>
+                <button
+                  type="button"
+                  class="bp-info-btn"
+                  data-bp-group="security"
+                  data-bp-id="pinVersions"
+                  aria-label="Best practice reference for pinning tool versions"
+                >i</button>
+              </span>
+              <small>Emits deterministic <code>ARG</code> version pins (overrideable with <code>--build-arg</code>)</small>
             </span>
           </label>
         </div>

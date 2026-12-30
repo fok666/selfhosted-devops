@@ -23,6 +23,7 @@ const state = {
   imageTag: 'custom-iac',
   ephemeral: false,
   nonRoot: true,
+  pinVersions: false,
   extraAptPackages: '',
   searchQuery: '',
   activePreset: 'iac'
@@ -71,6 +72,9 @@ function loadStateFromUrl() {
   if (params.has('nonRoot')) {
     state.nonRoot = params.get('nonRoot') !== '0';
   }
+  if (params.has('pin')) {
+    state.pinVersions = params.get('pin') === '1';
+  }
   if (params.has('apt')) {
     state.extraAptPackages = params.get('apt');
   }
@@ -87,6 +91,7 @@ function buildShareUrl() {
   url.searchParams.set('tag', cfg.imageTag);
   if (cfg.ephemeral) url.searchParams.set('ephemeral', '1');
   if (!cfg.nonRoot) url.searchParams.set('nonRoot', '0');
+  if (cfg.pinVersions) url.searchParams.set('pin', '1');
   if (cfg.extraAptPackages.length) url.searchParams.set('apt', cfg.extraAptPackages.join(' '));
   return url.toString();
 }
@@ -608,6 +613,11 @@ function bindEvents() {
     renderOutputs();
   });
 
+  $('pin-versions-checkbox').addEventListener('change', (e) => {
+    state.pinVersions = e.target.checked;
+    renderOutputs();
+  });
+
   // Share button
   $('share-btn').addEventListener('click', () => {
     const shareUrl = buildShareUrl();
@@ -653,6 +663,7 @@ function init() {
   $('extra-apt-input').value = state.extraAptPackages;
   $('non-root-checkbox').checked = state.nonRoot;
   $('ephemeral-checkbox').checked = state.ephemeral;
+  $('pin-versions-checkbox').checked = state.pinVersions;
 
   renderRunners();
   renderPresets();

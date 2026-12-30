@@ -84,6 +84,7 @@ export function normalizeConfig(input = {}) {
     imageTag: sanitizeTag(input.imageTag || 'custom'),
     ephemeral: Boolean(input.ephemeral),
     nonRoot: input.nonRoot !== undefined ? Boolean(input.nonRoot) : true,
+    pinVersions: Boolean(input.pinVersions),
     extraAptPackages,
     rejectedAptPackages
   };
@@ -110,7 +111,7 @@ function renderRunnerInstallBlock(cfg) {
     return `# Install GitHub Actions Runner (multi-arch: x64 / arm64)
 WORKDIR /home/runner/actions-runner
 RUN RUNNER_ARCH=$([ "\${TARGETARCH}" = "arm64" ] && echo "arm64" || echo "x64") \\
-    && RUNNER_VERSION=$(curl -fsSL https://api.github.com/repos/actions/runner/releases/latest | jq -r '.tag_name | ltrimstr("v")') \\
+    && RUNNER_VERSION="\${GITHUB_RUNNER_VERSION:-\$(curl -fsSL https://api.github.com/repos/actions/runner/releases/latest | jq -r '.tag_name | ltrimstr(\"v\")')}" \\
     && curl -fsSL "https://github.com/actions/runner/releases/download/v\${RUNNER_VERSION}/actions-runner-linux-\${RUNNER_ARCH}-\${RUNNER_VERSION}.tar.gz" -o /tmp/runner.tar.gz \\
     && tar -xzf /tmp/runner.tar.gz -C /home/runner/actions-runner \\
     && rm -f /tmp/runner.tar.gz \\
@@ -210,7 +211,7 @@ if [ ! -f "\${CONFIG_FILE}" ]; then
   gitlab-runner register "\${REGISTER_ARGS[@]}"
 fi
 
-gitlab-runner run --config "\${CONFIG_FILE}" --working-directory /builds &
+gitlab-runner ${cfg.ephemeral ? 'run-single --max-builds 1' : 'run'} --config "\${CONFIG_FILE}" --working-directory /builds &
 RUNNER_PID=\$!
 wait "\${RUNNER_PID}"
 EOF`;
@@ -220,7 +221,7 @@ EOF`;
   return `# Install Azure DevOps Pipelines Agent (multi-arch: x64 / arm64)
 WORKDIR /azp
 RUN AGENT_ARCH=$([ "\${TARGETARCH}" = "arm64" ] && echo "arm64" || echo "x64") \\
-    && AGENT_VERSION=$(curl -fsSL https://api.github.com/repos/microsoft/azure-pipelines-agent/releases/latest | jq -r '.tag_name | ltrimstr("v")') \\
+    && AGENT_VERSION="\${AZP_AGENT_VERSION:-\$(curl -fsSL https://api.github.com/repos/microsoft/azure-pipelines-agent/releases/latest | jq -r '.tag_name | ltrimstr(\"v\")')}" \\
     && curl -fsSL "https://vstsagentpackage.azureedge.net/agent/\${AGENT_VERSION}/vsts-agent-linux-\${AGENT_ARCH}-\${AGENT_VERSION}.tar.gz" -o /tmp/agent.tar.gz \\
     && tar -xzf /tmp/agent.tar.gz -C /azp \\
     && rm -f /tmp/agent.tar.gz \\
@@ -282,6 +283,21 @@ export function generateDockerfile(inputConfig) {
     ? cfg.components.join(', ')
     : 'minimal (none)';
 
+  const pinArgLines = [];
+  if (cfg.pinVersions) {
+    if (cfg.runner === 'github-runner') {
+      pinArgLines.push('ARG GITHUB_RUNNER_VERSION=2.323.0');
+    } else if (cfg.runner === 'azure-devops-agent') {
+      pinArgLines.push('ARG AZP_AGENT_VERSION=4.253.0');
+    }
+    for (const id of cfg.components) {
+      const pin = COMPONENTS[id].versionPin;
+      if (pin) {
+        pinArgLines.push(`ARG ${pin.arg}=${pin.default}`);
+      }
+    }
+  }
+
   const lines = [
     '# syntax=docker/dockerfile:1',
     '# =============================================================================',
@@ -290,13 +306,14 @@ export function generateDockerfile(inputConfig) {
     `# Base OS:     ${cfg.baseImage}`,
     `# Platforms:   ${cfg.platforms.join(', ')}`,
     `# Components:  ${componentNames}`,
-    `# Hardening:   non-root=${cfg.nonRoot}, ephemeral=${cfg.ephemeral}`,
+    `# Hardening:   non-root=${cfg.nonRoot}, ephemeral=${cfg.ephemeral}, pinned=${cfg.pinVersions}`,
     `# Generated:   https://${REPO_OWNER}.github.io/${REPO_NAME}/`,
     '# =============================================================================',
     '',
     `FROM ${cfg.baseImage}`,
     '',
     'ARG TARGETARCH=amd64',
+    ...pinArgLines,
     'ENV DEBIAN_FRONTEND=noninteractive',
     '',
     `LABEL org.opencontainers.image.source="https://github.com/${REPO_OWNER}/${REPO_NAME}" \\`,
