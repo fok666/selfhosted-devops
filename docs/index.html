@@ -49,6 +49,10 @@
           <span class="stat-label">Est. Size</span>
           <span class="stat-value" id="stat-size">~390 MB</span>
         </div>
+        <div class="stat">
+          <span class="stat-label">Est. Cloud Cost</span>
+          <span class="stat-value" id="stat-cost">~$105-215/mo</span>
+        </div>
       </div>
 
       <!-- Step 1: Runner -->
@@ -200,6 +204,85 @@
           </label>
         </div>
       </div>
+
+      <!-- Step 6: Infrastructure & Terraform Deployment -->
+      <div class="card">
+        <div class="card-header">
+          <h2>6. Cloud Infrastructure &amp; Terraform Stack</h2>
+          <span class="hint">Configure AWS ASG or Azure VMSS deployment variables and production add-ons</span>
+        </div>
+
+        <div id="cloud-grid" class="cloud-grid" role="radiogroup" aria-label="Cloud Provider"></div>
+
+        <div class="two-col field-row">
+          <div>
+            <label class="field-label" for="cloud-region-select">Cloud Region</label>
+            <select id="cloud-region-select" class="input"></select>
+          </div>
+          <div>
+            <label class="field-label" for="project-name-input">Project Name Prefix</label>
+            <input id="project-name-input" type="text" class="input" placeholder="e.g. prod-github-runner" maxlength="48" />
+          </div>
+        </div>
+
+        <div class="field-row">
+          <span class="field-label">Sizing Tier (matches <code>examples/</code>)</span>
+          <div id="tier-row" class="preset-row"></div>
+        </div>
+
+        <div class="toggles-row">
+          <label class="toggle-item">
+            <input id="infra-spot-checkbox" type="checkbox" checked />
+            <span class="toggle-body">
+              <span class="toggle-top">
+                <strong>Use Spot instances</strong>
+                <button type="button" class="bp-info-btn" data-bp-group="infra" data-bp-id="useSpot" aria-label="Best practice reference for Spot instances">i</button>
+              </span>
+              <small>60–90% compute savings with graceful eviction shutdown</small>
+            </span>
+          </label>
+          <label class="toggle-item">
+            <input id="infra-private-checkbox" type="checkbox" checked />
+            <span class="toggle-body">
+              <span class="toggle-top">
+                <strong>Hardened private network</strong>
+                <button type="button" class="bp-info-btn" data-bp-group="infra" data-bp-id="privateNetwork" aria-label="Best practice reference for hardened private network">i</button>
+              </span>
+              <small>No SSH/public IP, IMDSv2 enforced, VPC Flow Logs enabled</small>
+            </span>
+          </label>
+          <label class="toggle-item">
+            <input id="infra-cache-checkbox" type="checkbox" />
+            <span class="toggle-body">
+              <span class="toggle-top">
+                <strong>Distributed build cache</strong>
+                <button type="button" class="bp-info-btn" data-bp-group="infra" data-bp-id="distributedCache" aria-label="Best practice reference for distributed build cache">i</button>
+              </span>
+              <small>Shared S3 / Azure Blob cache across ephemeral runners</small>
+            </span>
+          </label>
+          <label class="toggle-item">
+            <input id="infra-logging-checkbox" type="checkbox" checked />
+            <span class="toggle-body">
+              <span class="toggle-top">
+                <strong>Centralized logging</strong>
+                <button type="button" class="bp-info-btn" data-bp-group="infra" data-bp-id="centralizedLogging" aria-label="Best practice reference for centralized logging">i</button>
+              </span>
+              <small>CloudWatch Logs / Azure Log Analytics (30-day retention)</small>
+            </span>
+          </label>
+          <label class="toggle-item">
+            <input id="infra-monitoring-checkbox" type="checkbox" />
+            <span class="toggle-body">
+              <span class="toggle-top">
+                <strong>Prometheus monitoring</strong>
+                <button type="button" class="bp-info-btn" data-bp-group="infra" data-bp-id="runnerMonitoring" aria-label="Best practice reference for Prometheus monitoring">i</button>
+              </span>
+              <small>Exposes runner metrics endpoint for Grafana / alerting</small>
+            </span>
+          </label>
+        </div>
+      </div>
     </section>
 
     <!-- RIGHT COLUMN: OUTPUTS -->
@@ -208,6 +291,7 @@
         <div class="tabs" role="tablist">
           <button id="tab-btn-dockerfile" class="tab active" role="tab" aria-selected="true" aria-controls="tab-dockerfile" data-tab="dockerfile" type="button">Dockerfile</button>
           <button id="tab-btn-commands" class="tab" role="tab" aria-selected="false" aria-controls="tab-commands" data-tab="commands" type="button">Build &amp; Run</button>
+          <button id="tab-btn-terraform" class="tab" role="tab" aria-selected="false" aria-controls="tab-terraform" data-tab="terraform" type="button">Terraform Stack</button>
         </div>
 
         <!-- TAB 1: DOCKERFILE -->
@@ -259,6 +343,27 @@
               </thead>
               <tbody id="env-table-body"></tbody>
             </table>
+          </div>
+        </div>
+
+        <!-- TAB 3: TERRAFORM STACK -->
+        <div id="tab-terraform" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-terraform">
+          <div id="tf-cost-banner" class="cost-banner"></div>
+          <div class="panel-toolbar">
+            <span id="tf-file-pill" class="file-pill">aws/github-runner/terraform.tfvars</span>
+            <div class="toolbar-buttons">
+              <button id="copy-tfvars-btn" class="btn btn-secondary btn-sm" type="button">Copy</button>
+              <button id="download-tfvars-btn" class="btn btn-primary btn-sm" type="button">Download tfvars</button>
+            </div>
+          </div>
+          <pre class="code-block"><code id="tfvars-output"></code></pre>
+
+          <div class="command-section field-row">
+            <div class="command-header">
+              <h3>Deploy with Terraform</h3>
+              <button class="btn btn-secondary btn-sm" data-copy-target="tf-deploy-cmd-output" type="button">Copy</button>
+            </div>
+            <pre class="code-block code-block-sm"><code id="tf-deploy-cmd-output"></code></pre>
           </div>
         </div>
       </div>

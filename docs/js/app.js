@@ -1,16 +1,20 @@
 import {
   BASE_IMAGES,
+  CLOUD_PROVIDERS,
   COMPONENT_CATEGORIES,
   COMPONENTS,
+  INFRA_OPTIONS,
   PLATFORMS,
   PRESETS,
   RUNNERS,
-  SECURITY_OPTIONS
+  SECURITY_OPTIONS,
+  SIZING_TIERS
 } from './catalog.js';
 import {
   estimateSizeMb,
   generateCommands,
   generateDockerfile,
+  generateTerraformStack,
   normalizeConfig,
   resolveComponents
 } from './generator.js';
@@ -26,7 +30,18 @@ const state = {
   pinVersions: false,
   extraAptPackages: '',
   searchQuery: '',
-  activePreset: 'iac'
+  activePreset: 'iac',
+  infra: {
+    cloud: 'aws',
+    region: 'us-east-1',
+    tier: 'production',
+    projectName: '',
+    useSpot: true,
+    privateNetwork: true,
+    distributedCache: false,
+    centralizedLogging: true,
+    runnerMonitoring: false
+  }
 };
 
 function $(id) {
@@ -78,6 +93,25 @@ function loadStateFromUrl() {
   if (params.has('apt')) {
     state.extraAptPackages = params.get('apt');
   }
+  if (params.has('cloud') && CLOUD_PROVIDERS[params.get('cloud')]) {
+    state.infra.cloud = params.get('cloud');
+    state.infra.region = CLOUD_PROVIDERS[state.infra.cloud].defaultRegion;
+  }
+  if (params.has('region')) {
+    const valid = CLOUD_PROVIDERS[state.infra.cloud].regions.map((r) => r.id);
+    if (valid.includes(params.get('region'))) state.infra.region = params.get('region');
+  }
+  if (params.has('tier') && SIZING_TIERS[params.get('tier')]) {
+    state.infra.tier = params.get('tier');
+  }
+  if (params.has('project')) {
+    state.infra.projectName = params.get('project');
+  }
+  if (params.has('spot')) state.infra.useSpot = params.get('spot') !== '0';
+  if (params.has('privnet')) state.infra.privateNetwork = params.get('privnet') !== '0';
+  if (params.has('cache')) state.infra.distributedCache = params.get('cache') === '1';
+  if (params.has('logs')) state.infra.centralizedLogging = params.get('logs') !== '0';
+  if (params.has('metrics')) state.infra.runnerMonitoring = params.get('metrics') === '1';
 }
 
 function buildShareUrl() {
@@ -93,6 +127,15 @@ function buildShareUrl() {
   if (!cfg.nonRoot) url.searchParams.set('nonRoot', '0');
   if (cfg.pinVersions) url.searchParams.set('pin', '1');
   if (cfg.extraAptPackages.length) url.searchParams.set('apt', cfg.extraAptPackages.join(' '));
+  url.searchParams.set('cloud', cfg.infra.cloud);
+  url.searchParams.set('region', cfg.infra.region);
+  url.searchParams.set('tier', cfg.infra.tier);
+  if (state.infra.projectName.trim()) url.searchParams.set('project', cfg.infra.projectName);
+  if (!cfg.infra.useSpot) url.searchParams.set('spot', '0');
+  if (!cfg.infra.privateNetwork) url.searchParams.set('privnet', '0');
+  if (cfg.infra.distributedCache) url.searchParams.set('cache', '1');
+  if (!cfg.infra.centralizedLogging) url.searchParams.set('logs', '0');
+  if (cfg.infra.runnerMonitoring) url.searchParams.set('metrics', '1');
   return url.toString();
 }
 
@@ -112,6 +155,9 @@ function getBestPractice(group, id) {
   if (group === 'baseImage') return BASE_IMAGES[id]?.bestPractice || null;
   if (group === 'component') return COMPONENTS[id]?.bestPractice || null;
   if (group === 'security') return SECURITY_OPTIONS[id] || null;
+  if (group === 'cloud') return CLOUD_PROVIDERS[id]?.bestPractice || null;
+  if (group === 'tier') return SIZING_TIERS[id]?.bestPractice || null;
+  if (group === 'infra') return INFRA_OPTIONS[id] || null;
   return null;
 }
 
@@ -500,11 +546,83 @@ function renderComponents() {
   }
 }
 
+function renderInfraControls() {
+  const cloudGrid = $('cloud-grid');
+  cloudGrid.innerHTML = '';
+  for (const cloud of Object.values(CLOUD_PROVIDERS)) {
+    const selected = state.infra.cloud === cloud.id;
+    const card = document.createElement('div');
+    card.className = `runner-option${selected ? ' selected' : ''}`;
+    card.setAttribute('role', 'radio');
+    card.setAttribute('tabindex', '0');
+    card.setAttribute('aria-checked', String(selected));
+    card.innerHTML = `
+      <div class="runner-top">
+        <span class="runner-badge">${cloud.badge}</span>
+        ${renderBpTrigger('cloud', cloud.id, cloud.name)}
+      </div>
+      <span class="runner-title">${cloud.name}</span>
+    `;
+    const selectCloud = () => {
+      if (state.infra.cloud !== cloud.id) {
+        state.infra.cloud = cloud.id;
+        state.infra.region = cloud.defaultRegion;
+      }
+      renderInfraControls();
+      renderOutputs();
+    };
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('.bp-info-btn')) return;
+      selectCloud();
+    });
+    card.addEventListener('keydown', (e) => {
+      if (e.target.closest('.bp-info-btn')) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        selectCloud();
+      }
+    });
+    cloudGrid.appendChild(card);
+  }
+
+  const regionSelect = $('cloud-region-select');
+  regionSelect.innerHTML = '';
+  for (const reg of CLOUD_PROVIDERS[state.infra.cloud].regions) {
+    const opt = document.createElement('option');
+    opt.value = reg.id;
+    opt.textContent = reg.label;
+    opt.selected = state.infra.region === reg.id;
+    regionSelect.appendChild(opt);
+  }
+
+  const tierRow = $('tier-row');
+  tierRow.innerHTML = '';
+  for (const tier of Object.values(SIZING_TIERS)) {
+    const active = state.infra.tier === tier.id;
+    const chip = document.createElement('div');
+    chip.className = `preset-chip${active ? ' active' : ''}`;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `preset-btn${active ? ' active' : ''}`;
+    btn.title = tier.desc;
+    btn.textContent = tier.name;
+    btn.addEventListener('click', () => {
+      state.infra.tier = tier.id;
+      renderInfraControls();
+      renderOutputs();
+    });
+    chip.appendChild(btn);
+    chip.insertAdjacentHTML('beforeend', renderBpTrigger('tier', tier.id, `${tier.name} tier`));
+    tierRow.appendChild(chip);
+  }
+}
+
 function renderOutputs() {
   const cfg = normalizeConfig(state);
   const runnerMeta = RUNNERS[cfg.runner];
   const dockerfile = generateDockerfile(cfg);
   const commands = generateCommands(cfg);
+  const tfStack = generateTerraformStack(cfg);
   const sizeMb = estimateSizeMb(cfg);
 
   // Stats bar
@@ -512,6 +630,7 @@ function renderOutputs() {
   $('stat-platforms').textContent = cfg.platforms.join(', ');
   $('stat-components').textContent = String(cfg.components.length);
   $('stat-size').textContent = formatSize(sizeMb);
+  $('stat-cost').textContent = `~$${tfStack.cost.low}-${tfStack.cost.high}/mo`;
 
   // Extra apt feedback
   const aptFeedback = $('extra-apt-feedback');
@@ -543,6 +662,15 @@ function renderOutputs() {
     `;
     envBody.appendChild(tr);
   }
+
+  // Tab 3: Terraform Stack
+  $('tf-file-pill').textContent = `${tfStack.directory}/terraform.tfvars`;
+  $('tfvars-output').textContent = tfStack.tfvars;
+  $('tf-deploy-cmd-output').textContent = tfStack.deployCmd;
+  $('tf-cost-banner').innerHTML = `
+    <span>Est. Monthly Cost: <strong>~$${tfStack.cost.low}–$${tfStack.cost.high}/mo</strong> (${escapeHtml(tfStack.cost.spotLabel)})</span>
+    <span>Instance: <code>${escapeHtml(tfStack.cost.instanceType)}</code> · ${escapeHtml(tfStack.cost.archLabel)}</span>
+  `;
 }
 
 async function copyText(text, label = 'Copied to clipboard') {
@@ -618,6 +746,51 @@ function bindEvents() {
     renderOutputs();
   });
 
+  // Infrastructure & Terraform controls
+  $('cloud-region-select').addEventListener('change', (e) => {
+    state.infra.region = e.target.value;
+    renderOutputs();
+  });
+
+  $('project-name-input').addEventListener('input', (e) => {
+    state.infra.projectName = e.target.value;
+    renderOutputs();
+  });
+
+  $('infra-spot-checkbox').addEventListener('change', (e) => {
+    state.infra.useSpot = e.target.checked;
+    renderOutputs();
+  });
+
+  $('infra-private-checkbox').addEventListener('change', (e) => {
+    state.infra.privateNetwork = e.target.checked;
+    renderOutputs();
+  });
+
+  $('infra-cache-checkbox').addEventListener('change', (e) => {
+    state.infra.distributedCache = e.target.checked;
+    renderOutputs();
+  });
+
+  $('infra-logging-checkbox').addEventListener('change', (e) => {
+    state.infra.centralizedLogging = e.target.checked;
+    renderOutputs();
+  });
+
+  $('infra-monitoring-checkbox').addEventListener('change', (e) => {
+    state.infra.runnerMonitoring = e.target.checked;
+    renderOutputs();
+  });
+
+  $('copy-tfvars-btn').addEventListener('click', () => {
+    copyText($('tfvars-output').textContent, 'terraform.tfvars copied!');
+  });
+
+  $('download-tfvars-btn').addEventListener('click', () => {
+    downloadFile('terraform.tfvars', $('tfvars-output').textContent);
+    showToast('Downloaded terraform.tfvars');
+  });
+
   // Share button
   $('share-btn').addEventListener('click', () => {
     const shareUrl = buildShareUrl();
@@ -664,11 +837,18 @@ function init() {
   $('non-root-checkbox').checked = state.nonRoot;
   $('ephemeral-checkbox').checked = state.ephemeral;
   $('pin-versions-checkbox').checked = state.pinVersions;
+  $('project-name-input').value = state.infra.projectName;
+  $('infra-spot-checkbox').checked = state.infra.useSpot;
+  $('infra-private-checkbox').checked = state.infra.privateNetwork;
+  $('infra-cache-checkbox').checked = state.infra.distributedCache;
+  $('infra-logging-checkbox').checked = state.infra.centralizedLogging;
+  $('infra-monitoring-checkbox').checked = state.infra.runnerMonitoring;
 
   renderRunners();
   renderPresets();
   renderPlatformsAndBase();
   renderComponents();
+  renderInfraControls();
   renderOutputs();
   bindEvents();
   initTooltips();

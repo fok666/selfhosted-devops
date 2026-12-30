@@ -918,3 +918,158 @@ export const SECURITY_OPTIONS = {
     refUrl: 'https://slsa.dev/spec/v1.0/threats-overview'
   }
 };
+
+export const CLOUD_PROVIDERS = {
+  aws: {
+    id: 'aws',
+    name: 'AWS (Auto Scaling Group)',
+    shortName: 'AWS',
+    badge: 'AWS',
+    defaultRegion: 'us-east-1',
+    regions: [
+      { id: 'us-east-1', label: 'us-east-1 (N. Virginia)' },
+      { id: 'us-west-2', label: 'us-west-2 (Oregon)' },
+      { id: 'eu-central-1', label: 'eu-central-1 (Frankfurt)' },
+      { id: 'eu-west-1', label: 'eu-west-1 (Ireland)' },
+      { id: 'ap-southeast-1', label: 'ap-southeast-1 (Singapore)' }
+    ],
+    instanceMap: {
+      minimal: { amd64: 't3.medium', arm64: 't4g.medium' },
+      development: { amd64: 't3.medium', arm64: 't4g.medium' },
+      production: { amd64: 't3.large', arm64: 't4g.large' },
+      'high-performance': { amd64: 'c6i.xlarge', arm64: 'c7g.xlarge' }
+    },
+    bestPractice: {
+      standard: 'AWS Well-Architected Security & Cost',
+      summary: 'Uses EC2 Auto Scaling Groups with IMDSv2 enforced, encrypted gp3 EBS volumes, private subnets, and Spot diversification.',
+      refLabel: 'AWS Docs — EC2 Spot & Auto Scaling Best Practices',
+      refUrl: 'https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-best-practices.html'
+    }
+  },
+  azure: {
+    id: 'azure',
+    name: 'Azure (VM Scale Sets)',
+    shortName: 'Azure',
+    badge: 'AZ',
+    defaultRegion: 'East US',
+    regions: [
+      { id: 'East US', label: 'East US' },
+      { id: 'West US 2', label: 'West US 2' },
+      { id: 'West Europe', label: 'West Europe' },
+      { id: 'North Europe', label: 'North Europe' },
+      { id: 'Southeast Asia', label: 'Southeast Asia' }
+    ],
+    instanceMap: {
+      minimal: { amd64: 'Standard_B2s', arm64: 'Standard_D2ps_v5' },
+      development: { amd64: 'Standard_D2s_v3', arm64: 'Standard_D2ps_v5' },
+      production: { amd64: 'Standard_D2s_v3', arm64: 'Standard_D2ps_v5' },
+      'high-performance': { amd64: 'Standard_D4s_v3', arm64: 'Standard_D4ps_v5' }
+    },
+    bestPractice: {
+      standard: 'Azure Cloud Adoption & Security Baseline',
+      summary: 'Deploys multi-zone Azure VMSS with Managed Identity, NSG isolation, encrypted managed disks, and Spot eviction handling.',
+      refLabel: 'Microsoft Learn — Azure Spot Virtual Machines',
+      refUrl: 'https://learn.microsoft.com/en-us/azure/virtual-machines/spot-vms'
+    }
+  }
+};
+
+export const SIZING_TIERS = {
+  minimal: {
+    id: 'minimal',
+    name: 'Minimal',
+    desc: 'Scale-to-zero (0–2 instances), testing & solo projects',
+    min: 0,
+    desired: 1,
+    max: 2,
+    diskGb: 64,
+    baseMonthlyUsd: { aws: [15, 35], azure: [20, 45] },
+    bestPractice: {
+      standard: 'FinOps Scale-to-Zero',
+      summary: 'Scales down to zero idle instances when no jobs are queued, eliminating overnight and weekend compute waste.',
+      refLabel: 'FinOps Framework — Cloud Usage Optimization',
+      refUrl: 'https://www.finops.org/framework/capabilities/workload-optimization/'
+    }
+  },
+  development: {
+    id: 'development',
+    name: 'Development',
+    desc: '1–3 instances for small teams & daily PR checks',
+    min: 1,
+    desired: 1,
+    max: 3,
+    diskGb: 64,
+    baseMonthlyUsd: { aws: [70, 140], azure: [80, 160] },
+    bestPractice: {
+      standard: 'Right-Sized Warm Capacity',
+      summary: 'Keeps a single warm instance online for fast PR feedback while capping burst capacity to prevent runaway spend.',
+      refLabel: 'AWS Well-Architected — Right Sizing',
+      refUrl: 'https://docs.aws.amazon.com/wellarchitected/latest/cost-optimization-pillar/cost_select_resource_type_size_and_num_resources.html'
+    }
+  },
+  production: {
+    id: 'production',
+    name: 'Production',
+    desc: '2–10 instances across AZs with 128 GB disk',
+    min: 2,
+    desired: 3,
+    max: 10,
+    diskGb: 128,
+    baseMonthlyUsd: { aws: [260, 480], azure: [300, 560] },
+    bestPractice: {
+      standard: 'Multi-AZ High Availability',
+      summary: 'Maintains a 2-instance minimum across availability zones so Spot evictions or AZ faults never halt deployments.',
+      refLabel: 'AWS Well-Architected — Reliability Pillar',
+      refUrl: 'https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/welcome.html'
+    }
+  },
+  'high-performance': {
+    id: 'high-performance',
+    name: 'High-Performance',
+    desc: '5–20 compute-optimized instances for enterprise CI',
+    min: 5,
+    desired: 6,
+    max: 20,
+    diskGb: 256,
+    baseMonthlyUsd: { aws: [850, 1600], azure: [950, 1800] },
+    bestPractice: {
+      standard: 'High-Throughput Fleet Isolation',
+      summary: 'Dedicated compute-optimized instances with 256 GB SSDs for heavy Docker builds, monorepos, and parallel test matrices.',
+      refLabel: 'GitHub Docs — Scaling Self-Hosted Runners',
+      refUrl: 'https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners/autoscaling-with-self-hosted-runners'
+    }
+  }
+};
+
+export const INFRA_OPTIONS = {
+  useSpot: {
+    standard: 'Spot Compute Optimization (60–90% Savings)',
+    summary: 'Uses Spot VMs / EC2 Spot capacity with graceful SIGTERM deregistration on eviction notices, ideal for stateless ephemeral CI jobs.',
+    refLabel: 'AWS Docs — EC2 Spot Instances',
+    refUrl: 'https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-spot-instances.html'
+  },
+  privateNetwork: {
+    standard: 'CIS Cloud Benchmarks / Zero Public Exposure',
+    summary: 'Disables SSH and public IPs, enforces IMDSv2 (AWS), enables VPC Flow Logs (`REJECT`), and restricts egress to HTTPS (443) by default.',
+    refLabel: 'AWS Docs — Require IMDSv2',
+    refUrl: 'https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html'
+  },
+  distributedCache: {
+    standard: 'Ephemeral Runner Build Acceleration',
+    summary: 'Persists dependency and layer caches in S3 (AWS) or Azure Blob Storage so ephemeral/Spot replacements keep 2–5x faster build times.',
+    refLabel: 'GitLab Docs — Distributed Runner Caching',
+    refUrl: 'https://docs.gitlab.com/runner/configuration/autoscale/#distributed-runners-caching'
+  },
+  centralizedLogging: {
+    standard: 'NIST AU-6 / Immutable Audit Trail',
+    summary: 'Ships runner and job logs to CloudWatch Logs or Azure Log Analytics (30-day retention) so logs survive ephemeral instance termination.',
+    refLabel: 'AWS Well-Architected — Security Logging',
+    refUrl: 'https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/sec_detect_investigate_events_app_service_logging.html'
+  },
+  runnerMonitoring: {
+    standard: 'Prometheus Observability & SLA Tracking',
+    summary: 'Exposes a Prometheus metrics endpoint (restricted to your monitoring CIDR) to track queue depth, job duration, and runner health.',
+    refLabel: 'Prometheus — Best Practices & Instrumentation',
+    refUrl: 'https://prometheus.io/docs/practices/instrumentation/'
+  }
+};
