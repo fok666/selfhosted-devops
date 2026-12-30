@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as catalog from './catalog.js';
 import {
   estimateSizeMb,
   generateCommands,
@@ -84,4 +85,27 @@ test('normalizeConfig falls back safely on invalid inputs', () => {
   assert.equal(cfg.runner, 'github-runner');
   assert.equal(cfg.baseImage, 'ubuntu:24.04');
   assert.deepEqual(cfg.platforms, ['linux/amd64']);
+});
+
+test('every catalog option includes a documented best-practice reference', () => {
+  const groups = [
+    ['RUNNERS', Object.values(catalog.RUNNERS)],
+    ['BASE_IMAGES', Object.values(catalog.BASE_IMAGES)],
+    ['PLATFORMS', catalog.PLATFORMS],
+    ['COMPONENTS', Object.values(catalog.COMPONENTS)],
+    ['PRESETS', Object.values(catalog.PRESETS)],
+    ['SECURITY_OPTIONS', Object.entries(catalog.SECURITY_OPTIONS).map(([id, bestPractice]) => ({ id, bestPractice }))]
+  ];
+
+  for (const [groupName, items] of groups) {
+    assert.ok(items.length > 0, `${groupName} should not be empty`);
+    for (const item of items) {
+      const bp = item.bestPractice;
+      assert.ok(bp, `Missing bestPractice on ${groupName}:${item.id}`);
+      assert.ok(bp.standard && bp.standard.length > 2, `Missing standard on ${groupName}:${item.id}`);
+      assert.ok(bp.summary && bp.summary.length > 10, `Missing summary on ${groupName}:${item.id}`);
+      assert.ok(bp.refLabel && bp.refLabel.length > 3, `Missing refLabel on ${groupName}:${item.id}`);
+      assert.match(bp.refUrl, /^https:\/\/.+/, `Invalid refUrl on ${groupName}:${item.id}`);
+    }
+  }
 });
