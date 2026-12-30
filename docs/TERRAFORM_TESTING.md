@@ -658,7 +658,7 @@ run "test_with_mock_network" {
 
 - [Terraform Test Documentation](https://developer.hashicorp.com/terraform/language/tests)
 - [Project TESTING_GUIDE.md](../TESTING_GUIDE.md) - Manual testing procedures
-- [GitHub Actions Workflow](.github/workflows/terraform-validation.yml) - CI/CD setup
+- [GitHub Actions Workflow](../.github/workflows/terraform-validation.yml) - CI/CD setup
 - [AWS Provider Testing](https://registry.terraform.io/providers/hashicorp/aws/latest/docs)
 - [Azure Provider Testing](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs)
 

@@ -102,7 +102,7 @@ docker_image  = "fok666/github-runner:latest"  # Automatically pulls ARM64
 
 **Azure Ampere Altra** (cost savings up to 50%)
 ```hcl
-vm_sku       = "Dpsv5"  # ARM64
+vm_sku       = "Standard_D2ps_v5"  # ARM64
 docker_image = "fok666/github-runner:latest"  # Automatically pulls ARM64
 ```
 
@@ -256,7 +256,7 @@ Build on top of specialized profiles:
 FROM fok666/github-runner:iac
 
 # Install Node.js
-RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - && \\
+RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && \\
     apt-get install -y nodejs && \\
     apt-get clean && rm -rf /var/lib/apt/lists/*
 ```

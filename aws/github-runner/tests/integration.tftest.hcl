@@ -18,13 +18,18 @@ run "validate_complete_configuration" {
   }
 
   assert {
-    condition     = var.github_url == "https://github.com/example-org/example-repo"
-    error_message = "GitHub URL should be configured"
+    condition     = length(aws_vpc.runner) == 1 && aws_vpc.runner[0].cidr_block == "10.0.0.0/16"
+    error_message = "VPC should be planned with configured CIDR block"
   }
 
   assert {
-    condition     = var.use_spot_instances == true
-    error_message = "Should use spot instances for cost optimization"
+    condition     = length(aws_security_group.runner) == 1
+    error_message = "Runner security group should be planned"
+  }
+
+  assert {
+    condition     = strcontains(local.user_data, "https://github.com/example-org/example-repo")
+    error_message = "Rendered user-data should include the configured GitHub URL"
   }
 
   assert {

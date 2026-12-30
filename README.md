@@ -19,11 +19,10 @@ Production-grade Terraform infrastructure for autoscaling, ephemeral CI/CD runne
 - **Spot Instances** - 60-90% cost savings (default)
 - **Ephemeral Runners** - Self-configuring, on-demand
 - **Docker-in-Docker** - Full containerization support
-- **Ubuntu 24.04 LTS** - Supported until 2029
+- **Ubuntu 26.04 LTS** - Latest Ubuntu LTS host image
 - **Distributed Caching** - Azure Blob / S3 integration
 - **Centralized Logging** - Log Analytics / CloudWatch
 - **Prometheus Metrics** - Runner monitoring
-- **Webhook Scaling** - Event-driven for GitHub Actions
 - **Enhanced Security** - IMDSv2, encrypted disks, least privilege
 - **Multi-Cloud** - Consistent Azure and AWS configuration
 - **Multi-Architecture** - AMD64 and ARM64 support
@@ -56,7 +55,8 @@ See [ARCHITECTURE.md](ARCHITECTURE.md), [DOCKER_IMAGES.md](DOCKER_IMAGES.md), an
 │   ├── quick-deploy.sh        # Interactive deployment
 │   ├── validate-prerequisites.sh  # Prerequisites checker
 │   └── run-tests.sh           # Test runner
-└── docs/                       # Documentation
+└── docs/                       # Documentation & GitHub Pages Image Builder
+    ├── index.html             # Interactive Dockerfile Builder UI
     └── TERRAFORM_TESTING.md   # Test framework guide
 ```
 
@@ -101,9 +101,9 @@ os_disk_type               = "StandardSSD_LRS"   # Default: balanced performance
 
 # Instance sizing (AWS)
 instance_type              = "t3.medium"         # Default: 2 vCPU, 4GB RAM
-root_volume_size           = 64                  # Default: 64GB
+root_volume_size           = 100                 # Default: 100GB
 
-# Autoscaling
+# Autoscaling (Azure: min_instances/max_instances/default_instances; AWS GitHub/GitLab: min_size/max_size/desired_capacity)
 use_spot_instances         = true               # Default: 60-90% cost savings
 min_instances              = 0                   # Default: scale to zero
 max_instances              = 10                  # Default: safety limit
@@ -131,16 +131,12 @@ cache_s3_bucket_name         = "my-runner-cache"       # AWS
 # Centralized logging
 enable_centralized_logging  = true
 log_analytics_workspace_id  = "..."                    # Azure
-cloudwatch_log_group_name   = "/aws/runners/gitlab"  # AWS
+log_group_name              = "/aws/runners/gitlab"    # AWS GitHub/GitLab (cloudwatch_log_group_name for AzDO)
 log_retention_days          = 30
 
 # Monitoring
 enable_runner_monitoring = true
 metrics_port             = 9252
-
-# Webhook-based scaling (GitHub Actions only)
-enable_webhook_scaling = true
-webhook_secret         = "your-secret-key"
 ```
 
 See [PRODUCTION_FEATURES.md](PRODUCTION_FEATURES.md) for detailed configuration.

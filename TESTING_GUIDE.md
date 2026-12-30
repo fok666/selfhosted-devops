@@ -305,21 +305,23 @@ aws cloudwatch get-metric-statistics --namespace AWS/EC2 \
 Run tests automatically on changes:
 
 ```yaml
-# .github/workflows/terraform-test.yml
+# .github/workflows/terraform-validation.yml
 name: Terraform Tests
 on: [push, pull_request]
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      - uses: hashicorp/setup-terraform@v2
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ~1.17.0
       - name: Terraform Format
         run: terraform fmt -check -recursive
       - name: Terraform Validate
         run: |
           for dir in modules/*/ azure/*/ aws/*/; do
-            cd $dir
+            cd "$dir"
             terraform init -backend=false
             terraform validate
             cd -
@@ -348,6 +350,6 @@ max_instances          = 20
 ## References
 
 - [Terraform Testing Documentation](https://developer.hashicorp.com/terraform/language/tests)
-- [docs/TERRAFORM_TESTING.md](docs/TERRAFORM_TESTING.MD) - Framework details
+- [docs/TERRAFORM_TESTING.md](docs/TERRAFORM_TESTING.md) - Framework details
 - [QUICKSTART.md](QUICKSTART.md) - Deployment procedures
 - [SECURITY.md](SECURITY.md) - Security validation
