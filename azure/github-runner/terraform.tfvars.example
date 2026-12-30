@@ -35,7 +35,7 @@ max_instances     = 10
 default_instances = 1
 
 # Runner Configuration
-runner_count_per_vm = 0 # 0 = auto-detect based on vCPU count
+runner_count_per_instance = 0 # 0 = auto-detect based on vCPU count
 
 # Docker Image Configuration
 # ============================================================================

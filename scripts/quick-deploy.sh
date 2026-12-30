@@ -50,9 +50,23 @@ prompt_with_default() {
     local default="$2"
     local result
     
-    echo -ne "${CYAN}?${NC} ${prompt} ${YELLOW}[${default}]${NC}: "
+    echo -ne "${CYAN}?${NC} ${prompt} ${YELLOW}[${default}]${NC}: " >&2
     read -r result
     echo "${result:-$default}"
+}
+
+prompt_secret() {
+    local prompt="$1"
+    local result
+    
+    echo -ne "${CYAN}?${NC} ${prompt}: " >&2
+    read -rs result
+    echo "" >&2
+    echo "$result"
+}
+
+escape_sed() {
+    printf '%s' "$1" | sed -e 's/[\\&|]/\\&/g'
 }
 
 sed_inplace() {
@@ -69,7 +83,10 @@ sed_inplace() {
 # Main Script
 # =============================================================================
 
-clear
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+clear || true
 print_header "Self-Hosted Runner - Quick Deploy 🚀"
 
 echo "This script will guide you through deploying a self-hosted CI/CD runner."
@@ -232,7 +249,7 @@ if [ "$PLATFORM_NAME" = "gitlab-runner" ]; then
     print_info "GitLab Runner Token:"
     echo "  Get your token from: GitLab → Settings → CI/CD → Runners"
     echo "  Token format: glrt-xxxxx"
-    PLATFORM_TOKEN=$(prompt_with_default "Token" "")
+    PLATFORM_TOKEN=$(prompt_secret "Token")
     
     if [[ ! $PLATFORM_TOKEN =~ ^glrt- ]]; then
         print_warning "Token doesn't start with 'glrt-'. Are you sure it's correct?"
@@ -245,7 +262,7 @@ elif [ "$PLATFORM_NAME" = "github-runner" ]; then
     print_info "GitHub Personal Access Token (PAT):"
     echo "  Create token at: GitHub → Settings → Developer settings → PAT"
     echo "  Required scope: repo"
-    PLATFORM_TOKEN=$(prompt_with_default "Token" "")
+    PLATFORM_TOKEN=$(prompt_secret "Token")
 else
     PLATFORM_URL=$(prompt_with_default "Azure DevOps URL" "https://dev.azure.com/yourorg")
     print_success "Azure DevOps URL: $PLATFORM_URL"
@@ -254,7 +271,7 @@ else
     print_info "Azure DevOps Personal Access Token (PAT):"
     echo "  Create token at: Azure DevOps → User Settings → PAT"
     echo "  Required scope: Agent Pools (Read & Manage)"
-    PLATFORM_TOKEN=$(prompt_with_default "Token" "")
+    PLATFORM_TOKEN=$(prompt_secret "Token")
 fi
 
 if [ "$CLOUD_NAME" = "azure" ]; then
@@ -272,13 +289,13 @@ fi
 print_header "Step 5: Creating Configuration"
 
 # Navigate to deployment directory
-cd "$DEPLOYMENT_DIR" || {
-    print_error "Deployment directory not found: $DEPLOYMENT_DIR"
+cd "$REPO_ROOT/$DEPLOYMENT_DIR" || {
+    print_error "Deployment directory not found: $REPO_ROOT/$DEPLOYMENT_DIR"
     exit 1
 }
 
 # Copy preset configuration
-PRESET_FILE="../../examples/${CONFIG_NAME}/${CLOUD_NAME}-${PLATFORM_PRESET}.tfvars"
+PRESET_FILE="$REPO_ROOT/examples/${CONFIG_NAME}/${CLOUD_NAME}-${PLATFORM_PRESET}.tfvars"
 
 if [ ! -f "$PRESET_FILE" ]; then
     # Fallback to example file
@@ -287,28 +304,35 @@ if [ ! -f "$PRESET_FILE" ]; then
 fi
 
 cp "$PRESET_FILE" terraform.tfvars
-print_success "Created terraform.tfvars from $CONFIG_DISPLAY preset"
+chmod 600 terraform.tfvars
+print_success "Created terraform.tfvars (mode 0600) from $CONFIG_DISPLAY preset"
 
 # Update configuration with user values
 print_info "Updating configuration with your values..."
 
+ESCAPED_PROJECT=$(escape_sed "$PROJECT_NAME")
+ESCAPED_URL=$(escape_sed "$PLATFORM_URL")
+ESCAPED_TOKEN=$(escape_sed "$PLATFORM_TOKEN")
+
 if [ "$CLOUD_NAME" = "azure" ]; then
-    sed_inplace "s/^project_name.*$/project_name = \"$PROJECT_NAME\"/" terraform.tfvars
-    sed_inplace "s/^location.*$/location = \"$LOCATION\"/" terraform.tfvars
+    ESCAPED_LOCATION=$(escape_sed "$LOCATION")
+    sed_inplace "s|^project_name.*$|project_name = \"$ESCAPED_PROJECT\"|" terraform.tfvars
+    sed_inplace "s|^location.*$|location = \"$ESCAPED_LOCATION\"|" terraform.tfvars
 else
-    sed_inplace "s/^project_name.*$/project_name = \"$PROJECT_NAME\"/" terraform.tfvars
-    sed_inplace "s/^aws_region.*$/aws_region = \"$REGION\"/" terraform.tfvars
+    ESCAPED_REGION=$(escape_sed "$REGION")
+    sed_inplace "s|^project_name.*$|project_name = \"$ESCAPED_PROJECT\"|" terraform.tfvars
+    sed_inplace "s|^aws_region.*$|aws_region = \"$ESCAPED_REGION\"|" terraform.tfvars
 fi
 
 if [ "$PLATFORM_NAME" = "gitlab-runner" ]; then
-    sed_inplace "s|^gitlab_url.*$|gitlab_url = \"$PLATFORM_URL\"|" terraform.tfvars
-    sed_inplace "s|^gitlab_token.*$|gitlab_token = \"$PLATFORM_TOKEN\"|" terraform.tfvars
+    sed_inplace "s|^gitlab_url.*$|gitlab_url = \"$ESCAPED_URL\"|" terraform.tfvars
+    sed_inplace "s|^gitlab_token.*$|gitlab_token = \"$ESCAPED_TOKEN\"|" terraform.tfvars
 elif [ "$PLATFORM_NAME" = "github-runner" ]; then
-    sed_inplace "s|^github_url.*$|github_url = \"$PLATFORM_URL\"|" terraform.tfvars
-    sed_inplace "s|^github_token.*$|github_token = \"$PLATFORM_TOKEN\"|" terraform.tfvars
+    sed_inplace "s|^github_url.*$|github_url = \"$ESCAPED_URL\"|" terraform.tfvars
+    sed_inplace "s|^github_token.*$|github_token = \"$ESCAPED_TOKEN\"|" terraform.tfvars
 else
-    sed_inplace "s|^azp_url.*$|azp_url = \"$PLATFORM_URL\"|" terraform.tfvars
-    sed_inplace "s|^azp_token.*$|azp_token = \"$PLATFORM_TOKEN\"|" terraform.tfvars
+    sed_inplace "s|^azp_url.*$|azp_url = \"$ESCAPED_URL\"|" terraform.tfvars
+    sed_inplace "s|^azp_token.*$|azp_token = \"$ESCAPED_TOKEN\"|" terraform.tfvars
 fi
 
 print_success "Configuration updated"
@@ -319,11 +343,8 @@ print_success "Configuration updated"
 
 print_header "Step 6: Validating Prerequisites"
 
-if [ -f "../../scripts/validate-prerequisites.sh" ]; then
-    bash ../../scripts/validate-prerequisites.sh
-    VALIDATION_RESULT=$?
-    
-    if [ $VALIDATION_RESULT -ne 0 ]; then
+if [ -f "$REPO_ROOT/scripts/validate-prerequisites.sh" ]; then
+    if ! bash "$REPO_ROOT/scripts/validate-prerequisites.sh"; then
         echo ""
         print_error "Prerequisites validation failed. Please fix issues and run again."
         exit 1
@@ -367,11 +388,13 @@ terraform init
 
 # Plan
 print_info "Planning deployment..."
+trap 'rm -f tfplan' EXIT
 terraform plan -out=tfplan
 
 # Apply
 print_info "Applying configuration..."
 terraform apply tfplan
+rm -f tfplan
 
 # =============================================================================
 # Success!

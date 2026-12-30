@@ -24,7 +24,7 @@ gitlab_token = "glrt-xxxxx"         # Get from GitLab: Settings > CI/CD > Runner
 # -----------------------------------------------------------------------------
 # AWS Configuration
 # -----------------------------------------------------------------------------
-region = "us-east-1" # Change to your preferred region
+aws_region = "us-east-1" # Change to your preferred region
 
 # -----------------------------------------------------------------------------
 # Runner Configuration

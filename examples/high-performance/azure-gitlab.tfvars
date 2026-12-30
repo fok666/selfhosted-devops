@@ -49,7 +49,7 @@ default_instances = 5  # Normal load baseline
 # -----------------------------------------------------------------------------
 # Runner Instances per VM
 # -----------------------------------------------------------------------------
-runner_count_per_vm = 0 # 0 = auto (will use 4 for 4 vCPU)
+runner_count_per_instance = 0 # 0 = auto (will use 4 for 4 vCPU)
 
 # -----------------------------------------------------------------------------
 # Docker Configuration
@@ -71,8 +71,6 @@ os_disk_type    = "Premium_LRS" # Premium SSD for best I/O
 # -----------------------------------------------------------------------------
 # Autoscaling Thresholds - Very aggressive for performance
 # -----------------------------------------------------------------------------
-cpu_scale_out_threshold = 60 # Scale out at 60% CPU (very aggressive)
-cpu_scale_in_threshold  = 20 # Scale in at 20% CPU (very conservative)
 
 # -----------------------------------------------------------------------------
 # Tags

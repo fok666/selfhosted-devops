@@ -21,7 +21,6 @@
 project_name = "high-perf-github-runner" # Change to your project name
 github_url   = "https://github.com"      # Or GitHub Enterprise URL
 github_token = "ghp_xxxxx"               # Get from GitHub: Settings > Developer settings > PAT
-github_scope = "repo"                    # Repository or organization name
 
 # -----------------------------------------------------------------------------
 # Azure Configuration
@@ -31,7 +30,7 @@ location = "East US" # Change to your preferred region
 # -----------------------------------------------------------------------------
 # Runner Configuration
 # -----------------------------------------------------------------------------
-runner_tags = "docker,linux,azure,high-performance" # Tags for job matching
+runner_labels = "docker,linux,azure,high-performance" # Tags for job matching
 
 # -----------------------------------------------------------------------------
 # Compute Configuration - High performance
@@ -50,7 +49,7 @@ default_instances = 5  # Normal load baseline
 # -----------------------------------------------------------------------------
 # Runner Instances per VM
 # -----------------------------------------------------------------------------
-runner_count_per_vm = 0 # 0 = auto (will use 4 for 4 vCPU)
+runner_count_per_instance = 0 # 0 = auto (will use 4 for 4 vCPU)
 
 # -----------------------------------------------------------------------------
 # Docker Configuration
@@ -72,8 +71,6 @@ os_disk_type    = "Premium_LRS" # Premium SSD for best I/O
 # -----------------------------------------------------------------------------
 # Autoscaling Thresholds - Very aggressive for performance
 # -----------------------------------------------------------------------------
-cpu_scale_out_threshold = 60 # Scale out at 60% CPU (very aggressive)
-cpu_scale_in_threshold  = 20 # Scale in at 20% CPU (very conservative)
 
 # -----------------------------------------------------------------------------
 # Tags

@@ -36,7 +36,6 @@ azp_agent_name_prefix = "aws-agent"
 instance_types     = ["t3.medium", "t3a.medium", "t2.medium"]  # Diversify for spot availability
 use_spot_instances = true  # Use Spot instances for ~70% cost savings
 spot_max_price     = ""    # Empty = pay up to on-demand price
-spot_instance_pools = 3    # Number of instance types to use
 
 # Docker Image Configuration
 # ============================================================================
@@ -60,14 +59,12 @@ spot_instance_pools = 3    # Number of instance types to use
 #   "fok666/azure-devops-agent:iac"      - Terraform/OpenTofu without PowerShell
 #   "fok666/azure-devops-agent:iac-pwsh" - Terraform/OpenTofu with PowerShell automation
 # ============================================================================
-# docker_image = "fok666/azure-devops-agent:latest"
+# docker_image = "fok666/azuredevops:latest"
 
 # Autoscaling Configuration
-enable_autoscaling      = true
 min_instances           = 0   # Scale to zero when idle
 max_instances           = 10  # Maximum number of agents
 default_instances       = 1   # Starting number of agents
-target_cpu_utilization  = 70  # Target CPU% for autoscaling
 
 # Tags (Optional)
 tags = {

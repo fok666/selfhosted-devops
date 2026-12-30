@@ -66,13 +66,10 @@ zones = ["1", "2", "3"]
 # docker_image = "fok666/azure-devops-agent:latest"
 
 # Autoscaling Configuration
-enable_autoscaling = true
 min_instances      = 0   # Scale to zero when idle
 max_instances      = 10  # Maximum number of agents
 default_instances  = 1   # Starting number of agents
 
-scale_out_cpu_threshold = 75  # Scale out when CPU > 75%
-scale_in_cpu_threshold  = 25  # Scale in when CPU < 25%
 
 # Tags (Optional)
 tags = {

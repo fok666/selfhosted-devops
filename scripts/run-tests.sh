@@ -6,7 +6,6 @@ set -e
 # Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
@@ -15,19 +14,23 @@ echo -e "${BLUE}  Terraform Test Runner${NC}"
 echo -e "${BLUE}======================================${NC}"
 echo ""
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+cd "$REPO_ROOT"
+
 # Function to run tests for a directory
 run_tests() {
     local dir=$1
     local name=$2
     
     if [ ! -d "$dir" ]; then
-        echo -e "${YELLOW}⚠️  Directory not found: $dir${NC}"
-        return 0
+        echo -e "${RED}❌ Directory not found: $dir${NC}"
+        return 1
     fi
     
     if [ ! -d "$dir/tests" ]; then
-        echo -e "${YELLOW}⚠️  No tests directory in: $dir${NC}"
-        return 0
+        echo -e "${RED}❌ No tests directory in: $dir${NC}"
+        return 1
     fi
     
     echo -e "${BLUE}Testing: $name${NC}"
@@ -40,7 +43,7 @@ run_tests() {
         # Initialize if needed
         if [ ! -d ".terraform" ]; then
             echo "Initializing..."
-            terraform init -backend=false > /dev/null 2>&1
+            terraform init -backend=false -input=false > /dev/null
         fi
         
         # Run tests

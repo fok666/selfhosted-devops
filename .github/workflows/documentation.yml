@@ -13,8 +13,7 @@ on:
       - 'docs/**'
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   documentation-check:
@@ -79,13 +78,20 @@ jobs:
             # Check for unclosed mermaid blocks
             for file in $(find . -name "*.md" -not -path "./node_modules/*" -not -path "./.git/*"); do
               mermaid_opens=$(grep -c '```mermaid' "$file" || true)
-              code_closes=$(grep -c '```$' "$file" || true)
+              code_closes=$(grep -c '^```$' "$file" || true)
               
               if [ "$mermaid_opens" -gt 0 ]; then
                 echo "  Checking $file: $mermaid_opens Mermaid diagrams"
+                if [ "$code_closes" -lt "$mermaid_opens" ]; then
+                  echo "  ❌ Unclosed Mermaid block in $file"
+                  errors=$((errors + 1))
+                fi
               fi
             done
             
+            if [ "$errors" -gt 0 ]; then
+              exit 1
+            fi
             echo "✅ Mermaid diagram syntax looks good"
           else
             echo "ℹ️  No Mermaid diagrams found"
@@ -118,6 +124,7 @@ jobs:
             echo "✅ All documentation checks passed" >> $GITHUB_STEP_SUMMARY
           else
             echo "❌ Documentation checks failed" >> $GITHUB_STEP_SUMMARY
+            exit 1
           fi
           
           echo "" >> $GITHUB_STEP_SUMMARY

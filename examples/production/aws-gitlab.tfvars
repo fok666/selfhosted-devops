@@ -25,7 +25,7 @@ gitlab_token = "glrt-xxxxx"               # Get from GitLab: Settings > CI/CD > 
 # -----------------------------------------------------------------------------
 # AWS Configuration
 # -----------------------------------------------------------------------------
-region = "us-east-1" # Change to your preferred region
+aws_region = "us-east-1" # Change to your preferred region
 
 # -----------------------------------------------------------------------------
 # Runner Configuration
@@ -72,7 +72,6 @@ root_volume_type = "gp3" # General Purpose SSD
 # Autoscaling Thresholds - Tuned for production
 # -----------------------------------------------------------------------------
 # Scale out more aggressively, scale in conservatively
-target_cpu_utilization = 65 # Target 65% CPU utilization
 
 # -----------------------------------------------------------------------------
 # Tags

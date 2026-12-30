@@ -23,11 +23,19 @@ jobs:
         with:
           python-version: '3.13'
 
-      - name: Install pre-commit
-        run: pip install pre-commit
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ~1.17.0
+
+      - name: Install pre-commit and yamllint
+        run: pip install pre-commit yamllint
 
       - name: Run pre-commit on all files
-        run: pre-commit run --all-files --show-diff-on-failure || true
+        run: pre-commit run --all-files --show-diff-on-failure
+
+      - name: Run yamllint
+        run: yamllint .github/workflows azure/*/cloud-init.yaml
 
   shellcheck:
     name: Shellcheck

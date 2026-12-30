@@ -17,14 +17,19 @@ on:
       - '.gitignore'
 
 permissions:
-  contents: write  # Changed from read to write for tagging
-  security-events: write
-  pull-requests: write
+  contents: read
+
+concurrency:
+  group: terraform-validation-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   terraform-validation:
     name: Validate Terraform Configurations
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     
     strategy:
       matrix:
@@ -35,6 +40,8 @@ jobs:
           - azure/azure-devops-agent
           - azure/github-runner
           - azure/gitlab-runner
+          - modules/aws-asg
+          - modules/azure-vmss
           - modules/aws-asg
           - modules/azure-vmss
       fail-fast: false
@@ -66,6 +73,7 @@ jobs:
       - name: Comment PR (if applicable)
         if: >-
           github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
           (steps.fmt.outcome == 'failure' || steps.validate.outcome == 'failure')
         uses: actions/github-script@v9
         with:
@@ -89,6 +97,9 @@ jobs:
   terraform-test:
     name: Run Terraform Tests
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     
     strategy:
       matrix:
@@ -141,7 +152,10 @@ jobs:
         continue-on-error: false
 
       - name: Comment Test Results on PR
-        if: github.event_name == 'pull_request'
+        if: >-
+          failure() &&
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/github-script@v9
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -184,6 +198,8 @@ jobs:
           - azure/azure-devops-agent
           - azure/github-runner
           - azure/gitlab-runner
+          - modules/aws-asg
+          - modules/azure-vmss
       fail-fast: false
     
     steps:
@@ -207,6 +223,9 @@ jobs:
   security-scan:
     name: Security Scan with Trivy
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
     
     steps:
       - name: Checkout code
@@ -258,6 +277,10 @@ jobs:
     name: Semantic Release
     runs-on: ubuntu-latest
     needs: [summary]
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     
     steps:

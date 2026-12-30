@@ -21,7 +21,6 @@
 project_name = "production-github-runner" # Change to your project name
 github_url   = "https://github.com"       # Or GitHub Enterprise URL
 github_token = "ghp_xxxxx"                # Get from GitHub: Settings > Developer settings > PAT
-github_scope = "repo"                     # Repository or organization name
 
 # -----------------------------------------------------------------------------
 # Azure Configuration
@@ -31,7 +30,7 @@ location = "East US" # Change to your preferred region
 # -----------------------------------------------------------------------------
 # Runner Configuration
 # -----------------------------------------------------------------------------
-runner_tags = "docker,linux,azure,production" # Tags for job matching
+runner_labels = "docker,linux,azure,production" # Tags for job matching
 
 # -----------------------------------------------------------------------------
 # Compute Configuration - Production-grade
@@ -50,7 +49,7 @@ default_instances = 3  # Normal load baseline
 # -----------------------------------------------------------------------------
 # Runner Instances per VM
 # -----------------------------------------------------------------------------
-runner_count_per_vm = 0 # 0 = auto (will use 2 for 2 vCPU)
+runner_count_per_instance = 0 # 0 = auto (will use 2 for 2 vCPU)
 
 # -----------------------------------------------------------------------------
 # Docker Configuration
@@ -73,8 +72,6 @@ os_disk_type    = "StandardSSD_LRS" # Standard SSD (good balance)
 # Autoscaling Thresholds - Tuned for production
 # -----------------------------------------------------------------------------
 # Scale out more aggressively, scale in conservatively
-cpu_scale_out_threshold = 65 # Scale out at 65% CPU (more aggressive)
-cpu_scale_in_threshold  = 25 # Scale in at 25% CPU (more conservative)
 
 # -----------------------------------------------------------------------------
 # Tags
