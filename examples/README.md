@@ -104,18 +104,17 @@ gitlab_token = "glrt-xxxxx"            # Get from GitLab Settings > CI/CD > Runn
 
 **For GitHub:**
 ```hcl
-project_name = "your-project-name"     # Change this
-github_url   = "https://github.com"    # Or GitHub Enterprise URL
-github_token = "ghp_xxxxx"             # Personal Access Token
-github_scope = "your-org/repo"         # Repository or organization
+project_name = "your-project-name"             # Change this
+github_url   = "https://github.com/org/repo"   # Repository or organization URL
+github_token = "ghp_xxxxx"                     # Personal Access Token
 ```
 
 **For Azure DevOps:**
 ```hcl
 project_name = "your-project-name"           # Change this
-azdo_url     = "https://dev.azure.com/org"   # Your Azure DevOps URL
-azdo_token   = "xxxxx"                       # Personal Access Token
-azdo_pool    = "Default"                     # Agent pool name
+azp_url      = "https://dev.azure.com/org"   # Your Azure DevOps URL
+azp_token    = "xxxxx"                       # Personal Access Token
+azp_pool     = "Default"                     # Agent pool name
 ```
 
 **Where to get tokens:**

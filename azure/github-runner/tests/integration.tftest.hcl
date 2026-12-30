@@ -20,13 +20,18 @@ run "validate_complete_configuration" {
   }
 
   assert {
-    condition     = var.github_url == "https://github.com/example-org/example-repo"
-    error_message = "GitHub URL should be configured"
+    condition     = azurerm_resource_group.runner.name == "ghtest-rg" && azurerm_resource_group.runner.location == "eastus"
+    error_message = "Resource group should be planned with project_name and location"
   }
 
   assert {
-    condition     = var.use_spot_instances == true
-    error_message = "Should use spot instances for cost optimization"
+    condition     = length(azurerm_virtual_network.runner) == 1
+    error_message = "Virtual network should be planned by default"
+  }
+
+  assert {
+    condition     = strcontains(local.cloud_init, "https://github.com/example-org/example-repo")
+    error_message = "Rendered cloud-init should include the configured GitHub URL"
   }
 }
 
