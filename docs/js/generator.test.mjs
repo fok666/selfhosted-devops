@@ -1,16 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import * as catalog from './catalog.js';
 import {
   estimateMonthlyCost,
   estimateSizeMb,
   generateCiPipeline,
   generateCommands,
+  generateDockerComposeStack,
   generateDockerfile,
+  generateKubernetesStack,
+  generateStackBlueprint,
   generateStackBundleFiles,
   generateTerraformStack,
   normalizeConfig,
   resolveComponents,
+  resolveImageReference,
   sanitizeAptPackages,
   sanitizeTag
 } from './generator.js';
@@ -198,17 +203,18 @@ test('generateCiPipeline outputs build, Trivy scan, Syft SBOM, and Cosign signin
   }
 });
 
-test('generateStackBundleFiles and createZip build a valid PKZIP archive with all 4 files', () => {
+test('generateStackBundleFiles and createZip build a valid PKZIP archive with all 5 files', () => {
   const files = generateStackBundleFiles({
     runner: 'github-runner',
     infra: { cloud: 'aws', tier: 'production' }
   });
-  assert.equal(files.length, 4);
+  assert.equal(files.length, 5);
   const names = files.map((f) => f.name);
   assert.deepEqual(names, [
     'Dockerfile',
     'aws/github-runner/terraform.tfvars',
     '.github/workflows/build-runner-image.yml',
+    'stack-spec.json',
     'README.md'
   ]);
 
@@ -307,12 +313,15 @@ test('validateConfig reports error modes for insecure/risky options and passes h
 test('every catalog option includes a documented best-practice reference', () => {
   const groups = [
     ['RUNNERS', Object.values(catalog.RUNNERS)],
+    ['IMAGE_SOURCES', Object.values(catalog.IMAGE_SOURCES)],
     ['BASE_IMAGES', Object.values(catalog.BASE_IMAGES)],
     ['PLATFORMS', catalog.PLATFORMS],
     ['COMPONENTS', Object.values(catalog.COMPONENTS)],
     ['PRESETS', Object.values(catalog.PRESETS)],
     ['SECURITY_OPTIONS', Object.entries(catalog.SECURITY_OPTIONS).map(([id, bestPractice]) => ({ id, bestPractice }))],
     ['CLOUD_PROVIDERS', Object.values(catalog.CLOUD_PROVIDERS)],
+    ['DEPLOYMENT_TARGETS', Object.values(catalog.DEPLOYMENT_TARGETS)],
+    ['K8S_CONTAINER_MODES', Object.values(catalog.K8S_CONTAINER_MODES)],
     ['SIZING_TIERS', Object.values(catalog.SIZING_TIERS)],
     ['INFRA_OPTIONS', Object.entries(catalog.INFRA_OPTIONS).map(([id, bestPractice]) => ({ id, bestPractice }))]
   ];
@@ -328,4 +337,137 @@ test('every catalog option includes a documented best-practice reference', () =>
       assert.match(bp.refUrl, /^https:\/\/.+/, `Invalid refUrl on ${groupName}:${item.id}`);
     }
   }
+});
+
+test('imageSource fok666 integrates sibling repos with zero-build and thin-extension Dockerfiles', () => {
+  const prebuilt = resolveImageReference({
+    runner: 'github-runner',
+    imageSource: 'fok666',
+    fok666Profile: 'k8s',
+    fok666Registry: 'ghcr',
+    components: catalog.PRESETS.k8s.components
+  });
+  assert.equal(prebuilt.needsBuild, false);
+  assert.equal(prebuilt.ref, 'ghcr.io/fok666/github-selfhosted-runner:latest-k8s');
+
+  const prebuiltDf = generateDockerfile({
+    runner: 'github-runner',
+    imageSource: 'fok666',
+    fok666Profile: 'k8s',
+    components: catalog.PRESETS.k8s.components
+  });
+  assert.match(prebuiltDf, /No Custom Build Required/);
+  assert.match(prebuiltDf, /^FROM ghcr\.io\/fok666\/github-selfhosted-runner:latest-k8s$/m);
+
+  const extendedDf = generateDockerfile({
+    runner: 'gitlab-runner',
+    imageSource: 'fok666',
+    fok666Profile: 'minimal',
+    fok666Registry: 'dockerhub',
+    components: ['trivy']
+  });
+  assert.match(extendedDf, /^FROM fok666\/gitlab-runner:minimal$/m);
+  assert.match(extendedDf, /trivy/);
+});
+
+test('imageSource vendor supports official GitHub Actions and GitLab Runner images', () => {
+  const ghVendor = resolveImageReference({ runner: 'github-runner', imageSource: 'vendor', components: [] });
+  assert.equal(ghVendor.needsBuild, false);
+  assert.equal(ghVendor.ref, 'ghcr.io/actions/actions-runner:latest');
+
+  const glVendor = resolveImageReference({ runner: 'gitlab-runner', imageSource: 'vendor', components: [] });
+  assert.equal(glVendor.needsBuild, false);
+  assert.equal(glVendor.ref, 'gitlab/gitlab-runner:alpine');
+});
+
+test('generateKubernetesStack outputs ARC, GitLab Helm, and Azure DevOps KEDA scale-to-zero manifests', () => {
+  const ghK8s = generateKubernetesStack({
+    runner: 'github-runner',
+    imageSource: 'vendor',
+    components: [],
+    infra: { deploymentTarget: 'kubernetes', scaleToZero: true, k8s: { namespace: 'ci', containerMode: 'kubernetes', maxReplicas: 15 } }
+  });
+  assert.equal(ghK8s.primaryFilename, 'kubernetes/github-runner/values-arc.yaml');
+  assert.match(ghK8s.primaryManifest, /minRunners: 0/);
+  assert.match(ghK8s.primaryManifest, /maxRunners: 15/);
+  assert.match(ghK8s.primaryManifest, /type: "kubernetes"/);
+  assert.match(ghK8s.deployCmd, /gha-runner-scale-set/);
+
+  const glK8s = generateKubernetesStack({
+    runner: 'gitlab-runner',
+    imageSource: 'fok666',
+    fok666Profile: 'k8s',
+    components: catalog.PRESETS.k8s.components,
+    infra: { deploymentTarget: 'kubernetes', scaleToZero: true, distributedCache: true, k8s: { namespace: 'gitlab-ci', containerMode: 'none', maxReplicas: 8 } }
+  });
+  assert.equal(glK8s.primaryFilename, 'kubernetes/gitlab-runner/values-helm.yaml');
+  assert.match(glK8s.primaryManifest, /concurrent: 8/);
+  assert.match(glK8s.primaryManifest, /privileged = false/);
+  assert.match(glK8s.primaryManifest, /\[runners\.cache\]/);
+
+  const azK8s = generateKubernetesStack({
+    runner: 'azure-devops-agent',
+    imageSource: 'fok666',
+    fok666Profile: 'iac',
+    ephemeral: true,
+    components: catalog.PRESETS.iac.components,
+    infra: { deploymentTarget: 'kubernetes', scaleToZero: true, k8s: { namespace: 'azdo', containerMode: 'none', maxReplicas: 12 } }
+  });
+  assert.equal(azK8s.primaryFilename, 'kubernetes/azure-devops-agent/keda-scaledjob.yaml');
+  assert.match(azK8s.primaryManifest, /kind: ScaledJob/);
+  assert.match(azK8s.primaryManifest, /minReplicaCount: 0/);
+  assert.match(azK8s.primaryManifest, /maxReplicaCount: 12/);
+  assert.match(azK8s.primaryManifest, /type: azure-pipelines/);
+});
+
+test('generateDockerComposeStack and generateStackBlueprint emit valid structured outputs', () => {
+  const dc = generateDockerComposeStack({
+    runner: 'github-runner',
+    imageSource: 'fok666',
+    fok666Profile: 'iac',
+    components: catalog.PRESETS.iac.components
+  });
+  assert.equal(dc.filename, 'docker-compose.yml');
+  assert.match(dc.composeYaml, /ghcr\.io\/fok666\/github-selfhosted-runner:latest-iac/);
+  assert.match(dc.hostScriptCmd, /github-selfhosted-runner\/main\/run\.sh/);
+
+  const cfg = normalizeConfig({
+    runner: 'azure-devops-agent',
+    imageSource: 'fok666',
+    fok666Profile: 'k8s',
+    ephemeral: true,
+    infra: { deploymentTarget: 'kubernetes', scaleToZero: true }
+  });
+  const report = validateConfig(cfg);
+  const bp = generateStackBlueprint(cfg, report);
+  const parsed = JSON.parse(bp.json);
+  assert.equal(parsed.schemaVersion, '1.0.0');
+  assert.equal(parsed.runner.platform, 'azure-devops-agent');
+  assert.equal(parsed.deployment.target, 'kubernetes');
+  assert.equal(parsed.deployment.scaleToZero, true);
+  assert.ok(parsed.safetyGuardrails.length >= 3);
+});
+
+test('validateConfig flags Kubernetes DinD and non-ephemeral KEDA error modes', () => {
+  const report = validateConfig({
+    runner: 'azure-devops-agent',
+    ephemeral: false,
+    infra: {
+      deploymentTarget: 'kubernetes',
+      scaleToZero: true,
+      k8s: { containerMode: 'dind' }
+    }
+  });
+  const ids = report.findings.map((f) => f.id);
+  assert.ok(ids.includes('K8S-001'), 'Expected K8S-001 warning for privileged DinD');
+  assert.ok(ids.includes('K8S-002'), 'Expected K8S-002 warning for non-ephemeral KEDA ScaledJob');
+});
+
+test('index.html places verification panel below generated code and collapsed by default', () => {
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const outputCardPos = html.indexOf('<div class="output-card">');
+  const verifyCardPos = html.indexOf('<section class="verify-card"');
+  assert.ok(outputCardPos > 0 && verifyCardPos > outputCardPos, 'verify-card must appear below output-card');
+  assert.match(html, /<details id="verify-details">/);
+  assert.doesNotMatch(html, /<details id="verify-details"[^>]*\bopen\b/);
 });

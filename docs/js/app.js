@@ -3,7 +3,10 @@ import {
   CLOUD_PROVIDERS,
   COMPONENT_CATEGORIES,
   COMPONENTS,
+  DEPLOYMENT_TARGETS,
+  IMAGE_SOURCES,
   INFRA_OPTIONS,
+  K8S_CONTAINER_MODES,
   PLATFORMS,
   PRESETS,
   RUNNERS,
@@ -14,11 +17,15 @@ import {
   estimateSizeMb,
   generateCiPipeline,
   generateCommands,
+  generateDockerComposeStack,
   generateDockerfile,
+  generateKubernetesStack,
+  generateStackBlueprint,
   generateStackBundleFiles,
   generateTerraformStack,
   normalizeConfig,
-  resolveComponents
+  resolveComponents,
+  resolveImageReference
 } from './generator.js';
 import { highlightCode } from './highlight.js';
 import { validateConfig } from './validator.js';
@@ -26,26 +33,37 @@ import { createZip } from './zip.js';
 
 const state = {
   runner: 'github-runner',
+  imageSource: 'fok666',
+  fok666Profile: 'iac',
+  fok666Registry: 'ghcr',
   baseImage: 'ubuntu:24.04',
   platforms: ['linux/amd64'],
   components: [...PRESETS.iac.components],
   imageTag: 'custom-iac',
-  ephemeral: false,
+  ephemeral: true,
   nonRoot: true,
   pinVersions: false,
   extraAptPackages: '',
   searchQuery: '',
   activePreset: 'iac',
   infra: {
+    deploymentTarget: 'aws',
     cloud: 'aws',
     region: 'us-east-1',
     tier: 'production',
     projectName: '',
+    scaleToZero: true,
     useSpot: true,
     privateNetwork: true,
     distributedCache: false,
     centralizedLogging: true,
-    runnerMonitoring: false
+    runnerMonitoring: false,
+    k8s: {
+      namespace: 'ci-runners',
+      containerMode: 'kubernetes',
+      minReplicas: 0,
+      maxReplicas: 10
+    }
   }
 };
 
@@ -69,6 +87,15 @@ function loadStateFromUrl() {
   const params = new URLSearchParams(window.location.search);
   if (params.has('runner') && RUNNERS[params.get('runner')]) {
     state.runner = params.get('runner');
+  }
+  if (params.has('source') && IMAGE_SOURCES[params.get('source')]) {
+    state.imageSource = params.get('source');
+  }
+  if (params.has('profile') && RUNNERS[state.runner].siblingRepo.profiles.includes(params.get('profile'))) {
+    state.fok666Profile = params.get('profile');
+  }
+  if (params.has('registry') && ['ghcr', 'dockerhub'].includes(params.get('registry'))) {
+    state.fok666Registry = params.get('registry');
   }
   if (params.has('base') && BASE_IMAGES[params.get('base')]) {
     state.baseImage = params.get('base');
@@ -100,7 +127,24 @@ function loadStateFromUrl() {
   }
   if (params.has('cloud') && CLOUD_PROVIDERS[params.get('cloud')]) {
     state.infra.cloud = params.get('cloud');
+    state.infra.deploymentTarget = params.get('cloud');
     state.infra.region = CLOUD_PROVIDERS[state.infra.cloud].defaultRegion;
+  }
+  if (params.has('target') && DEPLOYMENT_TARGETS[params.get('target')]) {
+    state.infra.deploymentTarget = params.get('target');
+    if (CLOUD_PROVIDERS[state.infra.deploymentTarget]) {
+      state.infra.cloud = state.infra.deploymentTarget;
+      state.infra.region = CLOUD_PROVIDERS[state.infra.cloud].defaultRegion;
+    }
+  }
+  if (params.has('s2z')) state.infra.scaleToZero = params.get('s2z') !== '0';
+  if (params.has('k8sNs')) state.infra.k8s.namespace = params.get('k8sNs') || 'ci-runners';
+  if (params.has('k8sMode') && K8S_CONTAINER_MODES[params.get('k8sMode')]) {
+    state.infra.k8s.containerMode = params.get('k8sMode');
+  }
+  if (params.has('k8sMax')) {
+    const n = Number(params.get('k8sMax'));
+    if (n >= 1 && n <= 200) state.infra.k8s.maxReplicas = n;
   }
   if (params.has('region')) {
     const valid = CLOUD_PROVIDERS[state.infra.cloud].regions.map((r) => r.id);
@@ -124,6 +168,11 @@ function buildShareUrl() {
   const url = new URL(window.location.href);
   url.search = '';
   url.searchParams.set('runner', cfg.runner);
+  url.searchParams.set('source', cfg.imageSource);
+  if (cfg.imageSource === 'fok666') {
+    url.searchParams.set('profile', cfg.fok666Profile);
+    url.searchParams.set('registry', cfg.fok666Registry);
+  }
   url.searchParams.set('base', cfg.baseImage);
   url.searchParams.set('platforms', cfg.platforms.join(','));
   url.searchParams.set('components', cfg.components.join(','));
@@ -132,9 +181,18 @@ function buildShareUrl() {
   if (!cfg.nonRoot) url.searchParams.set('nonRoot', '0');
   if (cfg.pinVersions) url.searchParams.set('pin', '1');
   if (cfg.extraAptPackages.length) url.searchParams.set('apt', cfg.extraAptPackages.join(' '));
-  url.searchParams.set('cloud', cfg.infra.cloud);
-  url.searchParams.set('region', cfg.infra.region);
-  url.searchParams.set('tier', cfg.infra.tier);
+  url.searchParams.set('target', cfg.infra.deploymentTarget);
+  if (cfg.infra.deploymentTarget === 'aws' || cfg.infra.deploymentTarget === 'azure') {
+    url.searchParams.set('cloud', cfg.infra.cloud);
+    url.searchParams.set('region', cfg.infra.region);
+    url.searchParams.set('tier', cfg.infra.tier);
+  }
+  if (cfg.infra.deploymentTarget === 'kubernetes') {
+    url.searchParams.set('k8sNs', cfg.infra.k8s.namespace);
+    url.searchParams.set('k8sMode', cfg.infra.k8s.containerMode);
+    url.searchParams.set('k8sMax', String(cfg.infra.k8s.maxReplicas));
+  }
+  if (!cfg.infra.scaleToZero) url.searchParams.set('s2z', '0');
   if (state.infra.projectName.trim()) url.searchParams.set('project', cfg.infra.projectName);
   if (!cfg.infra.useSpot) url.searchParams.set('spot', '0');
   if (!cfg.infra.privateNetwork) url.searchParams.set('privnet', '0');
@@ -155,12 +213,15 @@ function detectPreset(components) {
 
 function getBestPractice(group, id) {
   if (group === 'runner') return RUNNERS[id]?.bestPractice || null;
+  if (group === 'imageSource') return IMAGE_SOURCES[id]?.bestPractice || null;
   if (group === 'preset') return PRESETS[id]?.bestPractice || null;
   if (group === 'platform') return PLATFORMS.find((p) => p.id === id)?.bestPractice || null;
   if (group === 'baseImage') return BASE_IMAGES[id]?.bestPractice || null;
   if (group === 'component') return COMPONENTS[id]?.bestPractice || null;
   if (group === 'security') return SECURITY_OPTIONS[id] || null;
   if (group === 'cloud') return CLOUD_PROVIDERS[id]?.bestPractice || null;
+  if (group === 'deployTarget') return DEPLOYMENT_TARGETS[id]?.bestPractice || null;
+  if (group === 'k8sMode') return K8S_CONTAINER_MODES[id]?.bestPractice || null;
   if (group === 'tier') return SIZING_TIERS[id]?.bestPractice || null;
   if (group === 'infra') return INFRA_OPTIONS[id] || null;
   return null;
@@ -351,6 +412,7 @@ function renderRunners() {
     const selectRunner = () => {
       state.runner = runner.id;
       renderRunners();
+      renderImageSources();
       renderOutputs();
     };
     btn.addEventListener('click', (e) => {
@@ -365,6 +427,79 @@ function renderRunners() {
       }
     });
     container.appendChild(btn);
+  }
+}
+
+function renderImageSources() {
+  const runnerMeta = RUNNERS[state.runner];
+  const siblingLink = $('sibling-repo-link');
+  if (siblingLink) {
+    siblingLink.href = runnerMeta.siblingRepo.url;
+    siblingLink.textContent = `fok666/${runnerMeta.siblingRepo.name} ↗`;
+  }
+
+  const grid = $('image-source-grid');
+  grid.innerHTML = '';
+  for (const src of Object.values(IMAGE_SOURCES)) {
+    const selected = state.imageSource === src.id;
+    const card = document.createElement('div');
+    card.className = `runner-option${selected ? ' selected' : ''}`;
+    card.setAttribute('role', 'radio');
+    card.setAttribute('tabindex', '0');
+    card.setAttribute('aria-checked', String(selected));
+    card.innerHTML = `
+      <div class="runner-top">
+        <span class="runner-badge">${src.badge}</span>
+        ${renderBpTrigger('imageSource', src.id, src.name)}
+      </div>
+      <span class="runner-title">${src.name}</span>
+      <span class="runner-desc">${src.desc}</span>
+    `;
+    const selectSource = () => {
+      state.imageSource = src.id;
+      if (src.id === 'fok666' && PRESETS[state.fok666Profile]) {
+        state.components = resolveComponents(PRESETS[state.fok666Profile].components);
+        state.activePreset = state.fok666Profile;
+      } else if (src.id === 'vendor') {
+        state.components = [];
+        state.activePreset = 'minimal';
+      }
+      renderImageSources();
+      renderPresets();
+      renderComponents();
+      renderOutputs();
+    };
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('.bp-info-btn')) return;
+      selectSource();
+    });
+    card.addEventListener('keydown', (e) => {
+      if (e.target.closest('.bp-info-btn')) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        selectSource();
+      }
+    });
+    grid.appendChild(card);
+  }
+
+  const fokPanel = $('fok666-source-options');
+  const vendorPanel = $('vendor-source-options');
+  fokPanel.classList.toggle('hidden', state.imageSource !== 'fok666');
+  vendorPanel.classList.toggle('hidden', state.imageSource !== 'vendor');
+
+  if (state.imageSource === 'fok666') {
+    $('fok666-profile-select').value = state.fok666Profile;
+    $('fok666-registry-select').value = state.fok666Registry;
+    const imgInfo = resolveImageReference(state);
+    $('fok666-source-note').innerHTML = imgInfo.needsBuild
+      ? `Extending prebuilt <code>${escapeHtml(imgInfo.baseRef)}</code> with your extra selected components.`
+      : `Ready to deploy <code>${escapeHtml(imgInfo.baseRef)}</code> directly — no Docker build needed!`;
+  }
+
+  if (state.imageSource === 'vendor') {
+    const vendor = runnerMeta.vendorImage;
+    $('vendor-source-note').innerHTML = `<strong>${escapeHtml(vendor.label)}:</strong> ${escapeHtml(vendor.note)} <a href="${escapeHtml(vendor.docsUrl)}" target="_blank" rel="noopener noreferrer">Official Docs ↗</a>`;
   }
 }
 
@@ -552,10 +687,15 @@ function renderComponents() {
 }
 
 function renderInfraControls() {
+  const target = state.infra.deploymentTarget;
+  const isCloudVm = target === 'aws' || target === 'azure';
+  const isK8s = target === 'kubernetes';
+  const isDocker = target === 'docker';
+
   const cloudGrid = $('cloud-grid');
   cloudGrid.innerHTML = '';
-  for (const cloud of Object.values(CLOUD_PROVIDERS)) {
-    const selected = state.infra.cloud === cloud.id;
+  for (const dt of Object.values(DEPLOYMENT_TARGETS)) {
+    const selected = target === dt.id;
     const card = document.createElement('div');
     card.className = `runner-option${selected ? ' selected' : ''}`;
     card.setAttribute('role', 'radio');
@@ -563,32 +703,48 @@ function renderInfraControls() {
     card.setAttribute('aria-checked', String(selected));
     card.innerHTML = `
       <div class="runner-top">
-        <span class="runner-badge">${cloud.badge}</span>
-        ${renderBpTrigger('cloud', cloud.id, cloud.name)}
+        <span class="runner-badge">${dt.badge}</span>
+        ${renderBpTrigger('deployTarget', dt.id, dt.name)}
       </div>
-      <span class="runner-title">${cloud.name}</span>
+      <span class="runner-title">${dt.name}</span>
+      <span class="runner-desc">${dt.desc}</span>
     `;
-    const selectCloud = () => {
-      if (state.infra.cloud !== cloud.id) {
-        state.infra.cloud = cloud.id;
-        state.infra.region = cloud.defaultRegion;
+    const selectTarget = () => {
+      state.infra.deploymentTarget = dt.id;
+      if (dt.id === 'aws' || dt.id === 'azure') {
+        if (state.infra.cloud !== dt.id) {
+          state.infra.cloud = dt.id;
+          state.infra.region = CLOUD_PROVIDERS[dt.id].defaultRegion;
+        }
+      }
+      if (dt.id === 'kubernetes') {
+        state.infra.scaleToZero = true;
+        $('infra-scale-to-zero-checkbox').checked = true;
       }
       renderInfraControls();
       renderOutputs();
     };
     card.addEventListener('click', (e) => {
       if (e.target.closest('.bp-info-btn')) return;
-      selectCloud();
+      selectTarget();
     });
     card.addEventListener('keydown', (e) => {
       if (e.target.closest('.bp-info-btn')) return;
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        selectCloud();
+        selectTarget();
       }
     });
     cloudGrid.appendChild(card);
   }
+
+  // Toggle contextual sections
+  $('cloud-region-wrap').classList.toggle('hidden', !isCloudVm);
+  $('tier-wrap').classList.toggle('hidden', !isCloudVm);
+  $('k8s-options-panel').classList.toggle('hidden', !isK8s);
+  $('toggle-scale-to-zero').classList.toggle('hidden', isDocker);
+  document.querySelectorAll('.cloud-only-toggle').forEach((el) => el.classList.toggle('hidden', !isCloudVm));
+  document.querySelectorAll('.non-docker-toggle').forEach((el) => el.classList.toggle('hidden', isDocker));
 
   const regionSelect = $('cloud-region-select');
   regionSelect.innerHTML = '';
@@ -599,6 +755,22 @@ function renderInfraControls() {
     opt.selected = state.infra.region === reg.id;
     regionSelect.appendChild(opt);
   }
+
+  // Kubernetes controls
+  const k8sModeSelect = $('k8s-mode-select');
+  k8sModeSelect.innerHTML = '';
+  for (const mode of Object.values(K8S_CONTAINER_MODES)) {
+    const opt = document.createElement('option');
+    opt.value = mode.id;
+    opt.textContent = mode.label;
+    opt.selected = state.infra.k8s.containerMode === mode.id;
+    k8sModeSelect.appendChild(opt);
+  }
+  $('k8s-mode-note').textContent = K8S_CONTAINER_MODES[state.infra.k8s.containerMode].note;
+  const k8sBpBtn = $('k8s-mode-bp-btn');
+  if (k8sBpBtn) k8sBpBtn.dataset.bpId = state.infra.k8s.containerMode;
+  $('k8s-namespace-input').value = state.infra.k8s.namespace;
+  $('k8s-max-replicas-input').value = String(state.infra.k8s.maxReplicas);
 
   const tierRow = $('tier-row');
   tierRow.innerHTML = '';
@@ -613,6 +785,10 @@ function renderInfraControls() {
     btn.textContent = tier.name;
     btn.addEventListener('click', () => {
       state.infra.tier = tier.id;
+      if (tier.id === 'minimal') {
+        state.infra.scaleToZero = true;
+        $('infra-scale-to-zero-checkbox').checked = true;
+      }
       renderInfraControls();
       renderOutputs();
     });
@@ -653,6 +829,9 @@ function applyVerificationFix(action) {
     state.activePreset = detectPreset(state.components);
     renderPresets();
     renderComponents();
+  } else if (action === 'setK8sModeKubernetes') {
+    state.infra.k8s.containerMode = 'kubernetes';
+    renderInfraControls();
   }
   renderOutputs();
   showToast('Applied recommended fix');
@@ -712,21 +891,39 @@ function renderVerification(report) {
 function renderOutputs() {
   const cfg = normalizeConfig(state);
   const runnerMeta = RUNNERS[cfg.runner];
+  const target = cfg.infra.deploymentTarget;
   const dockerfile = generateDockerfile(cfg);
   const commands = generateCommands(cfg);
   const tfStack = generateTerraformStack(cfg);
+  const k8sStack = generateKubernetesStack(cfg);
+  const dockerStack = generateDockerComposeStack(cfg);
   const ci = generateCiPipeline(cfg);
   const verification = validateConfig(cfg);
+  const blueprint = generateStackBlueprint(cfg, verification);
   const sizeMb = estimateSizeMb(cfg);
 
   renderVerification(verification);
+
+  // Refresh fok666 source note if active
+  if (state.imageSource === 'fok666') {
+    const imgInfo = resolveImageReference(cfg);
+    $('fok666-source-note').innerHTML = imgInfo.needsBuild
+      ? `Extending prebuilt <code>${escapeHtml(imgInfo.baseRef)}</code> with your extra selected components.`
+      : `Ready to deploy <code>${escapeHtml(imgInfo.baseRef)}</code> directly — no Docker build needed!`;
+  }
 
   // Stats bar
   $('stat-runner').textContent = runnerMeta.shortName;
   $('stat-platforms').textContent = cfg.platforms.join(', ');
   $('stat-components').textContent = String(cfg.components.length);
   $('stat-size').textContent = formatSize(sizeMb);
-  $('stat-cost').textContent = `~$${tfStack.cost.low}-${tfStack.cost.high}/mo`;
+  if (target === 'kubernetes') {
+    $('stat-cost').textContent = `K8s · ${k8sStack.scaleSummary.split(' ')[0]}→${cfg.infra.k8s.maxReplicas} pods`;
+  } else if (target === 'docker') {
+    $('stat-cost').textContent = 'Docker Compose';
+  } else {
+    $('stat-cost').textContent = `~$${tfStack.cost.low}-${tfStack.cost.high}/mo`;
+  }
 
   // Extra apt feedback
   const aptFeedback = $('extra-apt-feedback');
@@ -759,18 +956,48 @@ function renderOutputs() {
     envBody.appendChild(tr);
   }
 
-  // Tab 3: Terraform Stack
-  $('tf-file-pill').textContent = `${tfStack.directory}/terraform.tfvars`;
-  $('tfvars-output').innerHTML = highlightCode(tfStack.tfvars, 'hcl');
-  $('tf-deploy-cmd-output').innerHTML = highlightCode(tfStack.deployCmd, 'bash');
-  $('tf-cost-banner').innerHTML = `
-    <span>Est. Monthly Cost: <strong>~$${tfStack.cost.low}–$${tfStack.cost.high}/mo</strong> (${escapeHtml(tfStack.cost.spotLabel)})</span>
-    <span>Instance: <code>${escapeHtml(tfStack.cost.instanceType)}</code> · ${escapeHtml(tfStack.cost.archLabel)}</span>
-  `;
+  // Tab 3: Deploy Stack (adapts to AWS/Azure Terraform, Kubernetes ARC/Helm/KEDA, or Docker Compose)
+  if (target === 'kubernetes') {
+    $('tab-btn-terraform').textContent = 'Kubernetes';
+    $('tf-file-pill').textContent = k8sStack.primaryFilename;
+    $('download-tfvars-btn').textContent = 'Download YAML';
+    $('deploy-cmd-heading').textContent = `Deploy on Kubernetes (${k8sStack.methodLabel})`;
+    $('tfvars-output').innerHTML = highlightCode(k8sStack.primaryManifest, 'yaml');
+    $('tf-deploy-cmd-output').innerHTML = highlightCode(k8sStack.deployCmd, 'bash');
+    $('tf-cost-banner').innerHTML = `
+      <span>Method: <strong>${escapeHtml(k8sStack.methodLabel)}</strong></span>
+      <span>Scaling: <code>${escapeHtml(k8sStack.scaleSummary)}</code> · ns: <code>${escapeHtml(cfg.infra.k8s.namespace)}</code></span>
+    `;
+  } else if (target === 'docker') {
+    $('tab-btn-terraform').textContent = 'Docker Compose';
+    $('tf-file-pill').textContent = dockerStack.filename;
+    $('download-tfvars-btn').textContent = 'Download Compose';
+    $('deploy-cmd-heading').textContent = 'Deploy on Docker Host (Compose or Sibling Repo Scripts)';
+    $('tfvars-output').innerHTML = highlightCode(dockerStack.composeYaml, 'yaml');
+    $('tf-deploy-cmd-output').innerHTML = highlightCode(dockerStack.hostScriptCmd, 'bash');
+    $('tf-cost-banner').innerHTML = `
+      <span>Method: <strong>Docker Compose + ${escapeHtml(runnerMeta.siblingRepo.name)}</strong></span>
+      <span>Image: <code>${escapeHtml(commands.effectiveRef)}</code></span>
+    `;
+  } else {
+    $('tab-btn-terraform').textContent = 'Terraform Stack';
+    $('tf-file-pill').textContent = `${tfStack.directory}/terraform.tfvars`;
+    $('download-tfvars-btn').textContent = 'Download tfvars';
+    $('deploy-cmd-heading').textContent = 'Deploy with Terraform';
+    $('tfvars-output').innerHTML = highlightCode(tfStack.tfvars, 'hcl');
+    $('tf-deploy-cmd-output').innerHTML = highlightCode(tfStack.deployCmd, 'bash');
+    $('tf-cost-banner').innerHTML = `
+      <span>Est. Monthly Cost: <strong>~$${tfStack.cost.low}–$${tfStack.cost.high}/mo</strong> (${escapeHtml(tfStack.cost.spotLabel)})</span>
+      <span>Instance: <code>${escapeHtml(tfStack.cost.instanceType)}</code> · ${escapeHtml(tfStack.cost.archLabel)}</span>
+    `;
+  }
 
   // Tab 4: CI Pipeline
   $('ci-file-pill').textContent = ci.filename;
   $('ci-output').innerHTML = highlightCode(ci.content, 'yaml');
+
+  // Tab 5: AI Blueprint
+  $('blueprint-output').innerHTML = highlightCode(blueprint.json, 'yaml');
 }
 
 async function copyText(text, label = 'Copied to clipboard') {
@@ -862,6 +1089,48 @@ function bindEvents() {
     renderOutputs();
   });
 
+  $('fok666-profile-select').addEventListener('change', (e) => {
+    state.fok666Profile = e.target.value;
+    if (PRESETS[state.fok666Profile]) {
+      state.components = resolveComponents(PRESETS[state.fok666Profile].components);
+      state.activePreset = state.fok666Profile;
+    }
+    renderPresets();
+    renderComponents();
+    renderOutputs();
+  });
+
+  $('fok666-registry-select').addEventListener('change', (e) => {
+    state.fok666Registry = e.target.value;
+    renderOutputs();
+  });
+
+  $('infra-scale-to-zero-checkbox').addEventListener('change', (e) => {
+    state.infra.scaleToZero = e.target.checked;
+    renderOutputs();
+  });
+
+  $('k8s-namespace-input').addEventListener('input', (e) => {
+    state.infra.k8s.namespace = e.target.value;
+    renderOutputs();
+  });
+
+  $('k8s-mode-select').addEventListener('change', (e) => {
+    state.infra.k8s.containerMode = e.target.value;
+    $('k8s-mode-note').textContent = K8S_CONTAINER_MODES[state.infra.k8s.containerMode].note;
+    const k8sBpBtn = $('k8s-mode-bp-btn');
+    if (k8sBpBtn) k8sBpBtn.dataset.bpId = state.infra.k8s.containerMode;
+    renderOutputs();
+  });
+
+  $('k8s-max-replicas-input').addEventListener('input', (e) => {
+    const val = Number(e.target.value);
+    if (val >= 1 && val <= 200) {
+      state.infra.k8s.maxReplicas = val;
+      renderOutputs();
+    }
+  });
+
   $('infra-private-checkbox').addEventListener('change', (e) => {
     state.infra.privateNetwork = e.target.checked;
     renderOutputs();
@@ -883,12 +1152,14 @@ function bindEvents() {
   });
 
   $('copy-tfvars-btn').addEventListener('click', () => {
-    copyText($('tfvars-output').textContent, 'terraform.tfvars copied!');
+    const filename = $('tf-file-pill').textContent.split('/').pop();
+    copyText($('tfvars-output').textContent, `${filename} copied!`);
   });
 
   $('download-tfvars-btn').addEventListener('click', () => {
-    downloadFile('terraform.tfvars', $('tfvars-output').textContent);
-    showToast('Downloaded terraform.tfvars');
+    const filename = $('tf-file-pill').textContent.split('/').pop();
+    downloadFile(filename, $('tfvars-output').textContent);
+    showToast(`Downloaded ${filename}`);
   });
 
   $('copy-ci-btn').addEventListener('click', () => {
@@ -902,12 +1173,21 @@ function bindEvents() {
     showToast(`Downloaded ${basename}`);
   });
 
+  $('copy-blueprint-btn').addEventListener('click', () => {
+    copyText($('blueprint-output').textContent, 'stack-spec.json copied!');
+  });
+
+  $('download-blueprint-btn').addEventListener('click', () => {
+    downloadFile('stack-spec.json', $('blueprint-output').textContent, 'application/json;charset=utf-8');
+    showToast('Downloaded stack-spec.json');
+  });
+
   $('download-bundle-btn').addEventListener('click', () => {
     const cfg = normalizeConfig(state);
     const report = validateConfig(cfg);
     const files = generateStackBundleFiles(cfg, report);
     const zipBytes = createZip(files);
-    const zipName = `selfhosted-devops-${cfg.runner}-${cfg.infra.cloud}.zip`;
+    const zipName = `selfhosted-devops-${cfg.runner}-${cfg.infra.deploymentTarget}.zip`;
     downloadFile(zipName, zipBytes, 'application/zip');
     showToast(`Downloaded ${zipName} (${files.length} files)`);
   });
@@ -959,6 +1239,7 @@ function init() {
   $('ephemeral-checkbox').checked = state.ephemeral;
   $('pin-versions-checkbox').checked = state.pinVersions;
   $('project-name-input').value = state.infra.projectName;
+  $('infra-scale-to-zero-checkbox').checked = state.infra.scaleToZero;
   $('infra-spot-checkbox').checked = state.infra.useSpot;
   $('infra-private-checkbox').checked = state.infra.privateNetwork;
   $('infra-cache-checkbox').checked = state.infra.distributedCache;
@@ -966,6 +1247,7 @@ function init() {
   $('infra-monitoring-checkbox').checked = state.infra.runnerMonitoring;
 
   renderRunners();
+  renderImageSources();
   renderPresets();
   renderPlatformsAndBase();
   renderComponents();

@@ -16,6 +16,8 @@ export function validateConfig(inputConfig) {
   const cfg = normalizeConfig(inputConfig);
   const findings = [];
   const sizeMb = estimateSizeMb(cfg);
+  const target = cfg.infra.deploymentTarget;
+  const isCloudVm = target === 'aws' || target === 'azure';
 
   // 1. Invalid extra APT package names rejected by sanitizer
   if (cfg.rejectedAptPackages.length > 0) {
@@ -46,7 +48,7 @@ export function validateConfig(inputConfig) {
   }
 
   // 3. AWS public IP / disabled IMDSv2 & VPC Flow Logs
-  if (cfg.infra.cloud === 'aws' && !cfg.infra.privateNetwork) {
+  if (target === 'aws' && !cfg.infra.privateNetwork) {
     findings.push({
       id: 'NET-001',
       severity: 'error',
@@ -85,8 +87,8 @@ export function validateConfig(inputConfig) {
     });
   }
 
-  // 6. Floating unpinned tool versions
-  if (!cfg.pinVersions) {
+  // 6. Floating unpinned tool versions (only applies when building custom layers)
+  if (cfg.imageSource === 'custom' && !cfg.pinVersions) {
     findings.push({
       id: 'SEC-004',
       severity: 'warning',
@@ -115,6 +117,7 @@ export function validateConfig(inputConfig) {
 
   // 8. Spot instances on production/high-performance without ephemeral mode
   if (
+    isCloudVm &&
     cfg.infra.useSpot &&
     (cfg.infra.tier === 'production' || cfg.infra.tier === 'high-performance') &&
     !cfg.ephemeral
@@ -133,6 +136,7 @@ export function validateConfig(inputConfig) {
 
   // 9. Production/high-performance without centralized logging
   if (
+    isCloudVm &&
     (cfg.infra.tier === 'production' || cfg.infra.tier === 'high-performance') &&
     !cfg.infra.centralizedLogging
   ) {
@@ -148,17 +152,45 @@ export function validateConfig(inputConfig) {
     });
   }
 
-  // 10. Scale-to-zero minimal tier without distributed cache
-  if (cfg.infra.tier === 'minimal' && !cfg.infra.distributedCache) {
+  // 10. Scale-to-zero without distributed build cache
+  if ((cfg.infra.scaleToZero || (isCloudVm && cfg.infra.tier === 'minimal')) && !cfg.infra.distributedCache && target !== 'docker') {
     findings.push({
       id: 'COMPAT-001',
       severity: 'warning',
       title: 'Scale-to-zero without distributed build cache',
-      errorMode: 'Scaling to 0 destroys local VM caches between runs; cold-start jobs will re-download all package/Docker dependencies from scratch, increasing job duration and egress cost.',
+      errorMode: 'Scaling to 0 destroys local runner caches between runs; cold-start jobs will re-download all package/Docker dependencies from scratch, increasing job duration and egress cost.',
       remediation: 'Enable "Distributed build cache" (S3 / Azure Blob) to retain caches across scale-to-zero cycles.',
       fixAction: 'enableCache',
       fixLabel: 'Enable cache',
       refUrl: 'https://docs.gitlab.com/runner/configuration/autoscale/#distributed-runners-caching'
+    });
+  }
+
+  // 10b. Kubernetes privileged DinD sidecar warning
+  if (target === 'kubernetes' && cfg.infra.k8s.containerMode === 'dind') {
+    findings.push({
+      id: 'K8S-001',
+      severity: 'warning',
+      title: 'Kubernetes DinD requires privileged containers',
+      errorMode: 'Docker-in-Docker sidecars require `privileged: true`, which violates Kubernetes Pod Security Standards (Restricted/Baseline) and widens container-escape blast radius on shared cluster nodes.',
+      remediation: 'Use "Kubernetes / Rootless" container mode (or Kaniko/Buildah), or isolate DinD pods onto dedicated tainted CI nodes.',
+      fixAction: 'setK8sModeKubernetes',
+      fixLabel: 'Switch to K8s/Rootless mode',
+      refUrl: 'https://kubernetes.io/docs/concepts/security/pod-security-standards/'
+    });
+  }
+
+  // 10c. Kubernetes KEDA Azure DevOps should use ephemeral single-job mode
+  if (target === 'kubernetes' && cfg.runner === 'azure-devops-agent' && !cfg.ephemeral) {
+    findings.push({
+      id: 'K8S-002',
+      severity: 'warning',
+      title: 'KEDA ScaledJob requires ephemeral (--once) agent mode',
+      errorMode: 'KEDA ScaledJob creates one Kubernetes Job per queued pipeline run. If the agent does not exit after a single job (`--once`), pods linger indefinitely and prevent scale-to-zero.',
+      remediation: 'Enable "Ephemeral / single-job mode" so every KEDA-spawned agent pod exits cleanly after one job.',
+      fixAction: 'enableEphemeral',
+      fixLabel: 'Enable ephemeral',
+      refUrl: 'https://keda.sh/docs/latest/scalers/azure-pipelines/'
     });
   }
 

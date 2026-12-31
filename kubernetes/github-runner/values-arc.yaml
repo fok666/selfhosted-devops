@@ -1,0 +1,49 @@
+# GitHub Actions Runner Controller (ARC) — Dynamic Scale-to-Zero Helm Values
+# Chart: oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set
+# Docs:  https://github.com/actions/actions-runner-controller
+
+githubConfigUrl: "https://github.com/<your-org-or-repo>"
+
+# Pre-created Kubernetes Secret containing either GitHub App credentials
+# (github_app_id, github_app_installation_id, github_app_private_key)
+# or a fine-grained PAT (github_token). Never commit secrets to Git.
+githubConfigSecret: arc-github-secret
+
+runnerScaleSetName: "prod-github-runner"
+minRunners: 0
+maxRunners: 10
+
+# Recommended: native Kubernetes mode (avoids privileged DinD sidecars).
+# Switch to `type: "dind"` only on isolated, tainted CI node pools.
+containerMode:
+  type: "kubernetes"
+  kubernetesModeWorkVolumeClaim:
+    accessModes:
+      - "ReadWriteOnce"
+    storageClassName: "standard"
+    resources:
+      requests:
+        storage: 10Gi
+
+template:
+  spec:
+    securityContext:
+      fsGroup: 1000
+    containers:
+      - name: runner
+        # Switch between official vendor image or prebuilt fok666/* ecosystem profiles:
+        #   ghcr.io/actions/actions-runner:latest
+        #   ghcr.io/fok666/github-selfhosted-runner:latest-k8s
+        #   ghcr.io/fok666/github-selfhosted-runner:latest-iac
+        #   ghcr.io/fok666/github-selfhosted-runner:latest-full
+        image: "ghcr.io/actions/actions-runner:latest"
+        imagePullPolicy: IfNotPresent
+        command:
+          - "/home/runner/run.sh"
+        resources:
+          requests:
+            cpu: "500m"
+            memory: "1Gi"
+          limits:
+            cpu: "2"
+            memory: "4Gi"

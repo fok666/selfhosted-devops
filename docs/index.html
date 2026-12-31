@@ -53,7 +53,7 @@
           <span class="stat-value" id="stat-size">~390 MB</span>
         </div>
         <div class="stat">
-          <span class="stat-label">Est. Cloud Cost</span>
+          <span class="stat-label">Deploy / Cost</span>
           <span class="stat-value" id="stat-cost">~$105-215/mo</span>
         </div>
       </div>
@@ -67,13 +67,50 @@
         <div id="runner-grid" class="runner-grid" role="radiogroup" aria-label="CI/CD Runner"></div>
       </div>
 
-      <!-- Step 2: Presets -->
+      <!-- Step 2: Image Source & Presets -->
       <div class="card">
-        <div class="card-header">
-          <h2>2. Quick Presets</h2>
-          <span class="hint">Start from a standard profile matching DOCKER_IMAGES.md</span>
+        <div class="card-header card-header-split">
+          <div>
+            <h2>2. Image Source &amp; Quick Presets</h2>
+            <span class="hint">Use prebuilt sibling repo images, official vendor images, or build a custom Dockerfile</span>
+          </div>
+          <a id="sibling-repo-link" class="btn btn-ghost btn-sm" href="https://github.com/fok666/github-selfhosted-runner" target="_blank" rel="noopener noreferrer">
+            fok666/github-selfhosted-runner ↗
+          </a>
         </div>
-        <div id="preset-row" class="preset-row"></div>
+        <div id="image-source-grid" class="runner-grid" role="radiogroup" aria-label="Image Source"></div>
+
+        <div id="fok666-source-options" class="source-subpanel hidden">
+          <div class="two-col">
+            <div>
+              <label class="field-label" for="fok666-profile-select">Prebuilt Profile</label>
+              <select id="fok666-profile-select" class="input">
+                <option value="minimal">minimal (~400-550 MB — Base OS + Git)</option>
+                <option value="k8s">k8s (~850 MB — Docker + kubectl + helm + kustomize)</option>
+                <option value="iac" selected>iac (~1.75 GB — Cloud CLIs + Terraform + OpenTofu)</option>
+                <option value="iac-pwsh">iac-pwsh (~2.25 GB — IaC + PowerShell Az/AWS)</option>
+                <option value="full">full (~2.45 GB — Complete enterprise toolchain)</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="fok666-registry-select">Container Registry</label>
+              <select id="fok666-registry-select" class="input">
+                <option value="ghcr" selected>GitHub Container Registry (ghcr.io/fok666/*)</option>
+                <option value="dockerhub">Docker Hub (fok666/*)</option>
+              </select>
+            </div>
+          </div>
+          <p id="fok666-source-note" class="field-note"></p>
+        </div>
+
+        <div id="vendor-source-options" class="source-subpanel hidden">
+          <p id="vendor-source-note" class="field-note"></p>
+        </div>
+
+        <div class="field-row">
+          <span class="field-label">Quick Toolchain Presets</span>
+          <div id="preset-row" class="preset-row"></div>
+        </div>
       </div>
 
       <!-- Step 3: Platform & Base OS -->
@@ -208,33 +245,65 @@
         </div>
       </div>
 
-      <!-- Step 6: Infrastructure & Terraform Deployment -->
+      <!-- Step 6: Deployment Method & Dynamic Scaling -->
       <div class="card">
         <div class="card-header">
-          <h2>6. Cloud Infrastructure &amp; Terraform Stack</h2>
-          <span class="hint">Configure AWS ASG or Azure VMSS deployment variables and production add-ons</span>
+          <h2>6. Deployment Method &amp; Dynamic Scaling</h2>
+          <span class="hint">Deploy on AWS ASG, Azure VMSS, Kubernetes (ARC / Helm / KEDA), or Docker Host with scale-to-zero</span>
         </div>
 
-        <div id="cloud-grid" class="cloud-grid" role="radiogroup" aria-label="Cloud Provider"></div>
+        <div id="cloud-grid" class="deploy-grid" role="radiogroup" aria-label="Deployment Target"></div>
 
         <div class="two-col field-row">
-          <div>
+          <div id="cloud-region-wrap">
             <label class="field-label" for="cloud-region-select">Cloud Region</label>
             <select id="cloud-region-select" class="input"></select>
           </div>
           <div>
-            <label class="field-label" for="project-name-input">Project Name Prefix</label>
+            <label class="field-label" for="project-name-input">Project / Release Name</label>
             <input id="project-name-input" type="text" class="input" placeholder="e.g. prod-github-runner" maxlength="48" />
           </div>
         </div>
 
-        <div class="field-row">
+        <!-- Kubernetes-specific options -->
+        <div id="k8s-options-panel" class="source-subpanel hidden">
+          <div class="three-col">
+            <div>
+              <label class="field-label" for="k8s-namespace-input">Kubernetes Namespace</label>
+              <input id="k8s-namespace-input" type="text" class="input" value="ci-runners" placeholder="ci-runners" maxlength="63" />
+            </div>
+            <div>
+              <div class="field-label-row">
+                <label class="field-label" for="k8s-mode-select">Container / Executor Mode</label>
+                <button id="k8s-mode-bp-btn" type="button" class="bp-info-btn" data-bp-group="k8sMode" data-bp-id="kubernetes" aria-label="Best practice reference for Kubernetes container mode">i</button>
+              </div>
+              <select id="k8s-mode-select" class="input"></select>
+            </div>
+            <div>
+              <label class="field-label" for="k8s-max-replicas-input">Max Parallel Pods</label>
+              <input id="k8s-max-replicas-input" type="number" class="input" value="10" min="1" max="200" />
+            </div>
+          </div>
+          <p id="k8s-mode-note" class="field-note"></p>
+        </div>
+
+        <div id="tier-wrap" class="field-row">
           <span class="field-label">Sizing Tier (matches <code>examples/</code>)</span>
           <div id="tier-row" class="preset-row"></div>
         </div>
 
         <div class="toggles-row">
-          <label class="toggle-item">
+          <label class="toggle-item" id="toggle-scale-to-zero">
+            <input id="infra-scale-to-zero-checkbox" type="checkbox" />
+            <span class="toggle-body">
+              <span class="toggle-top">
+                <strong>Dynamic scale-to-zero</strong>
+                <button type="button" class="bp-info-btn" data-bp-group="infra" data-bp-id="scaleToZero" aria-label="Best practice reference for dynamic scale-to-zero">i</button>
+              </span>
+              <small>Sets <code>min=0</code> when idle (ARC / KEDA / K8s Executor / ASG / VMSS)</small>
+            </span>
+          </label>
+          <label class="toggle-item cloud-only-toggle">
             <input id="infra-spot-checkbox" type="checkbox" checked />
             <span class="toggle-body">
               <span class="toggle-top">
@@ -244,7 +313,7 @@
               <small>60–90% compute savings with graceful eviction shutdown</small>
             </span>
           </label>
-          <label class="toggle-item">
+          <label class="toggle-item cloud-only-toggle">
             <input id="infra-private-checkbox" type="checkbox" checked />
             <span class="toggle-body">
               <span class="toggle-top">
@@ -254,7 +323,7 @@
               <small>No SSH/public IP, IMDSv2 enforced, VPC Flow Logs enabled</small>
             </span>
           </label>
-          <label class="toggle-item">
+          <label class="toggle-item non-docker-toggle">
             <input id="infra-cache-checkbox" type="checkbox" />
             <span class="toggle-body">
               <span class="toggle-top">
@@ -264,7 +333,7 @@
               <small>Shared S3 / Azure Blob cache across ephemeral runners</small>
             </span>
           </label>
-          <label class="toggle-item">
+          <label class="toggle-item cloud-only-toggle">
             <input id="infra-logging-checkbox" type="checkbox" checked />
             <span class="toggle-body">
               <span class="toggle-top">
@@ -274,7 +343,7 @@
               <small>CloudWatch Logs / Azure Log Analytics (30-day retention)</small>
             </span>
           </label>
-          <label class="toggle-item">
+          <label class="toggle-item non-docker-toggle">
             <input id="infra-monitoring-checkbox" type="checkbox" />
             <span class="toggle-body">
               <span class="toggle-top">
@@ -290,25 +359,13 @@
 
     <!-- RIGHT COLUMN: OUTPUTS -->
     <aside class="output-column" aria-label="Generated Outputs">
-      <section class="verify-card" aria-label="Stack Verification">
-        <details id="verify-details" open>
-          <summary class="verify-summary">
-            <span class="verify-title-group">
-              <span class="verify-title">Stack Verification &amp; Error Modes</span>
-              <span id="verify-status-pill" class="verify-pill verify-pill-pass">Verified</span>
-            </span>
-            <span id="verify-counts" class="verify-counts"></span>
-          </summary>
-          <div id="verify-list" class="verify-list"></div>
-        </details>
-      </section>
-
       <div class="output-card">
         <div class="tabs" role="tablist">
           <button id="tab-btn-dockerfile" class="tab active" role="tab" aria-selected="true" aria-controls="tab-dockerfile" data-tab="dockerfile" type="button">Dockerfile</button>
           <button id="tab-btn-commands" class="tab" role="tab" aria-selected="false" aria-controls="tab-commands" data-tab="commands" type="button">Build &amp; Run</button>
-          <button id="tab-btn-terraform" class="tab" role="tab" aria-selected="false" aria-controls="tab-terraform" data-tab="terraform" type="button">Terraform Stack</button>
+          <button id="tab-btn-terraform" class="tab" role="tab" aria-selected="false" aria-controls="tab-terraform" data-tab="terraform" type="button">Deploy Stack</button>
           <button id="tab-btn-ci" class="tab" role="tab" aria-selected="false" aria-controls="tab-ci" data-tab="ci" type="button">CI Pipeline</button>
+          <button id="tab-btn-blueprint" class="tab" role="tab" aria-selected="false" aria-controls="tab-blueprint" data-tab="blueprint" type="button">AI Blueprint</button>
         </div>
 
         <!-- TAB 1: DOCKERFILE -->
@@ -377,7 +434,7 @@
 
           <div class="command-section field-row">
             <div class="command-header">
-              <h3>Deploy with Terraform</h3>
+              <h3 id="deploy-cmd-heading">Deploy with Terraform</h3>
               <button class="btn btn-secondary btn-sm" data-copy-target="tf-deploy-cmd-output" type="button">Copy</button>
             </div>
             <pre class="code-block code-block-sm"><code id="tf-deploy-cmd-output"></code></pre>
@@ -404,7 +461,37 @@
           </div>
           <pre class="code-block"><code id="ci-output"></code></pre>
         </div>
+
+        <!-- TAB 5: AI BLUEPRINT -->
+        <div id="tab-blueprint" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-blueprint">
+          <div class="cost-banner">
+            <span>Machine-readable blueprint for AI agents &amp; GitOps automation (<a href="./llms.txt" target="_blank" rel="noopener noreferrer">llms.txt ↗</a> · <a href="./stack-spec.schema.json" target="_blank" rel="noopener noreferrer">JSON Schema ↗</a>)</span>
+          </div>
+          <div class="panel-toolbar">
+            <span class="file-pill">stack-spec.json</span>
+            <div class="toolbar-buttons">
+              <button id="copy-blueprint-btn" class="btn btn-secondary btn-sm" type="button">Copy JSON</button>
+              <button id="download-blueprint-btn" class="btn btn-primary btn-sm" type="button">Download JSON</button>
+            </div>
+          </div>
+          <pre class="code-block"><code id="blueprint-output"></code></pre>
+        </div>
       </div>
+
+      <!-- Verification & Error Modes panel: placed BELOW generated code, COLLAPSED by default -->
+      <section class="verify-card" aria-label="Stack Verification">
+        <details id="verify-details">
+          <summary class="verify-summary">
+            <span class="verify-title-group">
+              <span class="verify-chevron" aria-hidden="true">▸</span>
+              <span class="verify-title">Stack Verification &amp; Error Modes</span>
+              <span id="verify-status-pill" class="verify-pill verify-pill-pass">Verified</span>
+            </span>
+            <span id="verify-counts" class="verify-counts"></span>
+          </summary>
+          <div id="verify-list" class="verify-list"></div>
+        </details>
+      </section>
     </aside>
   </main>
 

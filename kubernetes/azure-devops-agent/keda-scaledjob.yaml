@@ -1,0 +1,73 @@
+# Azure DevOps Self-Hosted Agent — KEDA ScaledJob (Dynamic Scale-to-Zero)
+# Requires KEDA (https://keda.sh/docs/latest/scalers/azure-pipelines/)
+# Pre-create secret `azdo-agent-secret` with keys `AZP_URL` and `AZP_TOKEN`.
+
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: prod-azdo-agent-auth
+  namespace: ci-runners
+spec:
+  secretTargetRef:
+    - parameter: personalAccessToken
+      name: azdo-agent-secret
+      key: AZP_TOKEN
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledJob
+metadata:
+  name: prod-azdo-agent
+  namespace: ci-runners
+spec:
+  minReplicaCount: 0
+  maxReplicaCount: 10
+  pollingInterval: 15
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 5
+  scalingStrategy:
+    strategy: default
+  triggers:
+    - type: azure-pipelines
+      metadata:
+        poolName: "Default"
+        organizationURLFromEnv: "AZP_URL"
+      authenticationRef:
+        name: prod-azdo-agent-auth
+  jobTargetRef:
+    backoffLimit: 0
+    template:
+      spec:
+        restartPolicy: Never
+        containers:
+          - name: azdo-agent
+            # Prebuilt multi-arch image from https://github.com/fok666/azure-devops-agent
+            # Profiles: latest-minimal, latest-k8s, latest-iac, latest-iac-pwsh, latest-full
+            image: "ghcr.io/fok666/azure-devops-agent:latest-iac"
+            imagePullPolicy: IfNotPresent
+            env:
+              - name: AZP_URL
+                valueFrom:
+                  secretKeyRef:
+                    name: azdo-agent-secret
+                    key: AZP_URL
+              - name: AZP_TOKEN
+                valueFrom:
+                  secretKeyRef:
+                    name: azdo-agent-secret
+                    key: AZP_TOKEN
+              - name: AZP_POOL
+                value: "Default"
+              - name: AZP_WORK
+                value: "/_work"
+              - name: AZP_AGENT_ONCE
+                value: "true"
+            securityContext:
+              privileged: false
+              allowPrivilegeEscalation: false
+            resources:
+              requests:
+                cpu: "500m"
+                memory: "1Gi"
+              limits:
+                cpu: "2"
+                memory: "4Gi"
