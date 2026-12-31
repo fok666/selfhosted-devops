@@ -362,6 +362,7 @@
       <div class="output-card">
         <div class="tabs" role="tablist">
           <button id="tab-btn-dockerfile" class="tab active" role="tab" aria-selected="true" aria-controls="tab-dockerfile" data-tab="dockerfile" type="button">Dockerfile</button>
+          <button id="tab-btn-architecture" class="tab" role="tab" aria-selected="false" aria-controls="tab-architecture" data-tab="architecture" type="button">Architecture</button>
           <button id="tab-btn-commands" class="tab" role="tab" aria-selected="false" aria-controls="tab-commands" data-tab="commands" type="button">Build &amp; Run</button>
           <button id="tab-btn-terraform" class="tab" role="tab" aria-selected="false" aria-controls="tab-terraform" data-tab="terraform" type="button">Deploy Stack</button>
           <button id="tab-btn-ci" class="tab" role="tab" aria-selected="false" aria-controls="tab-ci" data-tab="ci" type="button">CI Pipeline</button>
@@ -378,6 +379,24 @@
             </div>
           </div>
           <pre class="code-block"><code id="dockerfile-output"></code></pre>
+        </div>
+
+        <!-- TAB 1B: ARCHITECTURE DIAGRAM -->
+        <div id="tab-architecture" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-architecture">
+          <div class="panel-toolbar">
+            <span class="file-pill">environment-architecture.svg</span>
+            <div class="toolbar-buttons">
+              <button id="diagram-theme-btn" class="btn btn-ghost btn-sm" type="button" title="Toggle between classic Oracle docs light blueprint and dark mode">Dark Mode</button>
+              <button id="diagram-expand-btn" class="btn btn-secondary btn-sm" type="button" title="Open full-screen view">Expand</button>
+              <button id="copy-diagram-btn" class="btn btn-secondary btn-sm" type="button">Copy SVG</button>
+              <button id="download-diagram-btn" class="btn btn-primary btn-sm" type="button">Download SVG</button>
+            </div>
+          </div>
+          <div id="architecture-diagram-container" class="diagram-viewport" title="Click Expand for full-resolution view"></div>
+          <p class="diagram-note">
+            Live environment diagram showing your <strong>infrastructure base</strong>, <strong>network &amp; trust perimeters</strong>, <strong>orchestration &amp; execution layers</strong>, <strong>user touch points</strong>, and <strong>adjacent services</strong>.
+            Also included in <a href="https://github.com/fok666/selfhosted-devops/blob/main/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer">ARCHITECTURE.md ↗</a> and the downloadable <code>.zip</code> stack bundle.
+          </p>
         </div>
 
         <!-- TAB 2: BUILD & RUN -->
@@ -501,6 +520,20 @@
       Generated Dockerfiles use <code># syntax=docker/dockerfile:1</code> and are 100% self-contained.
     </p>
   </footer>
+
+  <div id="diagram-modal" class="diagram-modal hidden" role="dialog" aria-modal="true" aria-label="Full-size Environment Architecture Diagram">
+    <div class="diagram-modal-card">
+      <div class="diagram-modal-header">
+        <span class="file-pill">environment-architecture.svg</span>
+        <div class="toolbar-buttons">
+          <button id="diagram-modal-theme-btn" class="btn btn-ghost btn-sm" type="button">Dark Mode</button>
+          <button id="diagram-modal-download-btn" class="btn btn-primary btn-sm" type="button">Download SVG</button>
+          <button id="diagram-modal-close-btn" class="btn btn-secondary btn-sm" type="button">Close (Esc)</button>
+        </div>
+      </div>
+      <div id="diagram-modal-body" class="diagram-modal-body"></div>
+    </div>
+  </div>
 
   <div id="bp-tooltip" class="bp-tooltip hidden" role="tooltip" aria-hidden="true"></div>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>

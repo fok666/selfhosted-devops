@@ -13,6 +13,8 @@ import {
   SIZING_TIERS
 } from './catalog.js';
 
+import { generateArchitectureSvg } from './diagram.js';
+
 const APT_PKG_RE = /^[a-z0-9][a-z0-9+.-]{0,63}$/;
 const TAG_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/;
 const K8S_NS_RE = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/;
@@ -1596,6 +1598,7 @@ export function generateStackBundleFiles(inputConfig, verificationReport = null)
   const commands = generateCommands(cfg);
   const ci = generateCiPipeline(cfg);
   const blueprint = generateStackBlueprint(cfg, verificationReport);
+  const diagramSvg = generateArchitectureSvg(cfg, { theme: 'light' });
   const target = cfg.infra.deploymentTarget;
 
   let deployFile;
@@ -1648,6 +1651,7 @@ ${verifySection}
 2. \`${deployFile.name}\` — Ready-to-use deployment configuration
 3. \`${ci.filename}\` — Automated ${ci.platformLabel} build, Trivy CVE scan, Syft SBOM & Cosign signing pipeline
 4. \`${blueprint.filename}\` — Machine-readable Stack Blueprint JSON for AI-safe adoption and auditing
+5. \`environment-architecture.svg\` — Environment architecture diagram (base, perimeters, layers, touch points, adjacent components)
 
 ## Quick Start
 
@@ -1669,6 +1673,7 @@ ${deploySteps}
     deployFile,
     { name: ci.filename, content: ci.content },
     { name: blueprint.filename, content: blueprint.json },
+    { name: 'environment-architecture.svg', content: diagramSvg },
     { name: 'README.md', content: readme }
   ];
 }

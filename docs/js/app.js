@@ -28,6 +28,7 @@ import {
   resolveImageReference
 } from './generator.js';
 import { highlightCode } from './highlight.js';
+import { generateArchitectureSvg } from './diagram.js';
 import { validateConfig } from './validator.js';
 import { createZip } from './zip.js';
 
@@ -46,6 +47,7 @@ const state = {
   extraAptPackages: '',
   searchQuery: '',
   activePreset: 'iac',
+  diagramTheme: 'light',
   infra: {
     deploymentTarget: 'aws',
     cloud: 'aws',
@@ -940,6 +942,21 @@ function renderOutputs() {
   // Tab 1: Dockerfile (syntax highlighted; textContent preserves exact plain text)
   $('dockerfile-output').innerHTML = highlightCode(dockerfile, 'dockerfile');
 
+  // Tab 1B: Live Oracle-style Environment Architecture Diagram
+  const diagramSvg = generateArchitectureSvg(cfg, { theme: state.diagramTheme });
+  renderOutputs._lastDiagramSvg = diagramSvg;
+  const diagramContainer = $('architecture-diagram-container');
+  if (diagramContainer) {
+    diagramContainer.innerHTML = diagramSvg;
+  }
+  const modalBody = $('diagram-modal-body');
+  if (modalBody && !$('diagram-modal').classList.contains('hidden')) {
+    modalBody.innerHTML = diagramSvg;
+  }
+  const themeBtnLabel = state.diagramTheme === 'light' ? 'Dark Mode' : 'Light Mode';
+  if ($('diagram-theme-btn')) $('diagram-theme-btn').textContent = themeBtnLabel;
+  if ($('diagram-modal-theme-btn')) $('diagram-modal-theme-btn').textContent = themeBtnLabel;
+
   // Tab 2: Build & Run
   $('build-cmd-output').innerHTML = highlightCode(commands.buildCmd, 'bash');
   $('run-cmd-output').innerHTML = highlightCode(commands.runCmd, 'bash');
@@ -1222,6 +1239,44 @@ function bindEvents() {
     downloadFile('Dockerfile', $('dockerfile-output').textContent);
     showToast('Downloaded Dockerfile');
   });
+
+  // Architecture Diagram actions
+  const toggleDiagramTheme = () => {
+    state.diagramTheme = state.diagramTheme === 'light' ? 'dark' : 'light';
+    renderOutputs();
+  };
+  const openDiagramModal = () => {
+    const modal = $('diagram-modal');
+    const modalBody = $('diagram-modal-body');
+    modalBody.innerHTML = renderOutputs._lastDiagramSvg || '';
+    modal.classList.remove('hidden');
+  };
+  const closeDiagramModal = () => {
+    $('diagram-modal').classList.add('hidden');
+  };
+
+  $('diagram-theme-btn').addEventListener('click', toggleDiagramTheme);
+  $('diagram-modal-theme-btn').addEventListener('click', toggleDiagramTheme);
+  $('diagram-expand-btn').addEventListener('click', openDiagramModal);
+  $('architecture-diagram-container').addEventListener('click', openDiagramModal);
+  $('diagram-modal-close-btn').addEventListener('click', closeDiagramModal);
+  $('diagram-modal').addEventListener('click', (e) => {
+    if (e.target === $('diagram-modal')) closeDiagramModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('diagram-modal').classList.contains('hidden')) {
+      closeDiagramModal();
+    }
+  });
+  $('copy-diagram-btn').addEventListener('click', () => {
+    copyText(renderOutputs._lastDiagramSvg || '', 'Architecture SVG copied!');
+  });
+  const downloadDiagram = () => {
+    downloadFile('environment-architecture.svg', renderOutputs._lastDiagramSvg || '', 'image/svg+xml;charset=utf-8');
+    showToast('Downloaded environment-architecture.svg');
+  };
+  $('download-diagram-btn').addEventListener('click', downloadDiagram);
+  $('diagram-modal-download-btn').addEventListener('click', downloadDiagram);
 
   document.querySelectorAll('[data-copy-target]').forEach((btn) => {
     btn.addEventListener('click', () => {

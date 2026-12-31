@@ -1,0 +1,332 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 742" width="1120" height="742" role="img" aria-label="Self-Hosted DevOps — Environment Reference Architecture">
+  <title>Self-Hosted DevOps — Environment Reference Architecture</title>
+  <desc>Multi-Cloud &amp; Kubernetes CI/CD Runner Platform  ·  Zero Inbound Exposure  ·  Scale-to-Zero  ·  Ephemeral Execution</desc>
+  <defs>
+    <marker id="arch-arrow-main" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#1d4ed8"/>
+    </marker>
+    <marker id="arch-arrow-ctrl" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#475569"/>
+    </marker>
+    <marker id="arch-arrow-sec" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#b91c1c"/>
+    </marker>
+  </defs>
+
+  <!-- Outer Technical Blueprint Canvas -->
+  <rect x="0.5" y="0.5" width="1119" height="741" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+
+  <!-- Top Header Banner -->
+  <path d="M 8 0.5 H 1112 A 7.5 7.5 0 0 1 1119.5 8 V 52 H 0.5 V 8 A 7.5 7.5 0 0 1 8 0.5 Z" fill="#1b2a38"/>
+  <text x="20" y="24" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#ffffff">Self-Hosted DevOps — Environment Reference Architecture</text>
+  <text x="20" y="42" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#cbd5e1">Multi-Cloud &amp; Kubernetes CI/CD Runner Platform  ·  Zero Inbound Exposure  ·  Scale-to-Zero  ·  Ephemeral Execution</text>
+
+      <g>
+        <rect x="1008" y="15" width="82" height="22" rx="4" fill="#2b3e50" stroke="#475569" stroke-width="1"/>
+        <text x="1049" y="29.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" font-weight="700" fill="#e2e8f0">ZERO-TRUST</text>
+      </g>
+
+      <g>
+        <rect x="816" y="15" width="184" height="22" rx="4" fill="#2b3e50" stroke="#475569" stroke-width="1"/>
+        <text x="908" y="29.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" font-weight="700" fill="#e2e8f0">AWS · AZURE · K8S · DOCKER</text>
+      </g>
+
+      <g>
+        <rect x="700" y="15" width="108" height="22" rx="4" fill="#2b3e50" stroke="#475569" stroke-width="1"/>
+        <text x="754" y="29.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" font-weight="700" fill="#e2e8f0">GH / GL / AZDO</text>
+      </g>
+
+
+  <!-- ====================================================================== -->
+  <!-- LEFT RAIL: USER TOUCH POINTS & INTERFACES                              -->
+  <!-- ====================================================================== -->
+  <rect x="16" y="66" width="192" height="618" rx="6" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="26" y="83" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" letter-spacing="0.06em" fill="#475569">USER TOUCH POINTS</text>
+
+
+    <g>
+      <rect x="26" y="94" width="172" height="112" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2"/>
+      <rect x="26" y="94" width="4" height="112" rx="2" fill="#1d4ed8"/>
+      <text x="38" y="114" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a">Developers</text>
+  <text x="38" y="130" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">Git Push / Pull Request</text><text x="38" y="145" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">Pipeline &amp; Workflow Events</text><text x="38" y="160" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">Live Job Logs &amp; Status</text>
+    <g>
+      <rect x="38" y="181" width="98" height="18" rx="4" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1"/>
+      <text x="87" y="193.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9" font-weight="700" fill="#1e293b">GIT / HTTPS 443</text>
+    </g>
+  </g>
+
+
+    <g>
+      <rect x="26" y="224" width="172" height="122" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2"/>
+      <rect x="26" y="224" width="4" height="122" rx="2" fill="#2c5967"/>
+      <text x="38" y="244" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a">Platform Engineers</text>
+  <text x="38" y="260" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">Interactive Stack Builder</text><text x="38" y="275" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">Terraform (AWS / Azure)</text><text x="38" y="290" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">Helm / KEDA / Compose</text>
+    <g>
+      <rect x="38" y="321" width="81" height="18" rx="4" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1"/>
+      <text x="78.5" y="333.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9" font-weight="700" fill="#1e293b">IAC / GITOPS</text>
+    </g>
+  </g>
+
+
+    <g>
+      <rect x="26" y="364" width="172" height="128" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2"/>
+      <rect x="26" y="364" width="4" height="128" rx="2" fill="#dc2626"/>
+      <text x="38" y="384" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a">Operator Interface</text>
+  <text x="38" y="400" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">AWS SSM Session Manager</text><text x="38" y="415" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">Azure Bastion / kubectl</text><text x="38" y="430" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">Zero SSH · No Port 22</text>
+    <g>
+      <rect x="38" y="467" width="103" height="18" rx="4" fill="#fef2f2" stroke="#dc2626" stroke-width="1"/>
+      <text x="89.5" y="479.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9" font-weight="700" fill="#b91c1c">NO SSH · AUDITED</text>
+    </g>
+  </g>
+
+
+    <g>
+      <rect x="26" y="510" width="172" height="158" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2"/>
+      <rect x="26" y="510" width="4" height="158" rx="2" fill="#16a34a"/>
+      <text x="38" y="530" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a">Governance &amp; Policy</text>
+  <text x="38" y="546" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">Zero Hardcoded Secrets</text><text x="38" y="561" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">Plan Before Mutate</text><text x="38" y="576" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">Non-Root &amp; Ephemeral</text><text x="38" y="591" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" fill="#64748b">stack-spec.json contract</text>
+    <g>
+      <rect x="38" y="643" width="98" height="18" rx="4" fill="#ecfdf5" stroke="#16a34a" stroke-width="1"/>
+      <text x="87" y="655.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9" font-weight="700" fill="#15803d">LEAST PRIVILEGE</text>
+    </g>
+  </g>
+
+  <!-- ====================================================================== -->
+  <!-- TOP EXTERNAL INTERFACES: CI/CD CONTROL PLANE & REGISTRIES              -->
+  <!-- ====================================================================== -->
+  <g>
+    <rect x="228" y="64" width="316" height="68" rx="6" fill="#ffffff" stroke="#2c5967" stroke-width="1.5"/>
+    <rect x="228" y="64" width="316" height="4" rx="2" fill="#2c5967"/>
+    <text x="242" y="85" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a">CI/CD Control Planes (SaaS / Self-Managed)</text>
+    <text x="242" y="102" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" fill="#475569">GitHub Actions · GitLab CI · Azure DevOps</text>
+    <text x="242" y="119" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.8" fill="#64748b">Outbound-Only HTTPS 443 Polling &amp; Job Dispatch</text>
+  </g>
+
+  <g>
+    <rect x="564" y="64" width="316" height="68" rx="6" fill="#ffffff" stroke="#2c5967" stroke-width="1.5"/>
+    <rect x="564" y="64" width="316" height="4" rx="2" fill="#2c5967"/>
+    <text x="578" y="85" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a">Sibling Image Registries &amp; Supply Chain</text>
+    <text x="578" y="102" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" fill="#475569">ghcr.io/fok666/* · Docker Hub · Vendor / Custom</text>
+    <text x="578" y="119" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.8" fill="#64748b">Multi-Arch (amd64/arm64) · Trivy · Syft · Cosign</text>
+  </g>
+
+  <!-- ====================================================================== -->
+  <!-- CENTER: ENVIRONMENT PERIMETER -> NETWORK PERIMETER -> LAYERS -> BASE   -->
+  <!-- ====================================================================== -->
+  <!-- Outer Environment Perimeter -->
+  <rect x="228" y="178" width="652" height="506" rx="7" fill="#f0f6f8" stroke="#2c5967" stroke-width="1.8" stroke-dasharray="7 4"/>
+
+  <!-- Network & Isolation Perimeter -->
+  <rect x="244" y="206" width="620" height="378" rx="6" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.5"/>
+
+  <!-- Vertical external connectors drawn behind perimeter tabs for clean crossing -->
+  <line x1="386" y1="135" x2="386" y2="223" stroke="#1d4ed8" stroke-width="1.8" marker-start="url(#arch-arrow-main)" marker-end="url(#arch-arrow-main)"/>
+
+    <g>
+      <rect x="324" y="143" width="124" height="16" rx="3" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.75"/>
+      <text x="386" y="154" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="8.8" font-weight="600" fill="#334155">HTTPS 443 (OUTBOUND)</text>
+    </g>
+
+  <line x1="722" y1="133" x2="722" y2="223" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#arch-arrow-main)"/>
+
+    <g>
+      <rect x="677" y="143" width="90" height="16" rx="3" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.75"/>
+      <text x="722" y="154" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="8.8" font-weight="600" fill="#334155">OCI PULL (TLS)</text>
+    </g>
+
+
+  <!-- Perimeter Tab Headers & Security Pill (above connector lines) -->
+
+    <g>
+      <rect x="238" y="168" width="341" height="20" rx="4" fill="#2c5967"/>
+      <text x="248" y="181.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" letter-spacing="0.04em" fill="#ffffff">DEPLOYMENT ENVIRONMENT (AWS / AZURE / K8S / DOCKER)</text>
+    </g>
+
+
+    <g>
+      <rect x="254" y="196" width="316" height="20" rx="4" fill="#1d4ed8"/>
+      <text x="264" y="209.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" letter-spacing="0.04em" fill="#ffffff">NETWORK PERIMETER (PRIVATE VPC / VNET / K8S NS)</text>
+    </g>
+
+
+    <g>
+      <rect x="673" y="197" width="165" height="18" rx="4" fill="#fef2f2" stroke="#dc2626" stroke-width="1"/>
+      <text x="755.5" y="209.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9" font-weight="700" fill="#b91c1c">SSH DISABLED · DENY INBOUND</text>
+    </g>
+
+
+  <!-- Controlled Egress Edge Strip -->
+  <rect x="258" y="226" width="592" height="42" rx="5" fill="#fffbeb" stroke="#d97706" stroke-width="1.2"/>
+  <text x="270" y="243" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.2" font-weight="700" letter-spacing="0.03em" fill="#92400e">CONTROLLED EGRESS EDGE</text>
+  <text x="270" y="259" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.1" fill="#78350f">NAT Gateway (AWS) · NSG Outbound (Azure) · K8s NetworkPolicy · HTTPS 443 Only</text>
+
+  <!-- LAYER 1: Orchestration & Autoscaling Layer -->
+  <rect x="258" y="280" width="592" height="106" rx="5" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.3"/>
+
+    <g>
+      <rect x="268" y="271" width="253" height="20" rx="4" fill="#0369a1"/>
+      <text x="278" y="284.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" letter-spacing="0.04em" fill="#ffffff">LAYER 1 · ORCHESTRATION &amp; AUTOSCALING</text>
+    </g>
+
+
+  <rect x="270" y="299" width="278" height="75" rx="5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="282" y="319" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" font-weight="700" fill="#0f172a">Autoscaling &amp; Orchestration</text>
+  <text x="282" y="338" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.8" fill="#475569">AWS ASG · Azure VMSS Flexible</text>
+  <text x="282" y="356" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.8" fill="#64748b">K8s ARC / GitLab Helm / KEDA · Compose</text>
+
+  <rect x="560" y="299" width="278" height="75" rx="5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="572" y="319" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" font-weight="700" fill="#0f172a">Dynamic Scale-to-Zero &amp; Spot</text>
+  <text x="572" y="338" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.8" fill="#475569">Scale 0→N (CPU 70% or Job Queue Events)</text>
+  <text x="572" y="356" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.8" fill="#64748b">Spot Eviction Monitor + Graceful Drain</text>
+
+  <!-- LAYER 2: Runner Execution & Runtime Layer -->
+  <rect x="258" y="406" width="592" height="164" rx="5" fill="#eef2ff" stroke="#4338ca" stroke-width="1.3"/>
+
+    <g>
+      <rect x="268" y="397" width="247" height="20" rx="4" fill="#3730a3"/>
+      <text x="278" y="410.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" letter-spacing="0.04em" fill="#ffffff">LAYER 2 · RUNNER EXECUTION &amp; RUNTIME</text>
+    </g>
+
+
+  <rect x="270" y="425" width="352" height="132" rx="5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="282" y="446" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a">Hardened Runner Fleet (Multi-Profile Images)</text>
+  <text x="282" y="468" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.4" fill="#475569">Profiles: minimal · k8s · iac · iac-pwsh · full</text>
+  <text x="282" y="489" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.8" fill="#475569">OS: Ubuntu 24.04/26.04 · Debian · amd64/arm64</text>
+  <text x="282" y="510" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.3" fill="#64748b">Security: non-root runner · ephemeral single-job</text>
+
+    <g>
+      <rect x="282" y="526" width="107" height="18" rx="4" fill="#ecfdf5" stroke="#16a34a" stroke-width="1"/>
+      <text x="335.5" y="538.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="8.8" font-weight="700" fill="#15803d">OUTBOUND REGISTER</text>
+    </g>
+
+
+    <g>
+      <rect x="410" y="526" width="79" height="18" rx="4" fill="#fef2f2" stroke="#dc2626" stroke-width="1"/>
+      <text x="449.5" y="538.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="8.8" font-weight="700" fill="#b91c1c">ZERO INBOUND</text>
+    </g>
+
+
+  <rect x="634" y="425" width="204" height="132" rx="5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="646" y="446" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" font-weight="700" fill="#0f172a">Job Execution Sandbox</text>
+  <text x="646" y="468" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.7" fill="#475569">K8s Pod Mode (rootless)</text>
+  <text x="646" y="488" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.7" fill="#475569">Docker / DinD (isolated)</text>
+  <text x="646" y="508" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.7" fill="#64748b">SIGTERM clean unregister</text>
+
+    <g>
+      <rect x="646" y="526" width="85" height="18" rx="4" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1"/>
+      <text x="688.5" y="538.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="8.8" font-weight="700" fill="#1e293b">JOB WORKSPACE</text>
+    </g>
+
+
+  <!-- SOLID INFRASTRUCTURE BASE / FOUNDATION PLINTH -->
+  <rect x="244" y="596" width="620" height="74" rx="6" fill="#1e293b" stroke="#0f172a" stroke-width="1.5"/>
+  <rect x="256" y="601" width="228" height="16" rx="3" fill="#0f172a"/>
+  <text x="264" y="612" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="8.8" font-weight="700" letter-spacing="0.05em" fill="#94a3b8">BASE · INFRASTRUCTURE FOUNDATION</text>
+
+      <g>
+        <rect x="256" y="622" width="194" height="38" rx="4" fill="#293548" stroke="#475569" stroke-width="1"/>
+        <text x="266" y="637" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#f8fafc">Cloud &amp; Node Compute</text>
+        <text x="266" y="652" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="8.6" fill="#cbd5e1">AWS Multi-AZ EC2 · Azure Zones …</text>
+      </g>
+
+      <g>
+        <rect x="461" y="622" width="194" height="38" rx="4" fill="#293548" stroke="#475569" stroke-width="1"/>
+        <text x="471" y="637" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#f8fafc">Encrypted Storage</text>
+        <text x="471" y="652" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="8.6" fill="#cbd5e1">EBS gp3 (KMS) · StandardSSD · C…</text>
+      </g>
+
+      <g>
+        <rect x="666" y="622" width="194" height="38" rx="4" fill="#293548" stroke="#475569" stroke-width="1"/>
+        <text x="676" y="637" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#f8fafc">Metadata &amp; Hardening</text>
+        <text x="676" y="652" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="8.6" fill="#cbd5e1">IMDSv2 / Azure IMDS · Pod Secur…</text>
+      </g>
+
+
+  <!-- ====================================================================== -->
+  <!-- RIGHT RAIL: ADJACENT COMPONENTS & SUPPORTING SERVICES                  -->
+  <!-- ====================================================================== -->
+  <rect x="902" y="66" width="202" height="618" rx="6" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="912" y="83" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" letter-spacing="0.06em" fill="#475569">ADJACENT COMPONENTS</text>
+
+
+    <g>
+      <rect x="912" y="172" width="182" height="144" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2"/>
+      <rect x="912" y="172" width="4" height="144" rx="2" fill="#16a34a"/>
+      <text x="924" y="192" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a">Identity &amp; Secrets</text>
+  <text x="924" y="208" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">IAM Role / Managed Identity</text><text x="924" y="223" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">K8s Secrets / ESO / OIDC</text><text x="924" y="238" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">Zero Hardcoded Tokens</text>
+    <g>
+      <rect x="924" y="291" width="137" height="18" rx="4" fill="#ecfdf5" stroke="#16a34a" stroke-width="1"/>
+      <text x="992.5" y="303.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9" font-weight="700" fill="#15803d">ZERO HARDCODED SECRETS</text>
+    </g>
+  </g>
+
+
+    <g>
+      <rect x="912" y="340" width="182" height="148" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2"/>
+      <rect x="912" y="340" width="4" height="148" rx="2" fill="#0284c7"/>
+      <text x="924" y="360" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a">Observability &amp; Logs</text>
+  <text x="924" y="376" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">CloudWatch / Log Analytics</text><text x="924" y="391" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">VPC Flow Logs &amp; Audit</text><text x="924" y="406" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">Prometheus / Grafana</text>
+    <g>
+      <rect x="924" y="463" width="103" height="18" rx="4" fill="#ecfdf5" stroke="#16a34a" stroke-width="1"/>
+      <text x="975.5" y="475.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9" font-weight="700" fill="#15803d">TELEMETRY ACTIVE</text>
+    </g>
+  </g>
+
+
+    <g>
+      <rect x="912" y="512" width="182" height="156" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2"/>
+      <rect x="912" y="512" width="4" height="156" rx="2" fill="#16a34a"/>
+      <text x="924" y="532" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a">Build Cache &amp; Artifacts</text>
+  <text x="924" y="548" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">S3 / Azure Blob / RWX PVC</text><text x="924" y="563" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">Shared Ephemeral Cache</text><text x="924" y="578" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">Encrypted Build Artifacts</text>
+    <g>
+      <rect x="924" y="643" width="98" height="18" rx="4" fill="#ecfdf5" stroke="#16a34a" stroke-width="1"/>
+      <text x="973" y="655.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9" font-weight="700" fill="#15803d">SHARED CACHE ON</text>
+    </g>
+  </g>
+
+  <!-- ====================================================================== -->
+  <!-- ORTHOGONAL INTERFACE CONNECTORS                                        -->
+  <!-- ====================================================================== -->
+  <!-- Developers -> CI/CD Control Plane -->
+  <line x1="198" y1="112" x2="225" y2="112" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#arch-arrow-main)"/>
+
+  <!-- Platform Engineers -> Environment Perimeter (IaC) -->
+  <line x1="198" y1="285" x2="225" y2="285" stroke="#475569" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arch-arrow-ctrl)"/>
+
+  <!-- Operator Interface -> Runner Execution Layer (Audited, No SSH) -->
+  <path d="M 198 446 H 255" fill="none" stroke="#b91c1c" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#arch-arrow-sec)"/>
+
+  <!-- Internal vertical layer flows -->
+  <line x1="554" y1="268" x2="554" y2="278" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#arch-arrow-main)"/>
+  <line x1="554" y1="386" x2="554" y2="403" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#arch-arrow-main)"/>
+  <line x1="554" y1="570" x2="554" y2="593" stroke="#475569" stroke-width="1.5" stroke-dasharray="3 2" marker-end="url(#arch-arrow-ctrl)"/>
+
+  <!-- Runner Fleet <-> Job Sandbox -->
+  <line x1="622" y1="490" x2="632" y2="490" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#arch-arrow-main)"/>
+
+  <!-- Environment Perimeter <-> Adjacent Components (Right Rail) -->
+  <line x1="880" y1="244" x2="909" y2="244" stroke="#475569" stroke-width="1.5" stroke-dasharray="4 3" marker-start="url(#arch-arrow-ctrl)" marker-end="url(#arch-arrow-ctrl)"/>
+  <line x1="880" y1="414" x2="909" y2="414" stroke="#475569" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arch-arrow-ctrl)"/>
+  <line x1="880" y1="572" x2="909" y2="572" stroke="#1d4ed8" stroke-width="1.5" marker-start="url(#arch-arrow-main)" marker-end="url(#arch-arrow-main)"/>
+
+  <!-- ====================================================================== -->
+  <!-- LEGEND BAR                                                             -->
+  <!-- ====================================================================== -->
+  <rect x="16" y="696" width="1088" height="32" rx="5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="30" y="716" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" letter-spacing="0.05em" fill="#475569">LEGEND</text>
+
+  <line x1="92" y1="712" x2="122" y2="712" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#arch-arrow-main)"/>
+  <text x="130" y="716" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" fill="#334155">Job / Image / Cache Flow</text>
+
+  <line x1="274" y1="712" x2="304" y2="712" stroke="#475569" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arch-arrow-ctrl)"/>
+  <text x="312" y="716" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" fill="#334155">Control / IaC / Telemetry</text>
+
+  <line x1="454" y1="712" x2="484" y2="712" stroke="#b91c1c" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#arch-arrow-sec)"/>
+  <text x="492" y="716" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" fill="#334155">Audited Operator Path (No SSH)</text>
+
+  <rect x="676" y="705" width="22" height="14" rx="2" fill="#f0f6f8" stroke="#2c5967" stroke-width="1.4" stroke-dasharray="4 2"/>
+  <text x="706" y="716" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" fill="#334155">Trust / Network Perimeter</text>
+
+  <rect x="854" y="705" width="22" height="14" rx="2" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+  <text x="884" y="716" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" fill="#334155">Infrastructure Base</text>
+</svg>
