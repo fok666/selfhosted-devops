@@ -9,13 +9,15 @@ Production-grade Terraform infrastructure for autoscaling, ephemeral CI/CD runne
 > **Interactive DevSecOps Stack Builder:** [https://fok666.github.io/selfhosted-devops/](https://fok666.github.io/selfhosted-devops/)
 > Build and verify custom runner Dockerfiles, `terraform.tfvars`, CI/CD supply-chain pipelines, and downloadable `.zip` stack bundles right in your browser.
 
-## Supported Platforms
+## Supported Platforms & Ecosystem
 
-| Platform | Status | Azure | AWS |
-|----------|--------|-------|-----|
-| GitLab Runner | ✅ | ✅ | ✅ |
-| GitHub Actions | ✅ | ✅ | ✅ |
-| Azure DevOps Agent | ✅ | ✅ | ✅ |
+| Platform | Sibling Image Repository | Azure VMSS | AWS ASG | Kubernetes (Scale-to-Zero) | Standard Vendor Image |
+|----------|--------------------------|------------|---------|----------------------------|-----------------------|
+| **GitHub Actions** | [`fok666/github-selfhosted-runner`](https://github.com/fok666/github-selfhosted-runner) | ✅ | ✅ | ✅ (ARC `gha-runner-scale-set`) | `ghcr.io/actions/actions-runner:latest` |
+| **GitLab Runner** | [`fok666/gitlab-selfhosted-runner`](https://github.com/fok666/gitlab-selfhosted-runner) | ✅ | ✅ | ✅ (Official Helm K8s Executor) | `gitlab/gitlab-runner:alpine` |
+| **Azure DevOps Agent** | [`fok666/azure-devops-agent`](https://github.com/fok666/azure-devops-agent) | ✅ | ✅ | ✅ (KEDA `ScaledJob`) | Official MS Agent Pattern |
+
+> **AI-Safe Adoption:** This repository ships with [`AGENTS.md`](AGENTS.md), [`docs/llms.txt`](docs/llms.txt), and [`docs/stack-spec.schema.json`](docs/stack-spec.schema.json) so coding assistants can inspect, generate, and validate stacks safely without leaking secrets or bypassing `terraform plan` / `--dry-run`.
 
 ## Features
 
@@ -39,14 +41,18 @@ See [ARCHITECTURE.md](ARCHITECTURE.md), [DOCKER_IMAGES.md](DOCKER_IMAGES.md), an
 
 ```
 .
-├── azure/                       # Azure implementations
+├── azure/                       # Azure VMSS implementations
 │   ├── gitlab-runner/          # GitLab Runner on Azure VMSS
 │   ├── github-runner/          # GitHub Runner on Azure VMSS
 │   └── azure-devops-agent/     # Azure DevOps Agent on Azure VMSS
-├── aws/                        # AWS implementations
+├── aws/                        # AWS ASG implementations
 │   ├── gitlab-runner/          # GitLab Runner on AWS ASG
 │   ├── github-runner/          # GitHub Runner on AWS ASG
 │   └── azure-devops-agent/     # Azure DevOps Agent on AWS ASG
+├── kubernetes/                 # Kubernetes scale-to-zero manifests
+│   ├── github-runner/          # Official ARC gha-runner-scale-set values
+│   ├── gitlab-runner/          # Official GitLab Runner Helm chart values
+│   └── azure-devops-agent/     # KEDA ScaledJob (azure-pipelines scaler)
 ├── modules/                    # Shared Terraform modules
 │   ├── azure-vmss/            # Azure VMSS module
 │   └── aws-asg/               # AWS Auto Scaling Group module
@@ -59,8 +65,11 @@ See [ARCHITECTURE.md](ARCHITECTURE.md), [DOCKER_IMAGES.md](DOCKER_IMAGES.md), an
 │   ├── quick-deploy.sh        # Interactive deployment
 │   ├── validate-prerequisites.sh  # Prerequisites checker
 │   └── run-tests.sh           # Test runner
-└── docs/                       # Documentation & GitHub Pages Image Builder
-    ├── index.html             # Interactive Dockerfile Builder UI
+├── AGENTS.md                   # Safe AI agent instructions & guardrails
+└── docs/                       # Documentation & GitHub Pages Stack Builder
+    ├── index.html             # Interactive Stack Builder UI
+    ├── llms.txt               # AI discovery index
+    ├── stack-spec.schema.json # Machine-readable Stack Blueprint schema
     └── TERRAFORM_TESTING.md   # Test framework guide
 ```
 

@@ -853,11 +853,26 @@ code {
   color: var(--accent);
 }
 
-/* Cloud provider cards & cost banner */
-.cloud-grid {
+/* Cloud provider / deployment cards & cost banner */
+.cloud-grid,
+.deploy-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.7rem;
+}
+
+.three-col {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.source-subpanel {
+  margin-top: 0.75rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
 }
 
 .cost-banner {
@@ -896,13 +911,24 @@ code {
 }
 .hl-punct { color: #8b949e; }
 
-/* Stack Verification & Error Modes panel */
+/* Stack Verification & Error Modes panel (below generated code, collapsed by default) */
 .verify-card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  margin-bottom: 0.85rem;
+  margin-top: 0.85rem;
   overflow: hidden;
+}
+
+.verify-chevron {
+  display: inline-block;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+
+#verify-details[open] .verify-chevron {
+  transform: rotate(90deg);
 }
 
 .verify-summary {
@@ -1086,7 +1112,9 @@ code {
   .stats-bar,
   .runner-grid,
   .cloud-grid,
+  .deploy-grid,
   .two-col,
+  .three-col,
   .component-grid,
   .toggles-row {
     grid-template-columns: 1fr;

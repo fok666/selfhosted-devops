@@ -1,0 +1,41 @@
+# GitLab Runner Official Helm Chart — Kubernetes Executor (Dynamic 0..N Job Pods)
+# Chart: gitlab/gitlab-runner (https://charts.gitlab.io)
+# Docs:  https://docs.gitlab.com/runner/install/kubernetes.html
+
+gitlabUrl: "https://gitlab.com/"
+
+# Pre-created Kubernetes Secret with key `runner-token` (GitLab 17+ glrt-* auth token).
+secret: gitlab-runner-secret
+
+concurrent: 10
+checkInterval: 10
+terminationGracePeriodSeconds: 3600
+
+rbac:
+  create: true
+
+metrics:
+  enabled: true
+  portName: metrics
+  port: 9252
+
+runners:
+  config: |
+    [[runners]]
+      [runners.kubernetes]
+        namespace = "ci-runners"
+        # Default job image: use official alpine/ubuntu or fok666/* ecosystem profiles
+        image = "ghcr.io/fok666/gitlab-selfhosted-runner:latest-k8s"
+        privileged = false
+        allow_privilege_escalation = false
+        cpu_request = "500m"
+        memory_request = "1Gi"
+        cpu_limit = "2"
+        memory_limit = "4Gi"
+        poll_timeout = 300
+        cleanup_grace_period_seconds = 60
+
+securityContext:
+  runAsNonRoot: true
+  fsGroup: 65533
+  runAsUser: 100

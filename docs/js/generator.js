@@ -2,7 +2,11 @@ import {
   BASE_IMAGES,
   CLOUD_PROVIDERS,
   COMPONENTS,
+  DEPLOYMENT_TARGETS,
+  IMAGE_SOURCES,
+  K8S_CONTAINER_MODES,
   PLATFORMS,
+  PRESETS,
   REPO_NAME,
   REPO_OWNER,
   RUNNERS,
@@ -11,6 +15,74 @@ import {
 
 const APT_PKG_RE = /^[a-z0-9][a-z0-9+.-]{0,63}$/;
 const TAG_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/;
+const K8S_NS_RE = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/;
+
+/**
+ * Resolve the effective container image reference based on imageSource.
+ */
+export function resolveImageReference(inputConfig) {
+  const cfg = normalizeConfig(inputConfig);
+  const runnerMeta = RUNNERS[cfg.runner];
+  const sibling = runnerMeta.siblingRepo;
+
+  if (cfg.imageSource === 'fok666') {
+    const profile = sibling.profiles.includes(cfg.fok666Profile) ? cfg.fok666Profile : 'iac';
+    const baseRef = cfg.fok666Registry === 'dockerhub'
+      ? `${sibling.dockerHubImage}:${profile}`
+      : `${sibling.ghcrImage}:${sibling.tagPrefix}${profile}`;
+    const needsCustomLayer = hasExtraToolsBeyondProfile(cfg, profile);
+    return {
+      ref: needsCustomLayer
+        ? (cfg.platforms.length > 1
+          ? `ghcr.io/<your-org>/${runnerMeta.defaultImageName}:${cfg.imageTag}`
+          : `${runnerMeta.defaultImageName}:${cfg.imageTag}`)
+        : baseRef,
+      baseRef,
+      needsBuild: needsCustomLayer,
+      sourceLabel: `fok666/${sibling.name} (${profile})`
+    };
+  }
+
+  if (cfg.imageSource === 'vendor') {
+    const vendor = runnerMeta.vendorImage;
+    const needsCustomLayer = !vendor.isPrebuilt || cfg.components.length > 0 || cfg.extraAptPackages.length > 0;
+    return {
+      ref: needsCustomLayer
+        ? (cfg.platforms.length > 1
+          ? `ghcr.io/<your-org>/${runnerMeta.defaultImageName}:${cfg.imageTag}`
+          : `${runnerMeta.defaultImageName}:${cfg.imageTag}`)
+        : vendor.ref,
+      baseRef: vendor.ref,
+      needsBuild: needsCustomLayer,
+      sourceLabel: vendor.label
+    };
+  }
+
+  const localRef = `${runnerMeta.defaultImageName}:${cfg.imageTag}`;
+  const registryRef = `ghcr.io/<your-org>/${runnerMeta.defaultImageName}:${cfg.imageTag}`;
+  return {
+    ref: cfg.platforms.length > 1 ? registryRef : localRef,
+    baseRef: cfg.baseImage,
+    needsBuild: true,
+    sourceLabel: `Custom (${cfg.baseImage})`
+  };
+}
+
+/**
+ * Determine which selected components are NOT already bundled in a fok666/* profile.
+ */
+export function getExtraComponentsForProfile(components, profileId) {
+  const preset = PRESETS[profileId];
+  const included = new Set(preset ? resolveComponents(preset.components) : []);
+  return components.filter((id) => !included.has(id));
+}
+
+function hasExtraToolsBeyondProfile(cfg, profileId) {
+  return (
+    getExtraComponentsForProfile(cfg.components, profileId).length > 0 ||
+    cfg.extraAptPackages.length > 0
+  );
+}
 
 /**
  * Resolve dependencies (e.g. az-pwsh -> powershell) and preserve catalog order.
@@ -80,15 +152,40 @@ export function normalizeConfig(input = {}) {
 
   const rawInfra = input.infra && typeof input.infra === 'object' ? input.infra : {};
   const cloud = CLOUD_PROVIDERS[rawInfra.cloud] ? rawInfra.cloud : 'aws';
+  const deploymentTarget = DEPLOYMENT_TARGETS[rawInfra.deploymentTarget]
+    ? rawInfra.deploymentTarget
+    : cloud;
   const cloudMeta = CLOUD_PROVIDERS[cloud];
   const validRegions = cloudMeta.regions.map((r) => r.id);
   const region = validRegions.includes(rawInfra.region) ? rawInfra.region : cloudMeta.defaultRegion;
   const tier = SIZING_TIERS[rawInfra.tier] ? rawInfra.tier : 'production';
   const rawProj = String(rawInfra.projectName || '').trim().replace(/[^a-zA-Z0-9-]/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
   const projectName = rawProj || `${tier}-${runner}`;
+  const scaleToZero = rawInfra.scaleToZero !== undefined
+    ? Boolean(rawInfra.scaleToZero)
+    : (deploymentTarget === 'kubernetes' || tier === 'minimal');
+
+  const rawK8s = rawInfra.k8s && typeof rawInfra.k8s === 'object' ? rawInfra.k8s : {};
+  const rawNs = String(rawK8s.namespace || 'ci-runners').trim().toLowerCase();
+  const k8sNamespace = K8S_NS_RE.test(rawNs) ? rawNs : 'ci-runners';
+  const k8sContainerMode = K8S_CONTAINER_MODES[rawK8s.containerMode]
+    ? rawK8s.containerMode
+    : 'kubernetes';
+  const k8sMaxReplicas = Math.max(1, Math.min(200, Number(rawK8s.maxReplicas) || SIZING_TIERS[tier].max));
+  const k8sMinReplicas = scaleToZero
+    ? 0
+    : Math.max(0, Math.min(k8sMaxReplicas, Number(rawK8s.minReplicas) || Math.max(1, SIZING_TIERS[tier].min)));
+
+  const imageSource = IMAGE_SOURCES[input.imageSource] ? input.imageSource : 'custom';
+  const siblingProfiles = RUNNERS[runner].siblingRepo.profiles;
+  const fok666Profile = siblingProfiles.includes(input.fok666Profile) ? input.fok666Profile : 'iac';
+  const fok666Registry = input.fok666Registry === 'dockerhub' ? 'dockerhub' : 'ghcr';
 
   return {
     runner,
+    imageSource,
+    fok666Profile,
+    fok666Registry,
     baseImage,
     platforms,
     components,
@@ -99,15 +196,23 @@ export function normalizeConfig(input = {}) {
     extraAptPackages,
     rejectedAptPackages,
     infra: {
+      deploymentTarget,
       cloud,
       region,
       tier,
       projectName,
+      scaleToZero,
       useSpot: rawInfra.useSpot !== undefined ? Boolean(rawInfra.useSpot) : true,
       privateNetwork: rawInfra.privateNetwork !== undefined ? Boolean(rawInfra.privateNetwork) : true,
       distributedCache: Boolean(rawInfra.distributedCache),
       centralizedLogging: rawInfra.centralizedLogging !== undefined ? Boolean(rawInfra.centralizedLogging) : true,
-      runnerMonitoring: Boolean(rawInfra.runnerMonitoring)
+      runnerMonitoring: Boolean(rawInfra.runnerMonitoring),
+      k8s: {
+        namespace: k8sNamespace,
+        containerMode: k8sContainerMode,
+        minReplicas: k8sMinReplicas,
+        maxReplicas: k8sMaxReplicas
+      }
     }
   };
 }
@@ -297,10 +402,157 @@ EOF`;
 
 /**
  * Generate a complete, self-contained, BuildKit-ready Dockerfile.
+ * Supports:
+ * - imageSource='custom': full from-scratch Dockerfile from Base OS
+ * - imageSource='fok666': thin extension FROM ghcr.io/fok666/<repo>:latest-<profile>
+ *   (or zero-build reference when no extra tools are added)
+ * - imageSource='vendor': thin extension FROM official vendor image (or official MS pattern for AzDO)
  */
 export function generateDockerfile(inputConfig) {
   const cfg = normalizeConfig(inputConfig);
   const runnerMeta = RUNNERS[cfg.runner];
+  const imgInfo = resolveImageReference(cfg);
+
+  // Prebuilt ecosystem (fok666/*) or prebuilt official vendor image
+  if (cfg.imageSource === 'fok666') {
+    const extraComponents = getExtraComponentsForProfile(cfg.components, cfg.fok666Profile);
+    if (extraComponents.length === 0 && cfg.extraAptPackages.length === 0) {
+      return [
+        '# syntax=docker/dockerfile:1',
+        '# =============================================================================',
+        `# Prebuilt Ecosystem Image — No Custom Build Required!`,
+        `# Source Repo: ${runnerMeta.siblingRepo.url}`,
+        `# Image Ref:   ${imgInfo.baseRef}`,
+        `# Profile:     ${cfg.fok666Profile} (multi-arch: linux/amd64, linux/arm64)`,
+        `# Generated:   https://${REPO_OWNER}.github.io/${REPO_NAME}/`,
+        '# =============================================================================',
+        '#',
+        '# Pull and deploy this pre-scanned, multi-arch image directly, OR uncomment',
+        '# extra layers below (or select additional components in Step 4) to extend it.',
+        '',
+        `FROM ${imgInfo.baseRef}`,
+        ''
+      ].join('\n');
+    }
+
+    const pinArgLines = [];
+    if (cfg.pinVersions) {
+      for (const id of extraComponents) {
+        const pin = COMPONENTS[id].versionPin;
+        if (pin) pinArgLines.push(`ARG ${pin.arg}=${pin.default}`);
+      }
+    }
+
+    const extLines = [
+      '# syntax=docker/dockerfile:1',
+      '# =============================================================================',
+      `# Thin Extension of Prebuilt Ecosystem Image (${runnerMeta.siblingRepo.name})`,
+      `# Base Image:  ${imgInfo.baseRef}`,
+      `# Extra Tools: ${extraComponents.length ? extraComponents.join(', ') : 'extra APT packages'}`,
+      `# Source Repo: ${runnerMeta.siblingRepo.url}`,
+      `# Generated:   https://${REPO_OWNER}.github.io/${REPO_NAME}/`,
+      '# =============================================================================',
+      '',
+      `FROM ${imgInfo.baseRef}`,
+      '',
+      'ARG TARGETARCH=amd64',
+      ...pinArgLines,
+      'USER root',
+      'ENV DEBIAN_FRONTEND=noninteractive'
+    ];
+
+    for (const id of extraComponents) {
+      extLines.push('', COMPONENTS[id].dockerfile);
+    }
+
+    if (cfg.extraAptPackages.length > 0) {
+      extLines.push(
+        '',
+        '# Additional custom apt packages',
+        'RUN apt-get update \\',
+        `    && apt-get install -y --no-install-recommends ${cfg.extraAptPackages.join(' ')} \\`,
+        '    && rm -rf /var/lib/apt/lists/*'
+      );
+    }
+
+    if (cfg.nonRoot) {
+      extLines.push('', 'USER runner');
+    }
+    extLines.push('');
+    return extLines.join('\n');
+  }
+
+  if (cfg.imageSource === 'vendor' && runnerMeta.vendorImage.isPrebuilt) {
+    if (cfg.components.length === 0 && cfg.extraAptPackages.length === 0) {
+      return [
+        '# syntax=docker/dockerfile:1',
+        '# =============================================================================',
+        `# Official Vendor Image — No Custom Build Required!`,
+        `# Vendor:      ${runnerMeta.vendorImage.label}`,
+        `# Image Ref:   ${runnerMeta.vendorImage.ref}`,
+        `# Docs:        ${runnerMeta.vendorImage.docsUrl}`,
+        `# Generated:   https://${REPO_OWNER}.github.io/${REPO_NAME}/`,
+        '# =============================================================================',
+        '#',
+        '# Use this official upstream image directly in Kubernetes (ARC/Helm) or Docker.',
+        '# Select components in Step 4 if you want to layer extra CLI tools on top.',
+        '',
+        `FROM ${runnerMeta.vendorImage.ref}`,
+        ''
+      ].join('\n');
+    }
+
+    const pinArgLines = [];
+    if (cfg.pinVersions) {
+      for (const id of cfg.components) {
+        const pin = COMPONENTS[id].versionPin;
+        if (pin) pinArgLines.push(`ARG ${pin.arg}=${pin.default}`);
+      }
+    }
+
+    const vendorBase = cfg.runner === 'gitlab-runner' ? 'gitlab/gitlab-runner:ubuntu' : runnerMeta.vendorImage.ref;
+    const extLines = [
+      '# syntax=docker/dockerfile:1',
+      '# =============================================================================',
+      `# Official Vendor Image + Custom DevOps Toolchain`,
+      `# Base Image:  ${vendorBase}`,
+      `# Components:  ${cfg.components.join(', ') || 'extra APT packages'}`,
+      `# Generated:   https://${REPO_OWNER}.github.io/${REPO_NAME}/`,
+      '# =============================================================================',
+      '',
+      `FROM ${vendorBase}`,
+      '',
+      'ARG TARGETARCH=amd64',
+      ...pinArgLines,
+      'USER root',
+      'ENV DEBIAN_FRONTEND=noninteractive',
+      '',
+      'RUN apt-get update \\',
+      '    && apt-get install -y --no-install-recommends ca-certificates curl gnupg jq unzip \\',
+      '    && rm -rf /var/lib/apt/lists/*'
+    ];
+
+    for (const id of cfg.components) {
+      extLines.push('', COMPONENTS[id].dockerfile);
+    }
+
+    if (cfg.extraAptPackages.length > 0) {
+      extLines.push(
+        '',
+        '# Additional custom apt packages',
+        'RUN apt-get update \\',
+        `    && apt-get install -y --no-install-recommends ${cfg.extraAptPackages.join(' ')} \\`,
+        '    && rm -rf /var/lib/apt/lists/*'
+      );
+    }
+
+    if (cfg.nonRoot && cfg.runner === 'github-runner') {
+      extLines.push('', 'USER runner');
+    }
+    extLines.push('');
+    return extLines.join('\n');
+  }
+
   const componentNames = cfg.components.length
     ? cfg.components.join(', ')
     : 'minimal (none)';
@@ -420,19 +672,23 @@ export function generateDockerfile(inputConfig) {
 export function generateCommands(inputConfig) {
   const cfg = normalizeConfig(inputConfig);
   const runnerMeta = RUNNERS[cfg.runner];
+  const imgInfo = resolveImageReference(cfg);
   const localRef = `${runnerMeta.defaultImageName}:${cfg.imageTag}`;
   const registryRef = `ghcr.io/<your-org>/${runnerMeta.defaultImageName}:${cfg.imageTag}`;
+  const effectiveRef = imgInfo.ref;
   const multiArch = cfg.platforms.length > 1;
 
-  const buildCmd = multiArch
-    ? `docker buildx build \\\n  --platform ${cfg.platforms.join(',')} \\\n  -t ${registryRef} \\\n  --push .`
-    : `docker build \\\n  --platform ${cfg.platforms[0]} \\\n  -t ${localRef} .`;
+  const buildCmd = !imgInfo.needsBuild
+    ? `# Prebuilt multi-arch image — no local build required!\ndocker pull ${effectiveRef}`
+    : multiArch
+      ? `docker buildx build \\\n  --platform ${cfg.platforms.join(',')} \\\n  -t ${registryRef} \\\n  --push .`
+      : `docker build \\\n  --platform ${cfg.platforms[0]} \\\n  -t ${localRef} .`;
 
   const envLines = runnerMeta.envVars
     .map((e) => `  -e ${e.key}="${e.example}" \\`)
     .join('\n');
 
-  const dockerSock = cfg.components.includes('docker-cli')
+  const dockerSock = (cfg.components.includes('docker-cli') || (cfg.imageSource === 'fok666' && cfg.fok666Profile !== 'minimal'))
     ? '  -v /var/run/docker.sock:/var/run/docker.sock \\\n'
     : '';
 
@@ -440,14 +696,16 @@ export function generateCommands(inputConfig) {
     'docker run -d --restart unless-stopped \\',
     `  --name ${cfg.runner}-1 \\`,
     envLines,
-    `${dockerSock}  ${multiArch ? registryRef : localRef}`
+    `${dockerSock}  ${effectiveRef}`
   ].join('\n');
 
-  const tfSnippet = `# Drop into ${runnerMeta.terraformModule}/terraform.tfvars\n${runnerMeta.terraformVar} = "${multiArch ? registryRef : localRef}"`;
+  const tfSnippet = `# Drop into ${runnerMeta.terraformModule}/terraform.tfvars\n${runnerMeta.terraformVar} = "${effectiveRef}"`;
 
   return {
     localRef,
     registryRef,
+    effectiveRef,
+    needsBuild: imgInfo.needsBuild,
     buildCmd,
     runCmd,
     tfSnippet
@@ -510,6 +768,7 @@ export function generateTerraformStack(inputConfig) {
     region,
     tier,
     projectName,
+    scaleToZero,
     useSpot,
     privateNetwork,
     distributedCache,
@@ -517,15 +776,16 @@ export function generateTerraformStack(inputConfig) {
     runnerMonitoring
   } = cfg.infra;
   const tierMeta = SIZING_TIERS[tier];
+  const minCount = scaleToZero ? 0 : tierMeta.min;
   const cost = estimateMonthlyCost(cfg);
-  const commands = generateCommands(cfg);
-  const imageRef = cfg.platforms.length > 1 ? commands.registryRef : commands.localRef;
+  const imgInfo = resolveImageReference(cfg);
+  const imageRef = imgInfo.ref;
   const directory = `${cloud}/${cfg.runner}`;
 
   const lines = [
     '# =============================================================================',
     `# Self-Hosted DevOps Terraform Variables (${cloud.toUpperCase()} — ${RUNNERS[cfg.runner].name})`,
-    `# Sizing Tier: ${tierMeta.name} | Est. Cost: ~$${cost.low}-${cost.high}/mo (${cost.spotLabel})`,
+    `# Sizing Tier: ${tierMeta.name} | Scale-to-Zero: ${scaleToZero} | Est. Cost: ~$${cost.low}-${cost.high}/mo (${cost.spotLabel})`,
     `# Target Dir:  ${directory}/terraform.tfvars`,
     '# =============================================================================',
     '',
@@ -565,7 +825,7 @@ export function generateTerraformStack(inputConfig) {
         `instance_types     = ["${cost.instanceType}"]`,
         `use_spot_instances = ${useSpot}`,
         'spot_max_price     = ""',
-        `min_instances      = ${tierMeta.min}`,
+        `min_instances      = ${minCount}`,
         `max_instances      = ${tierMeta.max}`,
         `default_instances  = ${tierMeta.desired}`,
         'agent_count_per_instance = 0'
@@ -575,7 +835,7 @@ export function generateTerraformStack(inputConfig) {
         `instance_type      = "${cost.instanceType}"`,
         `use_spot_instances = ${useSpot}`,
         'spot_max_price     = ""',
-        `min_size           = ${tierMeta.min}`,
+        `min_size           = ${minCount}`,
         `max_size           = ${tierMeta.max}`,
         `desired_capacity   = ${tierMeta.desired}`,
         'runner_count_per_instance = 0',
@@ -590,7 +850,7 @@ export function generateTerraformStack(inputConfig) {
       `vm_sku             = "${cost.instanceType}"`,
       `use_spot_instances = ${useSpot}`,
       'spot_max_price     = -1',
-      `min_instances      = ${tierMeta.min}`,
+      `min_instances      = ${minCount}`,
       `max_instances      = ${tierMeta.max}`,
       `default_instances  = ${tierMeta.desired}`,
       `${cfg.runner === 'azure-devops-agent' ? 'agent_count_per_instance' : 'runner_count_per_instance'} = 0`,
@@ -917,15 +1177,447 @@ stages:
 }
 
 /**
+ * Generate Kubernetes scale-to-zero deployment manifests and Helm commands:
+ * - GitHub Actions: Official Actions Runner Controller (ARC) gha-runner-scale-set
+ * - GitLab Runner: Official gitlab/gitlab-runner Helm chart (Kubernetes executor)
+ * - Azure DevOps: KEDA ScaledJob with azure-pipelines scaler (ephemeral --once pods)
+ */
+export function generateKubernetesStack(inputConfig) {
+  const cfg = normalizeConfig(inputConfig);
+  const imgInfo = resolveImageReference(cfg);
+  const { projectName, scaleToZero, runnerMonitoring, distributedCache, k8s } = cfg.infra;
+  const ns = k8s.namespace;
+  const minRep = scaleToZero ? 0 : Math.max(1, k8s.minReplicas);
+  const maxRep = k8s.maxReplicas;
+
+  if (cfg.runner === 'github-runner') {
+    const filename = `kubernetes/github-runner/values-arc.yaml`;
+    const containerModeBlock = k8s.containerMode === 'dind'
+      ? `containerMode:\n  type: "dind"`
+      : k8s.containerMode === 'kubernetes'
+        ? `containerMode:\n  type: "kubernetes"\n  kubernetesModeWorkVolumeClaim:\n    accessModes: ["ReadWriteOnce"]\n    storageClassName: "standard"\n    resources:\n      requests:\n        storage: 10Gi`
+        : `# Standard pod mode (no DinD sidecar — compatible with Restricted Pod Security Standards)`;
+
+    const runnerImage = imgInfo.ref;
+    const manifest = `# =============================================================================
+# GitHub Actions Runner Controller (ARC) — Scale-to-Zero Helm Values
+# Runner Image: ${runnerImage}
+# Scaling:      ${minRep}..${maxRep} pods (scale-to-zero=${scaleToZero})
+# Docs:         https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners-with-actions-runner-controller
+# =============================================================================
+
+githubConfigUrl: "https://github.com/<your-org-or-repo>"
+
+# Reference a pre-created Kubernetes Secret (never commit tokens to Git!)
+# Prefer a GitHub App (github_app_id, github_app_installation_id, github_app_private_key)
+# or a fine-grained PAT (github_token).
+githubConfigSecret: arc-github-secret
+
+runnerScaleSetName: "${projectName}"
+minRunners: ${minRep}
+maxRunners: ${maxRep}
+
+${containerModeBlock}
+
+template:
+  spec:
+    securityContext:
+      fsGroup: 1000
+    containers:
+      - name: runner
+        image: "${runnerImage}"
+        imagePullPolicy: IfNotPresent
+        command: ["/home/runner/run.sh"]
+        resources:
+          requests:
+            cpu: "500m"
+            memory: "1Gi"
+          limits:
+            cpu: "2"
+            memory: "4Gi"
+${runnerMonitoring ? `\n# Expose ARC controller/listener Prometheus metrics\nmetrics:\n  controllerManagerAddr: ":8080"\n  listenerAddr: ":8080"\n  listenerEndpoint: "/metrics"` : ''}
+`;
+
+    const deployCmd = `# 1. Install ARC Controller (once per cluster)
+helm upgrade --install arc \\
+  --namespace arc-systems --create-namespace \\
+  oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set-controller
+
+# 2. Create namespace & GitHub App/PAT secret (never commit secrets!)
+kubectl create namespace ${ns} --dry-run=client -o yaml | kubectl apply -f -
+kubectl create secret generic arc-github-secret \\
+  --namespace ${ns} \\
+  --from-literal=github_token="<REPLACE_WITH_GITHUB_PAT>"
+
+# 3. Deploy dynamic scale-to-zero Runner Scale Set
+helm upgrade --install ${projectName} \\
+  --namespace ${ns} \\
+  -f ${filename} \\
+  oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set`;
+
+    return {
+      methodLabel: 'GitHub Actions Runner Controller (ARC)',
+      directory: 'kubernetes/github-runner',
+      primaryFilename: filename,
+      primaryManifest: manifest,
+      deployCmd,
+      scaleSummary: `${minRep} → ${maxRep} pods (ARC Scale Set)`
+    };
+  }
+
+  if (cfg.runner === 'gitlab-runner') {
+    const filename = `kubernetes/gitlab-runner/values-helm.yaml`;
+    const jobImage = imgInfo.ref;
+    const privileged = k8s.containerMode === 'dind';
+    const manifest = `# =============================================================================
+# GitLab Runner Official Helm Chart — Kubernetes Executor (Dynamic 0..N Pods)
+# Job Image:    ${jobImage}
+# Concurrency:  max ${maxRep} parallel job pods (inherently scales to 0 idle job pods)
+# Docs:         https://docs.gitlab.com/runner/install/kubernetes.html
+# =============================================================================
+
+gitlabUrl: "https://gitlab.com/"
+
+# Reference a pre-created Secret containing 'runner-token' (glrt-...)
+secret: gitlab-runner-secret
+
+concurrent: ${maxRep}
+checkInterval: 10
+terminationGracePeriodSeconds: 3600
+
+rbac:
+  create: true
+
+metrics:
+  enabled: ${runnerMonitoring}
+  portName: metrics
+  port: 9252
+
+runners:
+  config: |
+    [[runners]]
+      [runners.kubernetes]
+        namespace = "${ns}"
+        image = "${jobImage}"
+        privileged = ${privileged}
+        allow_privilege_escalation = ${privileged}
+        cpu_request = "500m"
+        memory_request = "1Gi"
+        cpu_limit = "2"
+        memory_limit = "4Gi"
+        poll_timeout = 300
+        cleanup_grace_period_seconds = 60
+${distributedCache ? `      [runners.cache]\n        Type = "s3"\n        Shared = true\n        [runners.cache.s3]\n          ServerAddress = "s3.amazonaws.com"\n          BucketName = "${projectName}-cache"\n          BucketLocation = "${cfg.infra.region}"` : ''}
+
+securityContext:
+  runAsNonRoot: ${cfg.nonRoot}
+  fsGroup: 65533
+  runAsUser: 100
+`;
+
+    const deployCmd = `# 1. Add official GitLab Helm repo
+helm repo add gitlab https://charts.gitlab.io
+helm repo update
+
+# 2. Create namespace & runner auth token secret (GitLab 17+ glrt-* token)
+kubectl create namespace ${ns} --dry-run=client -o yaml | kubectl apply -f -
+kubectl create secret generic gitlab-runner-secret \\
+  --namespace ${ns} \\
+  --from-literal=runner-registration-token="" \\
+  --from-literal=runner-token="<REPLACE_WITH_GLRT_TOKEN>"
+
+# 3. Install / upgrade GitLab Runner (Kubernetes executor scales job pods 0..${maxRep})
+helm upgrade --install ${projectName} gitlab/gitlab-runner \\
+  --namespace ${ns} \\
+  -f ${filename}`;
+
+    return {
+      methodLabel: 'GitLab Runner Helm Chart (Kubernetes Executor)',
+      directory: 'kubernetes/gitlab-runner',
+      primaryFilename: filename,
+      primaryManifest: manifest,
+      deployCmd,
+      scaleSummary: `0 → ${maxRep} job pods (K8s Executor)`
+    };
+  }
+
+  // azure-devops-agent (KEDA ScaledJob)
+  const filename = `kubernetes/azure-devops-agent/keda-scaledjob.yaml`;
+  const agentImage = imgInfo.ref;
+  const privileged = k8s.containerMode === 'dind';
+  const manifest = `# =============================================================================
+# Azure DevOps Self-Hosted Agent — KEDA ScaledJob (Dynamic Scale-to-Zero)
+# Agent Image:  ${agentImage}
+# Scaling:      ${minRep}..${maxRep} ephemeral (--once) pods driven by pool queue depth
+# Docs:         https://keda.sh/docs/latest/scalers/azure-pipelines/
+# =============================================================================
+
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: ${projectName}-azdo-auth
+  namespace: ${ns}
+spec:
+  secretTargetRef:
+    - parameter: personalAccessToken
+      name: azdo-agent-secret
+      key: AZP_TOKEN
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledJob
+metadata:
+  name: ${projectName}
+  namespace: ${ns}
+spec:
+  minReplicaCount: ${minRep}
+  maxReplicaCount: ${maxRep}
+  pollingInterval: 15
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 5
+  scalingStrategy:
+    strategy: default
+  triggers:
+    - type: azure-pipelines
+      metadata:
+        poolName: "Default"
+        organizationURLFromEnv: "AZP_URL"
+      authenticationRef:
+        name: ${projectName}-azdo-auth
+  jobTargetRef:
+    backoffLimit: 0
+    template:
+      spec:
+        restartPolicy: Never
+        containers:
+          - name: azdo-agent
+            image: "${agentImage}"
+            imagePullPolicy: IfNotPresent
+            env:
+              - name: AZP_URL
+                valueFrom:
+                  secretKeyRef:
+                    name: azdo-agent-secret
+                    key: AZP_URL
+              - name: AZP_TOKEN
+                valueFrom:
+                  secretKeyRef:
+                    name: azdo-agent-secret
+                    key: AZP_TOKEN
+              - name: AZP_POOL
+                value: "Default"
+              - name: AZP_WORK
+                value: "/_work"
+              - name: AZP_AGENT_ONCE
+                value: "true"
+            securityContext:
+              privileged: ${privileged}
+              allowPrivilegeEscalation: ${privileged}
+            resources:
+              requests:
+                cpu: "500m"
+                memory: "1Gi"
+              limits:
+                cpu: "2"
+                memory: "4Gi"
+`;
+
+  const deployCmd = `# 1. Install KEDA (once per cluster)
+helm repo add kedacore https://kedacore.github.io/charts && helm repo update
+helm upgrade --install keda kedacore/keda --namespace keda --create-namespace
+
+# 2. Create namespace & Azure DevOps PAT secret (Agent Pools: Read & Manage)
+kubectl create namespace ${ns} --dry-run=client -o yaml | kubectl apply -f -
+kubectl create secret generic azdo-agent-secret \\
+  --namespace ${ns} \\
+  --from-literal=AZP_URL="https://dev.azure.com/<your-org>" \\
+  --from-literal=AZP_TOKEN="<REPLACE_WITH_AZDO_PAT>"
+
+# 3. Apply KEDA TriggerAuthentication & ScaledJob (scales ${minRep}..${maxRep})
+kubectl apply -f ${filename}`;
+
+  return {
+    methodLabel: 'KEDA ScaledJob (Azure Pipelines Scaler)',
+    directory: 'kubernetes/azure-devops-agent',
+    primaryFilename: filename,
+    primaryManifest: manifest,
+    deployCmd,
+    scaleSummary: `${minRep} → ${maxRep} ephemeral pods (KEDA)`
+  };
+}
+
+/**
+ * Generate Docker Compose & sibling-repo host launcher rollout config.
+ */
+export function generateDockerComposeStack(inputConfig) {
+  const cfg = normalizeConfig(inputConfig);
+  const runnerMeta = RUNNERS[cfg.runner];
+  const imgInfo = resolveImageReference(cfg);
+  const sibling = runnerMeta.siblingRepo;
+  const useDockerSock = cfg.components.includes('docker-cli') || (cfg.imageSource === 'fok666' && cfg.fok666Profile !== 'minimal');
+
+  const envBlock = runnerMeta.envVars
+    .map((e) => `      ${e.key}: "\${${e.key}${e.required ? ':?required' : `:-${e.example}`}}"`)
+    .join('\n');
+
+  const composeYaml = `# =============================================================================
+# Self-Hosted DevOps — Docker Compose Single-Host / Local Rollout
+# Runner: ${runnerMeta.name}
+# Image:  ${imgInfo.ref}
+# =============================================================================
+
+services:
+  ${cfg.runner}:
+    image: ${imgInfo.ref}${imgInfo.needsBuild ? '\n    build:\n      context: .' : ''}
+    container_name: ${cfg.runner}-1
+    restart: ${cfg.ephemeral ? 'on-failure' : 'unless-stopped'}
+    stop_grace_period: 60s
+    environment:
+${envBlock}
+${useDockerSock ? `    volumes:\n      - /var/run/docker.sock:/var/run/docker.sock\n      - runner_work:${runnerMeta.workDir}` : `    volumes:\n      - runner_work:${runnerMeta.workDir}`}
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
+
+volumes:
+  runner_work:
+`;
+
+  const hostScriptCmd = `# Option A: Start with Docker Compose (export required secrets first)
+docker compose up -d
+
+# Option B: Use sibling repo multi-runner host launcher & cloud Spot monitor
+# Source: ${sibling.url}
+curl -fsSLO ${sibling.rawBaseUrl}/run.sh
+curl -fsSLO ${sibling.rawBaseUrl}/stop.sh
+curl -fsSLO ${sibling.rawBaseUrl}/ec2_monitor.sh
+curl -fsSLO ${sibling.rawBaseUrl}/vmss_monitor.sh
+chmod +x run.sh stop.sh ec2_monitor.sh vmss_monitor.sh`;
+
+  return {
+    filename: 'docker-compose.yml',
+    composeYaml,
+    hostScriptCmd
+  };
+}
+
+/**
+ * Generate a deterministic, machine-readable Stack Blueprint (stack-spec.json)
+ * and a safe AI-adoption rollout prompt for coding agents.
+ */
+export function generateStackBlueprint(inputConfig, verificationReport = null) {
+  const cfg = normalizeConfig(inputConfig);
+  const runnerMeta = RUNNERS[cfg.runner];
+  const imgInfo = resolveImageReference(cfg);
+  const target = cfg.infra.deploymentTarget;
+
+  const spec = {
+    $schema: `https://${REPO_OWNER}.github.io/${REPO_NAME}/stack-spec.schema.json`,
+    schemaVersion: '1.0.0',
+    generator: `https://${REPO_OWNER}.github.io/${REPO_NAME}/`,
+    runner: {
+      platform: cfg.runner,
+      name: runnerMeta.name,
+      siblingRepository: runnerMeta.siblingRepo.url,
+      ephemeral: cfg.ephemeral,
+      nonRoot: cfg.nonRoot
+    },
+    image: {
+      source: cfg.imageSource,
+      reference: imgInfo.ref,
+      baseReference: imgInfo.baseRef,
+      needsCustomBuild: imgInfo.needsBuild,
+      platforms: cfg.platforms,
+      pinVersions: cfg.pinVersions,
+      components: cfg.components,
+      extraAptPackages: cfg.extraAptPackages
+    },
+    deployment: {
+      target,
+      scaleToZero: cfg.infra.scaleToZero,
+      projectName: cfg.infra.projectName,
+      ...(target === 'kubernetes'
+        ? {
+            kubernetes: {
+              namespace: cfg.infra.k8s.namespace,
+              containerMode: cfg.infra.k8s.containerMode,
+              minReplicas: cfg.infra.scaleToZero ? 0 : cfg.infra.k8s.minReplicas,
+              maxReplicas: cfg.infra.k8s.maxReplicas,
+              distributedCache: cfg.infra.distributedCache,
+              runnerMonitoring: cfg.infra.runnerMonitoring
+            }
+          }
+        : target === 'docker'
+          ? {
+              docker: {
+                composeFile: 'docker-compose.yml',
+                siblingLauncherUrl: `${runnerMeta.siblingRepo.rawBaseUrl}/run.sh`
+              }
+            }
+          : {
+              cloud: cfg.infra.cloud,
+              region: cfg.infra.region,
+              tier: cfg.infra.tier,
+              useSpot: cfg.infra.useSpot,
+              privateNetwork: cfg.infra.privateNetwork,
+              distributedCache: cfg.infra.distributedCache,
+              centralizedLogging: cfg.infra.centralizedLogging,
+              runnerMonitoring: cfg.infra.runnerMonitoring
+            })
+    },
+    safetyGuardrails: [
+      'Never commit real tokens, PATs, or private keys; inject via TF_VAR_*, Kubernetes Secrets, or OIDC.',
+      'Run terraform plan / helm diff / kubectl apply --dry-run=server before mutating production infrastructure.',
+      'Prefer non-root containers, ephemeral single-job execution, and scale-to-zero to minimize blast radius and idle cost.',
+      'Verify generated artifacts with node --test, terraform test, or yamllint before rollout.'
+    ],
+    verification: verificationReport
+      ? {
+          status: verificationReport.status,
+          counts: verificationReport.counts,
+          findingIds: verificationReport.findings.map((f) => `${f.id}:${f.severity}`)
+        }
+      : null
+  };
+
+  const json = JSON.stringify(spec, null, 2) + '\n';
+  return { filename: 'stack-spec.json', spec, json };
+}
+
+/**
  * Generate all files for a complete downloadable DevSecOps stack bundle (.zip).
  */
 export function generateStackBundleFiles(inputConfig, verificationReport = null) {
   const cfg = normalizeConfig(inputConfig);
   const runnerMeta = RUNNERS[cfg.runner];
+  const imgInfo = resolveImageReference(cfg);
   const dockerfile = generateDockerfile(cfg);
   const commands = generateCommands(cfg);
-  const tfStack = generateTerraformStack(cfg);
   const ci = generateCiPipeline(cfg);
+  const blueprint = generateStackBlueprint(cfg, verificationReport);
+  const target = cfg.infra.deploymentTarget;
+
+  let deployFile;
+  let deploySummary;
+  let deploySteps;
+
+  if (target === 'kubernetes') {
+    const k8sStack = generateKubernetesStack(cfg);
+    deployFile = { name: k8sStack.primaryFilename, content: k8sStack.primaryManifest };
+    deploySummary = `Kubernetes — ${k8sStack.methodLabel} (${k8sStack.scaleSummary})`;
+    deploySteps = k8sStack.deployCmd;
+  } else if (target === 'docker') {
+    const dockerStack = generateDockerComposeStack(cfg);
+    deployFile = { name: dockerStack.filename, content: dockerStack.composeYaml };
+    deploySummary = 'Docker Compose / Single Host';
+    deploySteps = dockerStack.hostScriptCmd;
+  } else {
+    const tfStack = generateTerraformStack(cfg);
+    deployFile = { name: `${tfStack.directory}/terraform.tfvars`, content: tfStack.tfvars };
+    deploySummary = `\`${tfStack.directory}\` (\`${tfStack.cost.instanceType}\`, ${tfStack.cost.spotLabel}, est. ~$${tfStack.cost.low}-$${tfStack.cost.high}/mo)`;
+    deploySteps = tfStack.deployCmd;
+  }
 
   let verifySection = '';
   if (verificationReport && Array.isArray(verificationReport.findings)) {
@@ -944,39 +1636,39 @@ Generated by the [Self-Hosted DevOps Stack Builder](https://${REPO_OWNER}.github
 ## Stack Summary
 
 - **Runner Platform:** ${runnerMeta.name} (\`${cfg.runner}\`)
-- **Base OS:** \`${cfg.baseImage}\`
+- **Sibling Image Repo:** [${runnerMeta.siblingRepo.name}](${runnerMeta.siblingRepo.url})
+- **Image Source:** \`${cfg.imageSource}\` (\`${imgInfo.ref}\`)
 - **Target Platforms:** \`${cfg.platforms.join(', ')}\`
-- **Components (${cfg.components.length}):** ${cfg.components.length ? cfg.components.join(', ') : 'minimal'}
-- **Hardening:** non-root=\`${cfg.nonRoot}\`, ephemeral=\`${cfg.ephemeral}\`, pinned-versions=\`${cfg.pinVersions}\`
-- **Cloud Target:** \`${tfStack.directory}\` (\`${tfStack.cost.instanceType}\`, ${tfStack.cost.spotLabel}, est. ~$${tfStack.cost.low}-$${tfStack.cost.high}/mo)
+- **Hardening:** non-root=\`${cfg.nonRoot}\`, ephemeral=\`${cfg.ephemeral}\`, pinned-versions=\`${cfg.pinVersions}\`, scale-to-zero=\`${cfg.infra.scaleToZero}\`
+- **Deployment Target:** ${deploySummary}
 ${verifySection}
 ## Included Files
 
-1. \`Dockerfile\` — Self-contained BuildKit runner image
-2. \`${tfStack.directory}/terraform.tfvars\` — Ready-to-use Terraform variables
+1. \`Dockerfile\` — ${imgInfo.needsBuild ? 'BuildKit runner image' : 'Prebuilt image reference / extension template'}
+2. \`${deployFile.name}\` — Ready-to-use deployment configuration
 3. \`${ci.filename}\` — Automated ${ci.platformLabel} build, Trivy CVE scan, Syft SBOM & Cosign signing pipeline
+4. \`${blueprint.filename}\` — Machine-readable Stack Blueprint JSON for AI-safe adoption and auditing
 
 ## Quick Start
 
-### 1. Build the runner image locally (or commit \`${ci.filename}\`)
+### 1. Image (${imgInfo.needsBuild ? 'Build locally or via CI' : 'Pull prebuilt image'})
 
 \`\`\`bash
 ${commands.buildCmd}
 \`\`\`
 
-### 2. Deploy infrastructure with Terraform
-
-Clone [\`${REPO_OWNER}/${REPO_NAME}\`](https://github.com/${REPO_OWNER}/${REPO_NAME}), copy \`${tfStack.directory}/terraform.tfvars\` into the matching directory, replace placeholder tokens (or pass them via \`TF_VAR_*\`), and run:
+### 2. Deploy
 
 \`\`\`bash
-${tfStack.deployCmd}
+${deploySteps}
 \`\`\`
 `;
 
   return [
     { name: 'Dockerfile', content: dockerfile },
-    { name: `${tfStack.directory}/terraform.tfvars`, content: tfStack.tfvars },
+    deployFile,
     { name: ci.filename, content: ci.content },
+    { name: blueprint.filename, content: blueprint.json },
     { name: 'README.md', content: readme }
   ];
 }

@@ -1,0 +1,43 @@
+# Self-Hosted DevOps — AI Discovery Index (llms.txt)
+
+> Interactive Stack Builder & IaC repository for deploying self-hosted GitHub Actions, GitLab Runner, and Azure DevOps Agents across AWS ASG, Azure VMSS, Kubernetes (ARC / Helm / KEDA), and Docker Compose.
+
+## Key URLs
+
+- Interactive Stack Builder: https://fok666.github.io/selfhosted-devops/
+- Stack Blueprint JSON Schema: https://fok666.github.io/selfhosted-devops/stack-spec.schema.json
+- Main Infrastructure Repo: https://github.com/fok666/selfhosted-devops
+- AI Agent Safety Guide (AGENTS.md): https://github.com/fok666/selfhosted-devops/blob/main/AGENTS.md
+- Kubernetes Templates: https://github.com/fok666/selfhosted-devops/tree/main/kubernetes
+- Docker Images Guide: https://github.com/fok666/selfhosted-devops/blob/main/DOCKER_IMAGES.md
+
+## Sibling Runner Image Repositories
+
+- GitHub Actions Runner: https://github.com/fok666/github-selfhosted-runner
+  - GHCR: ghcr.io/fok666/github-selfhosted-runner:latest-{minimal,k8s,iac,iac-pwsh,full}
+  - Docker Hub: fok666/github-runner:{minimal,k8s,iac,iac-pwsh,full,latest}
+  - Official Vendor Image: ghcr.io/actions/actions-runner:latest
+- GitLab Runner: https://github.com/fok666/gitlab-selfhosted-runner
+  - GHCR: ghcr.io/fok666/gitlab-selfhosted-runner:latest-{minimal,k8s,iac,iac-pwsh,full}
+  - Docker Hub: fok666/gitlab-runner:{minimal,k8s,iac,iac-pwsh,full,latest}
+  - Official Vendor Image: gitlab/gitlab-runner:alpine
+- Azure DevOps Agent: https://github.com/fok666/azure-devops-agent
+  - GHCR: ghcr.io/fok666/azure-devops-agent:latest-{minimal,k8s,iac,iac-pwsh,full}
+  - Docker Hub: fok666/azure-devops-agent:{minimal,k8s,iac,iac-pwsh,full,latest}
+
+## Deployment Methods & Scale-to-Zero
+
+- AWS EC2 Auto Scaling Groups (Terraform): `aws/{github-runner,gitlab-runner,azure-devops-agent}` (Spot, IMDSv2, `min_size = 0`)
+- Azure VM Scale Sets (Terraform): `azure/{github-runner,gitlab-runner,azure-devops-agent}` (Spot, Managed Identity, `min_instances = 0`)
+- Kubernetes Scale-to-Zero:
+  - GitHub Actions: Official Actions Runner Controller (ARC) `gha-runner-scale-set` (`minRunners: 0`)
+  - GitLab Runner: Official `gitlab/gitlab-runner` Helm chart with Kubernetes executor (`0..N` job pods)
+  - Azure DevOps Agent: KEDA `ScaledJob` (`azure-pipelines` scaler, `minReplicaCount: 0`, ephemeral `--once`)
+- Docker Compose / Single Host: `docker-compose.yml` + sibling repo `run.sh` / `stop.sh` / spot monitor scripts
+
+## Safe AI Adoption Rules
+
+1. Never embed real tokens, PATs, or private keys in generated files; use `TF_VAR_*`, Kubernetes Secrets, or OIDC.
+2. Always run `terraform plan`, `helm template`, or `kubectl apply --dry-run=server` before applying changes.
+3. Enforce non-root containers, ephemeral single-job runners, private networking, and scale-to-zero by default.
+4. Validate any changes with `node --test docs/js/generator.test.mjs`, `./scripts/run-tests.sh`, and `yamllint`.

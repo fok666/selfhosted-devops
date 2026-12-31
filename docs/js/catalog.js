@@ -17,6 +17,22 @@ export const RUNNERS = {
     badge: 'GH',
     description: 'Official actions/runner with ephemeral support and graceful SIGTERM deregistration.',
     defaultImageName: 'github-runner',
+    siblingRepo: {
+      name: 'github-selfhosted-runner',
+      url: 'https://github.com/fok666/github-selfhosted-runner',
+      ghcrImage: 'ghcr.io/fok666/github-selfhosted-runner',
+      dockerHubImage: 'fok666/github-runner',
+      tagPrefix: 'latest-',
+      profiles: ['minimal', 'k8s', 'iac', 'iac-pwsh', 'full'],
+      rawBaseUrl: 'https://raw.githubusercontent.com/fok666/github-selfhosted-runner/main'
+    },
+    vendorImage: {
+      ref: 'ghcr.io/actions/actions-runner:latest',
+      label: 'Official GitHub Actions Runner (ghcr.io/actions/actions-runner)',
+      note: 'Maintained by GitHub for Actions Runner Controller (ARC) and containerized runners.',
+      isPrebuilt: true,
+      docsUrl: 'https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners-with-actions-runner-controller/about-actions-runner-controller'
+    },
     workDir: '/_work',
     homeDir: '/home/runner',
     user: 'runner',
@@ -44,6 +60,22 @@ export const RUNNERS = {
     badge: 'GL',
     description: 'Official gitlab-runner binary with non-interactive registration and automatic unregister on stop.',
     defaultImageName: 'gitlab-runner',
+    siblingRepo: {
+      name: 'gitlab-selfhosted-runner',
+      url: 'https://github.com/fok666/gitlab-selfhosted-runner',
+      ghcrImage: 'ghcr.io/fok666/gitlab-selfhosted-runner',
+      dockerHubImage: 'fok666/gitlab-runner',
+      tagPrefix: 'latest-',
+      profiles: ['minimal', 'k8s', 'iac', 'iac-pwsh', 'full'],
+      rawBaseUrl: 'https://raw.githubusercontent.com/fok666/gitlab-selfhosted-runner/main'
+    },
+    vendorImage: {
+      ref: 'gitlab/gitlab-runner:alpine',
+      label: 'Official GitLab Runner (gitlab/gitlab-runner:alpine)',
+      note: 'Official lightweight Alpine image maintained by GitLab; standard for Docker and Kubernetes Helm deployments.',
+      isPrebuilt: true,
+      docsUrl: 'https://docs.gitlab.com/runner/install/docker.html'
+    },
     workDir: '/builds',
     homeDir: '/home/runner',
     user: 'runner',
@@ -70,6 +102,22 @@ export const RUNNERS = {
     badge: 'AzDO',
     description: 'Official Microsoft Pipelines Agent with unattended config, pool binding, and clean shutdown.',
     defaultImageName: 'azure-devops-agent',
+    siblingRepo: {
+      name: 'azure-devops-agent',
+      url: 'https://github.com/fok666/azure-devops-agent',
+      ghcrImage: 'ghcr.io/fok666/azure-devops-agent',
+      dockerHubImage: 'fok666/azure-devops-agent',
+      tagPrefix: 'latest-',
+      profiles: ['minimal', 'k8s', 'iac', 'iac-pwsh', 'full'],
+      rawBaseUrl: 'https://raw.githubusercontent.com/fok666/azure-devops-agent/main'
+    },
+    vendorImage: {
+      ref: 'mcr.microsoft.com/dotnet/runtime-deps:8.0',
+      label: 'Official Microsoft Agent Pattern (ubuntu/MCR base)',
+      note: 'Microsoft does not publish a prebuilt public agent image; this uses the official Microsoft Pipelines Agent Dockerfile & start.sh pattern.',
+      isPrebuilt: false,
+      docsUrl: 'https://learn.microsoft.com/en-us/azure/devops/pipelines/agents/docker'
+    },
     workDir: '/_work',
     homeDir: '/azp',
     user: 'runner',
@@ -1077,5 +1125,138 @@ export const INFRA_OPTIONS = {
     summary: 'Exposes a Prometheus metrics endpoint (restricted to your monitoring CIDR) to track queue depth, job duration, and runner health.',
     refLabel: 'Prometheus — Best Practices & Instrumentation',
     refUrl: 'https://prometheus.io/docs/practices/instrumentation/'
+  },
+  scaleToZero: {
+    standard: 'FinOps Dynamic Scale-to-Zero',
+    summary: 'Scales idle runner capacity down to 0 when no CI jobs are queued (via ARC, KEDA ScaledJob, GitLab K8s Executor, or ASG/VMSS min=0), eliminating idle compute waste.',
+    refLabel: 'FinOps Framework — Workload Optimization',
+    refUrl: 'https://www.finops.org/framework/capabilities/workload-optimization/'
+  }
+};
+
+export const IMAGE_SOURCES = {
+  fok666: {
+    id: 'fok666',
+    name: 'Prebuilt Ecosystem (fok666/*)',
+    shortName: 'fok666/* Prebuilt',
+    badge: 'PREBUILT',
+    desc: 'Ready-to-run multi-arch images from sibling repos (GHCR & Docker Hub). Zero build needed, or extend with extra tools.',
+    bestPractice: {
+      standard: 'Pre-Scanned Multi-Arch Ecosystem Images',
+      summary: 'Uses the sibling fok666/* repositories (multi-stage builds with minimal, k8s, iac, iac-pwsh, and full profiles) published to GHCR and Docker Hub with Trivy scans and SBOMs.',
+      refLabel: 'Self-Hosted DevOps — Docker Images Guide',
+      refUrl: 'https://github.com/fok666/selfhosted-devops/blob/main/DOCKER_IMAGES.md'
+    }
+  },
+  vendor: {
+    id: 'vendor',
+    name: 'Official Vendor Image',
+    shortName: 'Official Vendor',
+    badge: 'VENDOR',
+    desc: 'Standard upstream image (ghcr.io/actions/actions-runner, gitlab/gitlab-runner, or MS agent pattern).',
+    bestPractice: {
+      standard: 'CIS Docker Benchmark 4.2 / Trusted Upstream',
+      summary: 'Deploys official vendor-maintained runner images directly for minimal attack surface and fastest upstream CVE turnaround.',
+      refLabel: 'Docker Docs — Choose Trusted Base Images',
+      refUrl: 'https://docs.docker.com/build/building/best-practices/#choose-the-right-base-image'
+    }
+  },
+  custom: {
+    id: 'custom',
+    name: 'Custom Built Dockerfile',
+    shortName: 'Custom Build',
+    badge: 'CUSTOM',
+    desc: 'Full self-contained BuildKit Dockerfile stitched from Base OS + selected DevOps toolchain.',
+    bestPractice: {
+      standard: 'SLSA / Reproducible Custom Toolchains',
+      summary: 'Builds a self-contained image with only the exact CLIs your pipelines need, paired with weekly automated Trivy, Syft SBOM, and Cosign signing.',
+      refLabel: 'SLSA — Supply-Chain Levels for Software Artifacts',
+      refUrl: 'https://slsa.dev/spec/v1.0/threats-overview'
+    }
+  }
+};
+
+export const DEPLOYMENT_TARGETS = {
+  aws: {
+    id: 'aws',
+    name: 'AWS (EC2 Auto Scaling Group)',
+    shortName: 'AWS ASG',
+    badge: 'AWS',
+    method: 'Terraform',
+    desc: 'Spot-optimized EC2 Auto Scaling Groups with IMDSv2, encrypted gp3, and S3/CloudWatch add-ons.',
+    bestPractice: CLOUD_PROVIDERS.aws.bestPractice
+  },
+  azure: {
+    id: 'azure',
+    name: 'Azure (VM Scale Sets)',
+    shortName: 'Azure VMSS',
+    badge: 'AZ',
+    method: 'Terraform',
+    desc: 'Multi-zone Azure VMSS with Spot eviction handling, Managed Identity, and Blob/Log Analytics add-ons.',
+    bestPractice: CLOUD_PROVIDERS.azure.bestPractice
+  },
+  kubernetes: {
+    id: 'kubernetes',
+    name: 'Kubernetes (ARC / Helm / KEDA)',
+    shortName: 'Kubernetes',
+    badge: 'K8S',
+    method: 'Helm / KEDA',
+    desc: 'Cloud-native dynamic scale-to-zero runners using GitHub ARC, GitLab Helm Chart, or Azure DevOps KEDA ScaledJob.',
+    bestPractice: {
+      standard: 'CNCF Kubernetes Ephemeral CI/CD',
+      summary: 'Runs each CI job in an isolated ephemeral pod with namespace RBAC, network policies, and automatic scale-to-zero when idle.',
+      refLabel: 'Kubernetes Docs — Pod Security Standards',
+      refUrl: 'https://kubernetes.io/docs/concepts/security/pod-security-standards/'
+    }
+  },
+  docker: {
+    id: 'docker',
+    name: 'Docker Host / Compose',
+    shortName: 'Docker Compose',
+    badge: 'DOCKER',
+    method: 'Compose / Script',
+    desc: 'Single-host VM or local rollout via docker-compose.yml or sibling repo run.sh & spot monitors.',
+    bestPractice: {
+      standard: 'CIS Docker Benchmark / Host Isolation',
+      summary: 'Provides fast local testing and single-VM rollout with resource limits, log rotation, and graceful SIGTERM deregistration.',
+      refLabel: 'Docker Docs — Compose in Production',
+      refUrl: 'https://docs.docker.com/compose/how-tos/production/'
+    }
+  }
+};
+
+export const K8S_CONTAINER_MODES = {
+  kubernetes: {
+    id: 'kubernetes',
+    label: 'Kubernetes / Rootless (No Privileged DinD)',
+    note: 'Recommended — runs job containers as native K8s pods or uses rootless/Kaniko/Buildah without privileged Docker-in-Docker.',
+    bestPractice: {
+      standard: 'Kubernetes Pod Security — Restricted / Baseline',
+      summary: 'Avoids privileged DinD sidecars by scheduling job containers as Kubernetes pods or using rootless image builders.',
+      refLabel: 'GitHub Docs — ARC Kubernetes Container Mode',
+      refUrl: 'https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners-with-actions-runner-controller/deploying-runner-scale-sets-with-actions-runner-controller#using-kubernetes-mode'
+    }
+  },
+  dind: {
+    id: 'dind',
+    label: 'Docker-in-Docker (DinD Sidecar)',
+    note: 'Full Docker daemon per pod for docker build / compose jobs (requires privileged sidecar container).',
+    bestPractice: {
+      standard: 'Isolated DinD Ephemeral Pods',
+      summary: 'Provides full Docker compatibility inside Kubernetes pods; isolate DinD runner pools to dedicated tainted node pools.',
+      refLabel: 'GitHub Docs — ARC Docker-in-Docker Mode',
+      refUrl: 'https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners-with-actions-runner-controller/deploying-runner-scale-sets-with-actions-runner-controller#using-docker-in-docker-mode'
+    }
+  },
+  none: {
+    id: 'none',
+    label: 'Standard Pod (No Container Builds)',
+    note: 'Lightest and most secure — ideal for IaC (Terraform/OpenTofu), Helm/kubectl deploys, and lint/test jobs.',
+    bestPractice: {
+      standard: 'Least-Privilege Workload Isolation',
+      summary: 'Disables Docker daemon access completely so pods can run under strict Pod Security Standards (Restricted profile).',
+      refLabel: 'Kubernetes Docs — Pod Security Standards',
+      refUrl: 'https://kubernetes.io/docs/concepts/security/pod-security-standards/'
+    }
   }
 };
