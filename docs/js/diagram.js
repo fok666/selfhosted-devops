@@ -1,6 +1,5 @@
 import {
   BASE_IMAGES,
-  CLOUD_PROVIDERS,
   COMPONENTS,
   DEPLOYMENT_TARGETS,
   K8S_CONTAINER_MODES,
@@ -27,67 +26,94 @@ function truncate(str, max = 38) {
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
 }
 
+const SANS = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+
 const THEMES = {
   light: {
-    bg: '#f8fafc',
+    bg: '#f6f8fb',
     outerBorder: '#cbd5e1',
-    headerBg: '#1b2a38',
+    gridStroke: 'rgba(148, 163, 184, 0.16)',
+
+    headerBg: '#162432',
     headerText: '#ffffff',
     headerSub: '#cbd5e1',
-    headerPillBg: '#2b3e50',
+    headerPillBg: '#24374a',
     headerPillBorder: '#475569',
     headerPillText: '#e2e8f0',
 
-    railBg: '#f1f5f9',
+    railBg: '#eef2f6',
     railBorder: '#cbd5e1',
     railLabel: '#475569',
 
     cardBg: '#ffffff',
     cardBorder: '#94a3b8',
+    cardExtrude: '#cbd5e1',
     cardTitle: '#0f172a',
-    cardSub: '#475569',
+    cardSub: '#334155',
     cardMuted: '#64748b',
 
-    extBg: '#ffffff',
-    extBorder: '#2c5967',
-    extAccent: '#2c5967',
-
-    envBg: '#f0f6f8',
-    envBorder: '#2c5967',
+    envPlaneFill: 'rgba(44, 89, 103, 0.07)',
+    envPlaneBorder: '#2c5967',
     envTabBg: '#2c5967',
     envTabText: '#ffffff',
 
-    netBg: '#ffffff',
-    netBorder: '#1d4ed8',
-    netTabBg: '#1d4ed8',
-    netTabText: '#ffffff',
+    guideLine: '#94a3b8',
+    shadowFill: 'rgba(15, 23, 42, 0.10)',
 
-    edgeBg: '#fffbeb',
-    edgeBorder: '#d97706',
+    // Tier 3: External Cloud / Registry 3D slabs
+    extTop: '#ffffff',
+    extLeft: '#dbeafe',
+    extRight: '#93c5fd',
+    extStroke: '#1d4ed8',
+
+    // Tier 2: Layer 1 (Orchestration & Autoscaling) 3D deck
+    l1Top: '#f0f9ff',
+    l1Left: '#bae6fd',
+    l1Right: '#38bdf8',
+    l1Stroke: '#0284c7',
+    l1TagBg: '#0369a1',
+    l1TagText: '#ffffff',
+
+    // Edge gate cube
+    edgeTop: '#fef3c7',
+    edgeLeft: '#fcd34d',
+    edgeRight: '#d97706',
+    edgeStroke: '#b45309',
     edgeTitle: '#92400e',
     edgeSub: '#78350f',
 
-    layer1Bg: '#f0f9ff',
-    layer1Border: '#0284c7',
-    layer1TagBg: '#0369a1',
-    layer1TagText: '#ffffff',
+    // Tier 1: Layer 2 (Runner Execution & Runtime) 3D deck
+    l2Top: '#eef2ff',
+    l2Left: '#c7d2fe',
+    l2Right: '#818cf8',
+    l2Stroke: '#4338ca',
+    l2TagBg: '#3730a3',
+    l2TagText: '#ffffff',
+    netBorder: '#1d4ed8',
 
-    layer2Bg: '#eef2ff',
-    layer2Border: '#4338ca',
-    layer2TagBg: '#3730a3',
-    layer2TagText: '#ffffff',
+    // Mini 3D runner cubes on Layer 2
+    cubeTop: '#60a5fa',
+    cubeLeft: '#2563eb',
+    cubeRight: '#1e40af',
+    cubeStroke: '#1e3a8a',
 
-    subBoxBg: '#ffffff',
-    subBoxBorder: '#cbd5e1',
-
-    baseBg: '#1e293b',
-    baseBorder: '#0f172a',
-    basePillarBg: '#293548',
-    basePillarBorder: '#475569',
+    // Tier 0: Infrastructure Base 3D foundation slab
+    baseTop: '#2b3b4e',
+    baseLeft: '#1e293b',
+    baseRight: '#0f172a',
+    baseStroke: '#0f172a',
+    basePillarTop: '#3b4f66',
+    basePillarLeft: '#263547',
+    basePillarRight: '#16202e',
+    basePillarStroke: '#64748b',
     baseTitle: '#f8fafc',
     baseSub: '#cbd5e1',
     baseTagBg: '#0f172a',
     baseTagText: '#94a3b8',
+
+    plaqueBg: 'rgba(255, 255, 255, 0.94)',
+    plaqueBorder: '#cbd5e1',
 
     secBg: '#fef2f2',
     secBorder: '#dc2626',
@@ -110,9 +136,9 @@ const THEMES = {
 
     arrowMain: '#1d4ed8',
     arrowCtrl: '#475569',
-    arrowSec: '#b91c1c',
-    arrowLabelBg: '#f8fafc',
-    arrowLabelText: '#334155',
+    arrowSec: '#dc2626',
+    arrowLabelBg: '#ffffff',
+    arrowLabelText: '#1e293b',
 
     legendBg: '#ffffff',
     legendBorder: '#cbd5e1',
@@ -121,6 +147,8 @@ const THEMES = {
   dark: {
     bg: '#0d1117',
     outerBorder: '#30363d',
+    gridStroke: 'rgba(88, 166, 255, 0.08)',
+
     headerBg: '#161b22',
     headerText: '#f0f6fc',
     headerSub: '#8b949e',
@@ -128,56 +156,72 @@ const THEMES = {
     headerPillBorder: '#30363d',
     headerPillText: '#c9d1d9',
 
-    railBg: '#121820',
+    railBg: '#121821',
     railBorder: '#30363d',
     railLabel: '#8b949e',
 
     cardBg: '#161b22',
     cardBorder: '#30363d',
-    cardTitle: '#e6edf3',
-    cardSub: '#9ca3af',
+    cardExtrude: '#21262d',
+    cardTitle: '#f0f6fc',
+    cardSub: '#c9d1d9',
     cardMuted: '#8b949e',
 
-    extBg: '#161b22',
-    extBorder: '#388bfd',
-    extAccent: '#58a6ff',
-
-    envBg: '#0f1722',
-    envBorder: '#2f81f7',
+    envPlaneFill: 'rgba(56, 139, 253, 0.07)',
+    envPlaneBorder: '#388bfd',
     envTabBg: '#1f6feb',
     envTabText: '#ffffff',
 
-    netBg: '#131b26',
-    netBorder: '#58a6ff',
-    netTabBg: '#1f6feb',
-    netTabText: '#ffffff',
+    guideLine: '#484f58',
+    shadowFill: 'rgba(0, 0, 0, 0.42)',
 
-    edgeBg: '#231d12',
-    edgeBorder: '#d29922',
+    extTop: '#161f2e',
+    extLeft: '#1b2b42',
+    extRight: '#111b2b',
+    extStroke: '#58a6ff',
+
+    l1Top: '#112233',
+    l1Left: '#0e304a',
+    l1Right: '#091f30',
+    l1Stroke: '#38bdf8',
+    l1TagBg: '#0369a1',
+    l1TagText: '#f0f9ff',
+
+    edgeTop: '#2d2210',
+    edgeLeft: '#4a3514',
+    edgeRight: '#33240d',
+    edgeStroke: '#d29922',
     edgeTitle: '#e3b341',
-    edgeSub: '#c9a45c',
+    edgeSub: '#d29922',
 
-    layer1Bg: '#101f2d',
-    layer1Border: '#38bdf8',
-    layer1TagBg: '#0369a1',
-    layer1TagText: '#f0f9ff',
+    l2Top: '#181c36',
+    l2Left: '#252a54',
+    l2Right: '#161938',
+    l2Stroke: '#818cf8',
+    l2TagBg: '#4338ca',
+    l2TagText: '#eef2ff',
+    netBorder: '#58a6ff',
 
-    layer2Bg: '#171930',
-    layer2Border: '#818cf8',
-    layer2TagBg: '#4338ca',
-    layer2TagText: '#eef2ff',
+    cubeTop: '#58a6ff',
+    cubeLeft: '#1f6feb',
+    cubeRight: '#114191',
+    cubeStroke: '#79c0ff',
 
-    subBoxBg: '#161b22',
-    subBoxBorder: '#30363d',
-
-    baseBg: '#161b22',
-    baseBorder: '#484f58',
-    basePillarBg: '#1f2630',
-    basePillarBorder: '#30363d',
+    baseTop: '#21262d',
+    baseLeft: '#161b22',
+    baseRight: '#0b0f14',
+    baseStroke: '#484f58',
+    basePillarTop: '#2d333b',
+    basePillarLeft: '#21262d',
+    basePillarRight: '#161b22',
+    basePillarStroke: '#484f58',
     baseTitle: '#f0f6fc',
     baseSub: '#8b949e',
     baseTagBg: '#0d1117',
     baseTagText: '#8b949e',
+
+    plaqueBg: 'rgba(22, 27, 34, 0.94)',
+    plaqueBorder: '#30363d',
 
     secBg: '#2a1618',
     secBorder: '#f85149',
@@ -201,8 +245,8 @@ const THEMES = {
     arrowMain: '#58a6ff',
     arrowCtrl: '#8b949e',
     arrowSec: '#f85149',
-    arrowLabelBg: '#0d1117',
-    arrowLabelText: '#c9d1d9',
+    arrowLabelBg: '#161b22',
+    arrowLabelText: '#e6edf3',
 
     legendBg: '#161b22',
     legendBorder: '#30363d',
@@ -210,58 +254,127 @@ const THEMES = {
   }
 };
 
-function renderBadge(x, y, text, bg, border, color, fontSize = 9.5) {
-  const w = Math.max(44, Math.round(text.length * (fontSize * 0.62) + 14));
-  return `
-    <g>
-      <rect x="${x}" y="${y}" width="${w}" height="18" rx="4" fill="${bg}" stroke="${border}" stroke-width="1"/>
-      <text x="${x + w / 2}" y="${y + 12.2}" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="${fontSize}" font-weight="700" fill="${color}">${esc(text)}</text>
-    </g>
-  `;
+/**
+ * Draw a crisp 2.5D isometric 3D slab (top diamond + left front bevel + right side bevel).
+ */
+function isoSlab({ cx, cy, rx, ry, h = 16, top, left, right, stroke, strokeWidth = 1.2, shadow = null, grid = null }) {
+  const N = `${cx},${cy - ry}`;
+  const E = `${cx + rx},${cy}`;
+  const S = `${cx},${cy + ry}`;
+  const W = `${cx - rx},${cy}`;
+  const W2 = `${cx - rx},${cy + h}`;
+  const S2 = `${cx},${cy + ry + h}`;
+  const E2 = `${cx + rx},${cy + h}`;
+
+  let svg = '<g>';
+  if (shadow) {
+    const sy = cy + h + 14;
+    svg += `<polygon points="${cx},${sy - ry} ${cx + rx},${sy} ${cx},${sy + ry} ${cx - rx},${sy}" fill="${shadow}"/>`;
+  }
+  // Left front bevel
+  svg += `<polygon points="${W} ${S} ${S2} ${W2}" fill="${left}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>`;
+  // Right side bevel
+  svg += `<polygon points="${S} ${E} ${E2} ${S2}" fill="${right}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>`;
+  // Top isometric surface
+  svg += `<polygon points="${N} ${E} ${S} ${W}" fill="${top}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>`;
+
+  // Optional subtle isometric surface grid lines
+  if (grid) {
+    for (const f of [0.25, 0.5, 0.75]) {
+      const x1 = cx - rx * (1 - f);
+      const y1 = cy - ry * f;
+      const x2 = cx + rx * f;
+      const y2 = cy + ry * (1 - f);
+      svg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${grid}" stroke-width="0.75"/>`;
+
+      const x3 = cx + rx * (1 - f);
+      const y3 = cy - ry * f;
+      const x4 = cx - rx * f;
+      const y4 = cy + ry * (1 - f);
+      svg += `<line x1="${x3.toFixed(1)}" y1="${y3.toFixed(1)}" x2="${x4.toFixed(1)}" y2="${y4.toFixed(1)}" stroke="${grid}" stroke-width="0.75"/>`;
+    }
+  }
+  svg += '</g>';
+  return svg;
+}
+
+/**
+ * Draw a flat isometric diamond outline (used for trust/network perimeters).
+ */
+function isoDiamond({ cx, cy, rx, ry, fill = 'none', stroke, strokeWidth = 1.5, dash = '' }) {
+  const pts = `${cx},${cy - ry} ${cx + rx},${cy} ${cx},${cy + ry} ${cx - rx},${cy}`;
+  return `<polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}" ${dash ? `stroke-dasharray="${dash}"` : ''} stroke-linejoin="round"/>`;
+}
+
+function renderBadge(x, y, text, bg, border, color, fontSize = 9) {
+  const w = Math.max(46, Math.round(text.length * (fontSize * 0.62) + 14));
+  return `<g>
+  <rect x="${x}" y="${y}" width="${w}" height="18" rx="4" fill="${bg}" stroke="${border}" stroke-width="1"/>
+  <text x="${x + w / 2}" y="${y + 12.2}" text-anchor="middle" font-family="${MONO}" font-size="${fontSize}" font-weight="700" fill="${color}">${esc(text)}</text>
+</g>`;
 }
 
 function renderTabHeader(x, y, text, bg, color) {
-  const w = Math.max(96, Math.round(text.length * 6.3 + 20));
-  return `
-    <g>
-      <rect x="${x}" y="${y}" width="${w}" height="20" rx="4" fill="${bg}"/>
-      <text x="${x + 10}" y="${y + 13.5}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" letter-spacing="0.04em" fill="${color}">${esc(text)}</text>
-    </g>
-  `;
+  const w = Math.max(100, Math.round(text.length * 6.2 + 20));
+  return `<g>
+  <rect x="${x}" y="${y}" width="${w}" height="20" rx="4" fill="${bg}"/>
+  <text x="${x + 10}" y="${y + 13.5}" font-family="${SANS}" font-size="9.8" font-weight="700" letter-spacing="0.04em" fill="${color}">${esc(text)}</text>
+</g>`;
 }
 
-function renderCard({ x, y, w, h, title, lines = [], badge = null, t, borderColor, accentColor }) {
-  const stroke = borderColor || t.cardBorder;
-  const accent = accentColor || stroke;
-  let body = `
-    <g>
-      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="${t.cardBg}" stroke="${stroke}" stroke-width="1.2"/>
-      <rect x="${x}" y="${y}" width="4" height="${h}" rx="2" fill="${accent}"/>
-      <text x="${x + 12}" y="${y + 20}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="${t.cardTitle}">${esc(title)}</text>
-  `;
-  let curY = y + 36;
+/**
+ * 3D-extruded side rail card (subtle isometric depth lip at bottom-right).
+ */
+function renderIsoRailCard({ x, y, w, h, title, lines = [], badge = null, t, accentColor }) {
+  const accent = accentColor || t.cardBorder;
+  let body = `<g>
+  <rect x="${x + 3}" y="${y + 4}" width="${w}" height="${h}" rx="6" fill="${t.cardExtrude}"/>
+  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="${t.cardBg}" stroke="${t.cardBorder}" stroke-width="1.2"/>
+  <rect x="${x}" y="${y}" width="4" height="${h}" rx="2" fill="${accent}"/>
+  <text x="${x + 12}" y="${y + 19}" font-family="${SANS}" font-size="11.2" font-weight="700" fill="${t.cardTitle}">${esc(title)}</text>`;
+  let curY = y + 35;
   for (const line of lines) {
     const isMono = typeof line === 'object' && line.mono;
     const txt = typeof line === 'object' ? line.text : line;
     const fill = (typeof line === 'object' && line.color) ? line.color : t.cardSub;
-    body += `<text x="${x + 12}" y="${curY}" font-family="${isMono ? "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" : "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"}" font-size="${isMono ? 9.5 : 10}" fill="${fill}">${esc(txt)}</text>`;
-    curY += 15;
+    body += `\n  <text x="${x + 12}" y="${curY}" font-family="${isMono ? MONO : SANS}" font-size="${isMono ? 9.2 : 9.8}" fill="${fill}">${esc(txt)}</text>`;
+    curY += 14.5;
   }
   if (badge) {
-    body += renderBadge(x + 12, y + h - 25, badge.text, badge.bg, badge.border, badge.color, 9);
+    body += `\n  ${renderBadge(x + 12, y + h - 25, badge.text, badge.bg, badge.border, badge.color, 8.6)}`;
   }
-  body += '</g>';
+  body += '\n</g>';
   return body;
 }
 
+/**
+ * Clean floating label plaque anchored onto an isometric deck.
+ */
+function renderDeckPlaque({ x, y, w, h, title, lines = [], t, accent = null }) {
+  let svg = `<g>
+  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="${t.plaqueBg}" stroke="${t.plaqueBorder}" stroke-width="1"/>`;
+  if (accent) {
+    svg += `\n  <rect x="${x}" y="${y}" width="3.5" height="${h}" rx="2" fill="${accent}"/>`;
+  }
+  svg += `\n  <text x="${x + 10}" y="${y + 16}" font-family="${SANS}" font-size="10.5" font-weight="700" fill="${t.cardTitle}">${esc(title)}</text>`;
+  let curY = y + 30;
+  for (const line of lines) {
+    const isMono = typeof line === 'object' && line.mono;
+    const txt = typeof line === 'object' ? line.text : line;
+    const fill = (typeof line === 'object' && line.color) ? line.color : t.cardSub;
+    svg += `\n  <text x="${x + 10}" y="${curY}" font-family="${isMono ? MONO : SANS}" font-size="${isMono ? 8.8 : 9.3}" fill="${fill}">${esc(txt)}</text>`;
+    curY += 13.5;
+  }
+  svg += '\n</g>';
+  return svg;
+}
+
 function renderConnectorLabel(x, y, text, t) {
-  const w = Math.max(40, Math.round(text.length * 5.6 + 12));
-  return `
-    <g>
-      <rect x="${x - w / 2}" y="${y - 8}" width="${w}" height="16" rx="3" fill="${t.arrowLabelBg}" stroke="${t.railBorder}" stroke-width="0.75"/>
-      <text x="${x}" y="${y + 3}" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="8.8" font-weight="600" fill="${t.arrowLabelText}">${esc(text)}</text>
-    </g>
-  `;
+  const w = Math.max(44, Math.round(text.length * 5.6 + 12));
+  return `<g>
+  <rect x="${x - w / 2}" y="${y - 8}" width="${w}" height="16" rx="3" fill="${t.arrowLabelBg}" stroke="${t.railBorder}" stroke-width="0.9"/>
+  <text x="${x}" y="${y + 3}" text-anchor="middle" font-family="${MONO}" font-size="8.6" font-weight="700" fill="${t.arrowLabelText}">${esc(text)}</text>
+</g>`;
 }
 
 function buildTargetSpec(cfg) {
@@ -273,25 +386,25 @@ function buildTargetSpec(cfg) {
   const toolNames = cfg.components.map((id) => COMPONENTS[id]?.name || id);
   const toolSummary = toolNames.length === 0
     ? 'Minimal Base (Git + curl + jq)'
-    : toolNames.length <= 4
+    : toolNames.length <= 3
       ? toolNames.join(', ')
-      : `${toolNames.slice(0, 3).join(', ')} +${toolNames.length - 3} more`;
+      : `${toolNames.slice(0, 2).join(', ')} +${toolNames.length - 2} tools`;
 
   const ciLabelMap = {
     'github-runner': {
       platform: 'GitHub Actions Control Plane',
       endpoint: 'api.github.com · HTTPS 443',
-      protocol: 'Outbound Long-Poll / ARC Webhook'
+      protocol: 'Outbound Long-Poll / ARC'
     },
     'gitlab-runner': {
       platform: 'GitLab CI/CD Control Plane',
-      endpoint: 'gitlab.com / Self-Managed · HTTPS 443',
-      protocol: 'glrt-* Auth Token · Outbound Poll'
+      endpoint: 'gitlab.com / Self-Managed',
+      protocol: 'glrt-* Token · Outbound 443'
     },
     'azure-devops-agent': {
       platform: 'Azure DevOps Pipelines',
       endpoint: 'dev.azure.com · HTTPS 443',
-      protocol: 'Agent Pool Queue · Outbound Poll'
+      protocol: 'Agent Pool · Outbound Poll'
     }
   };
   const ci = ciLabelMap[cfg.runner];
@@ -300,45 +413,29 @@ function buildTargetSpec(cfg) {
     const cost = estimateMonthlyCost(cfg);
     return {
       envTitle: `AWS CLOUD PERIMETER · ${cfg.infra.region.toUpperCase()}`,
-      netTitle: cfg.infra.privateNetwork
-        ? 'VPC 10.0.0.0/16 · PRIVATE SUBNET'
-        : 'VPC 10.0.0.0/16 · RUNNER SUBNET',
-      securityPill: cfg.infra.privateNetwork ? 'SSH DISABLED · DENY INBOUND' : 'SG RESTRICTED INBOUND',
-      edgeTitle: cfg.infra.privateNetwork ? 'PUBLIC SUBNET EGRESS EDGE' : 'INTERNET GATEWAY EDGE',
-      edgeDetail: cfg.infra.privateNetwork
-        ? 'NAT Gateway + IGW · Outbound HTTPS 443 only · VPC Flow Logs'
-        : 'Direct IGW Egress · Outbound HTTPS 443',
+      netTitle: cfg.infra.privateNetwork ? 'VPC 10.0.0.0/16 · PRIVATE SUBNET' : 'VPC 10.0.0.0/16 · RUNNER SUBNET',
+      securityPill: cfg.infra.privateNetwork ? 'SSH DISABLED · DENY INBOUND' : 'SG RESTRICTED',
+      edgeTitle: cfg.infra.privateNetwork ? 'NAT GATEWAY + IGW EGRESS' : 'INTERNET GATEWAY EGRESS',
+      edgeDetail: 'Outbound HTTPS 443 Only · VPC Flow Logs',
       layer1LeftTitle: 'AWS Auto Scaling Group (ASG)',
       layer1LeftLines: [
-        `Launch Template: ${cost.instanceType} (${cost.archLabel})`,
-        `Tier: ${tier.name} · ${cfg.infra.useSpot ? 'Mixed Spot (60-90% savings)' : 'On-Demand'}`
+        `${cost.instanceType} (${cost.archLabel}) · ${tier.name}`,
+        cfg.infra.useSpot ? 'Mixed Spot Policy (60-90% savings)' : 'On-Demand Capacity'
       ],
-      layer1RightTitle: 'Scaling & Spot Lifecycle',
+      layer1RightTitle: 'Scale-to-Zero & Spot Hook',
       layer1RightLines: [
-        cfg.infra.scaleToZero ? 'Scale-to-Zero: min=0 · Target CPU 70%' : `Min Warm Pool · Target CPU 70%`,
-        cfg.infra.useSpot ? 'EC2 IMDSv2 2-min Spot Eviction Hook' : 'Graceful Scale-In Drain Hook'
+        cfg.infra.scaleToZero ? 'min=0 · Target CPU 70%' : 'Warm Min Pool · CPU 70%',
+        cfg.infra.useSpot ? 'IMDSv2 2-min Eviction Drain' : 'Graceful Scale-In Drain'
       ],
       sandboxTitle: 'Docker Engine (DinD)',
       sandboxLines: [
-        'Host Ubuntu 24.04 + Docker',
-        cfg.ephemeral ? 'Single-job clean container' : 'Isolated job containers',
-        'SIGTERM graceful unregister'
+        'Ubuntu 24.04 + Docker',
+        cfg.ephemeral ? 'Single-job clean sandbox' : 'Isolated job containers',
+        'SIGTERM clean unregister'
       ],
-      operatorLines: [
-        'AWS SSM Session Manager',
-        'No SSH keys · No port 22',
-        'IAM-audited shell sessions'
-      ],
-      iacLines: [
-        'Stack Builder / Terraform',
-        `aws/${cfg.runner}/`,
-        'terraform plan → apply'
-      ],
-      identityLines: [
-        'IAM Instance Profile',
-        'Least-privilege SSM + CW',
-        'AWS Secrets Mgr / TF_VAR'
-      ],
+      operatorLines: ['AWS SSM Session Manager', 'No SSH keys · No port 22', 'IAM-audited shell sessions'],
+      iacLines: ['Stack Builder / Terraform', `aws/${cfg.runner}/`, 'terraform plan → apply'],
+      identityLines: ['IAM Instance Profile', 'Least-privilege SSM + CW', 'AWS Secrets Mgr / TF_VAR'],
       obsActive: cfg.infra.centralizedLogging || cfg.infra.runnerMonitoring,
       obsLines: [
         cfg.infra.centralizedLogging ? 'CloudWatch Logs (30d)' : 'CloudWatch Logs: Off',
@@ -352,9 +449,9 @@ function buildTargetSpec(cfg) {
         'KMS-encrypted objects'
       ],
       basePillars: [
-        { title: 'EC2 Multi-AZ Compute', sub: `${cost.instanceType} · ${cfg.infra.useSpot ? 'Spot Diversified' : 'On-Demand'}` },
-        { title: 'Encrypted EBS gp3', sub: '64 GB+ · AWS KMS · Ephemeral' },
-        { title: 'IMDSv2 & Isolation', sub: 'Token Required · VPC Flow Logs' }
+        { title: 'EC2 Multi-AZ', sub: `${cost.instanceType} · ${cfg.infra.useSpot ? 'Spot' : 'On-Demand'}` },
+        { title: 'Encrypted EBS gp3', sub: '64 GB+ · AWS KMS' },
+        { title: 'IMDSv2 & VPC', sub: 'Token Req · Flow Logs' }
       ],
       costBadge: `~$${cost.low}-${cost.high}/mo`,
       ci,
@@ -368,43 +465,29 @@ function buildTargetSpec(cfg) {
     const cost = estimateMonthlyCost(cfg);
     return {
       envTitle: `AZURE CLOUD PERIMETER · ${cfg.infra.region.toUpperCase()}`,
-      netTitle: cfg.infra.privateNetwork
-        ? 'VNET 10.0.0.0/16 · PRIVATE SUBNET'
-        : 'VNET 10.0.0.0/16 · RUNNER SUBNET',
+      netTitle: cfg.infra.privateNetwork ? 'VNET 10.0.0.0/16 · PRIVATE SUBNET' : 'VNET 10.0.0.0/16 · RUNNER SUBNET',
       securityPill: cfg.infra.privateNetwork ? 'SSH DISABLED · NSG DENY INBOUND' : 'NSG RESTRICTED',
-      edgeTitle: 'VNET EGRESS & NSG PERIMETER',
-      edgeDetail: 'NSG Outbound HTTPS 443 · NAT / Service Endpoints · Zero Inbound',
+      edgeTitle: 'VNET NSG & OUTBOUND EGRESS',
+      edgeDetail: 'Outbound HTTPS 443 Only · Zero Inbound',
       layer1LeftTitle: 'Azure VM Scale Set (VMSS)',
       layer1LeftLines: [
-        `SKU: ${cost.instanceType} · Flexible Orch.`,
-        `Zones 1, 2, 3 · ${cfg.infra.useSpot ? 'Spot Priority' : 'Regular'}`
+        `${cost.instanceType} · Flexible Zones 1-3`,
+        cfg.infra.useSpot ? 'Spot Priority (60-90% savings)' : 'Regular Priority'
       ],
       layer1RightTitle: 'Autoscale & Spot Events',
       layer1RightLines: [
-        cfg.infra.scaleToZero ? 'Scale-to-Zero: min=0 · CPU 70%/30%' : 'Warm Pool · CPU 70% / 30%',
-        cfg.infra.useSpot ? 'IMDS Scheduled Events Eviction' : 'Graceful Scale-In Drain'
+        cfg.infra.scaleToZero ? 'min=0 · CPU 70% / 30%' : 'Warm Pool · CPU 70% / 30%',
+        cfg.infra.useSpot ? 'IMDS Scheduled Events Drain' : 'Graceful Scale-In Drain'
       ],
       sandboxTitle: 'Docker Engine (DinD)',
       sandboxLines: [
-        'Host Ubuntu 24.04 + Docker',
-        cfg.ephemeral ? 'Single-job clean container' : 'Isolated job containers',
-        'SIGTERM graceful unregister'
+        'Ubuntu 24.04 + Docker',
+        cfg.ephemeral ? 'Single-job clean sandbox' : 'Isolated job containers',
+        'SIGTERM clean unregister'
       ],
-      operatorLines: [
-        'Azure Bastion / Serial',
-        'No SSH port 22 exposed',
-        'RBAC-audited access'
-      ],
-      iacLines: [
-        'Stack Builder / Terraform',
-        `azure/${cfg.runner}/`,
-        'terraform plan → apply'
-      ],
-      identityLines: [
-        'System Managed Identity',
-        'Minimal Azure RBAC',
-        'Key Vault / TF_VAR'
-      ],
+      operatorLines: ['Azure Bastion / Serial', 'No SSH port 22 exposed', 'RBAC-audited access'],
+      iacLines: ['Stack Builder / Terraform', `azure/${cfg.runner}/`, 'terraform plan → apply'],
+      identityLines: ['System Managed Identity', 'Minimal Azure RBAC', 'Key Vault / TF_VAR'],
       obsActive: cfg.infra.centralizedLogging || cfg.infra.runnerMonitoring,
       obsLines: [
         cfg.infra.centralizedLogging ? 'Azure Log Analytics (30d)' : 'Log Analytics: Off',
@@ -418,9 +501,9 @@ function buildTargetSpec(cfg) {
         'Managed-key encryption'
       ],
       basePillars: [
-        { title: 'VMSS Zones 1-3 Compute', sub: `${cost.instanceType} · ${cfg.infra.useSpot ? 'Spot Flexible' : 'Standard'}` },
-        { title: 'Encrypted StandardSSD', sub: '64 GB+ · Platform-Managed Keys' },
-        { title: 'IMDS & Cloud-Init', sub: 'Scheduled Events · Immutable OS' }
+        { title: 'VMSS Zones 1-3', sub: `${cost.instanceType} · ${cfg.infra.useSpot ? 'Spot' : 'Standard'}` },
+        { title: 'StandardSSD Disk', sub: '64 GB+ · Encrypted' },
+        { title: 'IMDS & Cloud-Init', sub: 'Scheduled Events' }
       ],
       costBadge: `~$${cost.low}-${cost.high}/mo`,
       ci,
@@ -442,39 +525,27 @@ function buildTargetSpec(cfg) {
       envTitle: `KUBERNETES CLUSTER · NS: ${k8s.namespace}`,
       netTitle: `NAMESPACE: ${k8s.namespace} · NETWORKPOLICY`,
       securityPill: k8s.containerMode === 'dind' ? 'ISOLATED CI NODES (DIND)' : 'ROOTLESS · NO PRIVILEGED PODS',
-      edgeTitle: 'CLUSTER EGRESS & API BOUNDARY',
-      edgeDetail: 'NetworkPolicy Egress HTTPS 443 · No Ingress Required · Pod Security',
+      edgeTitle: 'NETWORKPOLICY EGRESS BOUNDARY',
+      edgeDetail: 'Outbound HTTPS 443 Only · No Ingress Required',
       layer1LeftTitle: orchMap[cfg.runner],
       layer1LeftLines: [
         `Namespace: ${k8s.namespace} · Max: ${k8s.maxReplicas} pods`,
-        `Helm / CRD declarative lifecycle`
+        'Declarative Helm / CRD lifecycle'
       ],
       layer1RightTitle: 'Event-Driven Scale-to-Zero',
       layer1RightLines: [
-        cfg.infra.scaleToZero ? `min=0 → max=${k8s.maxReplicas} pods on job event` : `Warm min=1 → max=${k8s.maxReplicas} pods`,
+        cfg.infra.scaleToZero ? `min=0 → max=${k8s.maxReplicas} pods` : `min=1 → max=${k8s.maxReplicas} pods`,
         'Instant pod teardown post-job'
       ],
       sandboxTitle: `Mode: ${modeMeta.id}`,
       sandboxLines: [
         k8s.containerMode === 'kubernetes' ? 'Sibling job pods (rootless)' : k8s.containerMode === 'dind' ? 'Privileged DinD sidecar' : 'Direct container exec',
         cfg.nonRoot ? 'runAsNonRoot: true' : 'Custom UID policy',
-        'Ephemeral pod filesystem'
+        'Ephemeral pod scratch vol.'
       ],
-      operatorLines: [
-        'kubectl logs / exec',
-        'RBAC-scoped to namespace',
-        'No node SSH required'
-      ],
-      iacLines: [
-        'Stack Builder / Helm',
-        `kubernetes/${cfg.runner}/`,
-        'helm upgrade --install'
-      ],
-      identityLines: [
-        'K8s ServiceAccount / OIDC',
-        'K8s Secret / External Secrets',
-        'Zero tokens in Git'
-      ],
+      operatorLines: ['kubectl logs / exec', 'RBAC-scoped namespace', 'No node SSH required'],
+      iacLines: ['Stack Builder / Helm', `kubernetes/${cfg.runner}/`, 'helm upgrade --install'],
+      identityLines: ['ServiceAccount / OIDC', 'K8s Secret / ESO', 'Zero tokens in Git'],
       obsActive: cfg.infra.centralizedLogging || cfg.infra.runnerMonitoring,
       obsLines: [
         'Cluster Log Collector',
@@ -483,14 +554,14 @@ function buildTargetSpec(cfg) {
       ],
       cacheActive: cfg.infra.distributedCache,
       cacheLines: [
-        cfg.infra.distributedCache ? 'S3 / Blob / RWX PVC Cache' : 'PVC / Object Cache: Opt.',
+        cfg.infra.distributedCache ? 'S3 / Blob / RWX PVC' : 'PVC / Object Cache: Opt.',
         'Shared across job pods',
-        'Ephemeral pod scratch vol.'
+        'Ephemeral scratch storage'
       ],
       basePillars: [
-        { title: 'K8s Worker Node Pool', sub: `${cfg.platforms.join(' / ')} · Tainted CI Nodes` },
-        { title: 'Container Runtime & CSI', sub: 'containerd · Ephemeral Storage' },
-        { title: 'Cluster Control Plane', sub: 'API Server · RBAC · Pod Security' }
+        { title: 'K8s Worker Nodes', sub: `${cfg.platforms.join(' / ')} · CI Pool` },
+        { title: 'containerd & CSI', sub: 'Ephemeral Pod Storage' },
+        { title: 'API & Pod Security', sub: 'RBAC · Restricted PSA' }
       ],
       costBadge: `${cfg.infra.scaleToZero ? '0' : '1'}→${k8s.maxReplicas} pods`,
       ci,
@@ -500,18 +571,14 @@ function buildTargetSpec(cfg) {
     };
   }
 
-  // Docker Compose / Single Host
   return {
-    envTitle: 'DOCKER HOST PERIMETER · SINGLE HOST / ON-PREM',
-    netTitle: 'HOST BRIDGE NETWORK · CONTAINER ISOLATION',
-    securityPill: cfg.nonRoot ? 'NON-ROOT CONTAINER · NO INBOUND' : 'CONTAINER ISOLATION',
-    edgeTitle: 'HOST EGRESS INTERFACE',
-    edgeDetail: 'Outbound HTTPS 443 via Host NAT · Zero Inbound Ports Exposed',
+    envTitle: 'DOCKER HOST PERIMETER · ON-PREM / VM',
+    netTitle: 'HOST BRIDGE NETWORK · ISOLATION',
+    securityPill: cfg.nonRoot ? 'NON-ROOT · ZERO INBOUND' : 'CONTAINER ISOLATION',
+    edgeTitle: 'HOST NAT EGRESS INTERFACE',
+    edgeDetail: 'Outbound HTTPS 443 Only · No Public Ports',
     layer1LeftTitle: 'Docker Compose Orchestrator',
-    layer1LeftLines: [
-      `docker-compose.yml · restart policy`,
-      `Sibling host & spot scripts ready`
-    ],
+    layer1LeftLines: ['docker-compose.yml · restart policy', 'Sibling host & spot scripts ready'],
     layer1RightTitle: 'Container Lifecycle',
     layer1RightLines: [
       cfg.ephemeral ? 'Ephemeral single-job mode' : 'Persistent runner worker',
@@ -523,37 +590,17 @@ function buildTargetSpec(cfg) {
       cfg.nonRoot ? 'Non-root runner user' : 'Custom runtime user',
       'Local cache volumes'
     ],
-    operatorLines: [
-      'docker compose logs / ps',
-      'Local or VPN host admin',
-      'No public runner ports'
-    ],
-    iacLines: [
-      'Stack Builder / Compose',
-      'docker-compose.yml',
-      'docker compose up -d'
-    ],
-    identityLines: [
-      '.env / Host Secret Store',
-      'Runtime env injection',
-      'Never committed to Git'
-    ],
+    operatorLines: ['docker compose logs / ps', 'Local or VPN host admin', 'No public runner ports'],
+    iacLines: ['Stack Builder / Compose', 'docker-compose.yml', 'docker compose up -d'],
+    identityLines: ['.env / Host Secret Store', 'Runtime env injection', 'Never committed to Git'],
     obsActive: true,
-    obsLines: [
-      'Docker json-file / journald',
-      'Container healthcheck',
-      'Optional Prom / Grafana'
-    ],
+    obsLines: ['Docker json-file / journald', 'Container healthcheck', 'Optional Prom / Grafana'],
     cacheActive: false,
-    cacheLines: [
-      'Local Docker Volumes',
-      'BuildKit layer cache',
-      'Host workspace mount'
-    ],
+    cacheLines: ['Local Docker Volumes', 'BuildKit layer cache', 'Host workspace mount'],
     basePillars: [
-      { title: 'Linux Host OS', sub: `Ubuntu / Debian · ${cfg.platforms.join(', ')}` },
-      { title: 'Docker Engine & BuildKit', sub: 'OCI Runtime · Local Volumes' },
-      { title: 'Host Firewall & Security', sub: 'Outbound-Only · Least Privilege' }
+      { title: 'Linux Host OS', sub: `Ubuntu / Debian · ${cfg.platforms[0]}` },
+      { title: 'Docker & BuildKit', sub: 'OCI Runtime · Volumes' },
+      { title: 'Host Firewall', sub: 'Outbound-Only · Hardened' }
     ],
     costBadge: 'Self-Hosted',
     ci,
@@ -564,7 +611,7 @@ function buildTargetSpec(cfg) {
 }
 
 /**
- * Generate a live, reactive Oracle product documentation-style SVG diagram
+ * Generate a live, reactive Oracle-style 2.5D isometric architectural SVG
  * for the user's current Stack Builder configuration.
  */
 export function generateArchitectureSvg(inputConfig, options = {}) {
@@ -578,7 +625,7 @@ export function generateArchitectureSvg(inputConfig, options = {}) {
   const title = `Self-Hosted DevOps Environment Architecture — ${spec.runnerMeta.shortName} on ${targetMeta.name}`;
   const subtitle = `Image: ${truncate(spec.imgInfo.ref, 56)}  ·  Arch: ${cfg.platforms.join(', ')}  ·  ${cfg.nonRoot ? 'Non-Root' : 'Root'} / ${cfg.ephemeral ? 'Ephemeral' : 'Persistent'}`;
 
-  return renderDiagramSvg({
+  return renderIsometricDiagramSvg({
     t,
     title,
     subtitle,
@@ -590,8 +637,8 @@ export function generateArchitectureSvg(inputConfig, options = {}) {
     },
     regBox: {
       title: 'Container Registry & Supply Chain',
-      line1: truncate(spec.imgInfo.ref, 42),
-      line2: 'Trivy CVE Scan · Syft SBOM · Cosign'
+      line1: truncate(spec.imgInfo.ref, 36),
+      line2: 'Trivy · Syft SBOM · Cosign'
     },
     devLines: ['Git Push / Pull Request', 'Workflow / Pipeline Trigger', 'Status & Log Feedback'],
     iacLines: spec.iacLines,
@@ -610,11 +657,11 @@ export function generateArchitectureSvg(inputConfig, options = {}) {
     layer1LeftLines: spec.layer1LeftLines,
     layer1RightTitle: spec.layer1RightTitle,
     layer1RightLines: spec.layer1RightLines,
-    runnerTitle: `${spec.runnerMeta.name} Fleet`,
+    runnerTitle: `${spec.runnerMeta.shortName} Runner Fleet`,
     runnerLines: [
-      `Base: ${baseLabel} · ${cfg.platforms.join(', ')}`,
-      `Tools: ${truncate(spec.toolSummary, 40)}`,
-      `Security: ${cfg.nonRoot ? 'USER runner (non-root)' : 'root'} · ${cfg.ephemeral ? 'ephemeral' : 'persistent'}`
+      { text: `${baseLabel} · ${cfg.platforms.join(', ')}`, mono: true },
+      `Tools: ${truncate(spec.toolSummary, 32)}`,
+      { text: `${cfg.nonRoot ? 'USER runner' : 'root'} · ${cfg.ephemeral ? 'ephemeral' : 'persistent'}`, mono: true, color: t.cardMuted }
     ],
     sandboxTitle: spec.sandboxTitle,
     sandboxLines: spec.sandboxLines,
@@ -628,120 +675,139 @@ export function generateArchitectureSvg(inputConfig, options = {}) {
 }
 
 /**
- * Generate the canonical multi-cloud / multi-target reference architecture SVG
+ * Generate the canonical multi-cloud / multi-target isometric reference architecture SVG
  * used in ARCHITECTURE.md and documentation.
  */
 export function generateReferenceArchitectureSvg(options = {}) {
   const themeKey = options.theme === 'dark' ? 'dark' : 'light';
   const t = THEMES[themeKey];
 
-  return renderDiagramSvg({
+  return renderIsometricDiagramSvg({
     t,
     title: 'Self-Hosted DevOps — Environment Reference Architecture',
-    subtitle: 'Multi-Cloud & Kubernetes CI/CD Runner Platform  ·  Zero Inbound Exposure  ·  Scale-to-Zero  ·  Ephemeral Execution',
+    subtitle: 'Isometric Multi-Cloud & Kubernetes Runner Platform  ·  Zero Inbound Exposure  ·  Scale-to-Zero  ·  Ephemeral Execution',
     headerBadges: ['GH / GL / AZDO', 'AWS · AZURE · K8S · DOCKER', 'ZERO-TRUST'],
     ciBox: {
-      title: 'CI/CD Control Planes (SaaS / Self-Managed)',
-      line1: 'GitHub Actions · GitLab CI · Azure DevOps',
-      line2: 'Outbound-Only HTTPS 443 Polling & Job Dispatch'
+      title: 'CI/CD Control Planes',
+      line1: 'GitHub · GitLab · Azure DevOps',
+      line2: 'Outbound-Only HTTPS 443 Poll'
     },
     regBox: {
-      title: 'Sibling Image Registries & Supply Chain',
-      line1: 'ghcr.io/fok666/* · Docker Hub · Vendor / Custom',
-      line2: 'Multi-Arch (amd64/arm64) · Trivy · Syft · Cosign'
+      title: 'Registries & Supply Chain',
+      line1: 'ghcr.io/fok666/* · Docker Hub',
+      line2: 'Multi-Arch · Trivy · Syft · Cosign'
     },
     devLines: ['Git Push / Pull Request', 'Pipeline & Workflow Events', 'Live Job Logs & Status'],
     iacLines: ['Interactive Stack Builder', 'Terraform (AWS / Azure)', 'Helm / KEDA / Compose'],
     operatorLines: ['AWS SSM Session Manager', 'Azure Bastion / kubectl', 'Zero SSH · No Port 22'],
     auditLines: ['Zero Hardcoded Secrets', 'Plan Before Mutate', 'Non-Root & Ephemeral'],
-    envTitle: 'DEPLOYMENT ENVIRONMENT (AWS / AZURE / K8S / DOCKER)',
+    envTitle: 'ENVIRONMENT (AWS / AZURE / K8S / DOCKER)',
     netTitle: 'NETWORK PERIMETER (PRIVATE VPC / VNET / K8S NS)',
     securityPill: 'SSH DISABLED · DENY INBOUND',
     edgeTitle: 'CONTROLLED EGRESS EDGE',
-    edgeDetail: 'NAT Gateway (AWS) · NSG Outbound (Azure) · K8s NetworkPolicy · HTTPS 443 Only',
+    edgeDetail: 'NAT · NSG · NetworkPolicy · HTTPS 443 Only',
     layer1LeftTitle: 'Autoscaling & Orchestration',
-    layer1LeftLines: [
-      'AWS ASG · Azure VMSS Flexible',
-      'K8s ARC / GitLab Helm / KEDA · Compose'
-    ],
-    layer1RightTitle: 'Dynamic Scale-to-Zero & Spot',
-    layer1RightLines: [
-      'Scale 0→N (CPU 70% or Job Queue Events)',
-      'Spot Eviction Monitor + Graceful Drain'
-    ],
-    runnerTitle: 'Hardened Runner Fleet (Multi-Profile Images)',
+    layer1LeftLines: ['AWS ASG · Azure VMSS Flexible', 'K8s ARC / GitLab Helm / KEDA'],
+    layer1RightTitle: 'Scale-to-Zero & Spot',
+    layer1RightLines: ['Scale 0→N (CPU 70% / Queue)', 'Spot Eviction + Graceful Drain'],
+    runnerTitle: 'Hardened Runner Fleet',
     runnerLines: [
-      'Profiles: minimal · k8s · iac · iac-pwsh · full',
-      'OS: Ubuntu 24.04/26.04 · Debian · amd64/arm64',
-      'Security: non-root runner · ephemeral single-job'
+      { text: 'minimal · k8s · iac · iac-pwsh · full', mono: true },
+      'Ubuntu 24.04/26.04 · amd64/arm64',
+      { text: 'non-root runner · ephemeral single-job', mono: true, color: t.cardMuted }
     ],
     sandboxTitle: 'Job Execution Sandbox',
-    sandboxLines: [
-      'K8s Pod Mode (rootless)',
-      'Docker / DinD (isolated)',
-      'SIGTERM clean unregister'
-    ],
+    sandboxLines: ['K8s Pod Mode (rootless)', 'Docker / DinD (isolated)', 'SIGTERM clean unregister'],
     basePillars: [
-      { title: 'Cloud & Node Compute', sub: 'AWS Multi-AZ EC2 · Azure Zones 1-3 · K8s Nodes' },
-      { title: 'Encrypted Storage', sub: 'EBS gp3 (KMS) · StandardSSD · CSI Ephemeral' },
-      { title: 'Metadata & Hardening', sub: 'IMDSv2 / Azure IMDS · Pod Security · Immutable' }
+      { title: 'Cloud & K8s Compute', sub: 'Multi-AZ EC2 · VMSS · Nodes' },
+      { title: 'Encrypted Storage', sub: 'KMS EBS · SSD · CSI' },
+      { title: 'Metadata & Hardening', sub: 'IMDSv2 · Pod Security' }
     ],
-    identityLines: [
-      'IAM Role / Managed Identity',
-      'K8s Secrets / ESO / OIDC',
-      'Zero Hardcoded Tokens'
-    ],
+    identityLines: ['IAM Role / Managed Identity', 'K8s Secrets / ESO / OIDC', 'Zero Hardcoded Tokens'],
     obsActive: true,
-    obsLines: [
-      'CloudWatch / Log Analytics',
-      'VPC Flow Logs & Audit',
-      'Prometheus / Grafana'
-    ],
+    obsLines: ['CloudWatch / Log Analytics', 'VPC Flow Logs & Audit', 'Prometheus / Grafana'],
     cacheActive: true,
-    cacheLines: [
-      'S3 / Azure Blob / RWX PVC',
-      'Shared Ephemeral Cache',
-      'Encrypted Build Artifacts'
-    ]
+    cacheLines: ['S3 / Azure Blob / RWX PVC', 'Shared Ephemeral Cache', 'Encrypted Build Artifacts']
   });
 }
 
-function renderDiagramSvg(d) {
+function renderIsometricDiagramSvg(d) {
   const { t } = d;
-  const uid = 'arch';
+  const uid = 'iso';
+  const cx = 580;
 
   // Header right-aligned badges
-  let badgeX = 1098;
+  let badgeX = 1140;
   const headerBadgesSvg = [...d.headerBadges].reverse().map((text) => {
-    const w = Math.max(54, Math.round(text.length * 6.4 + 18));
+    const w = Math.max(54, Math.round(text.length * 6.3 + 18));
     badgeX -= w + 8;
-    return `
-      <g>
-        <rect x="${badgeX}" y="15" width="${w}" height="22" rx="4" fill="${t.headerPillBg}" stroke="${t.headerPillBorder}" stroke-width="1"/>
-        <text x="${badgeX + w / 2}" y="29.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" font-weight="700" fill="${t.headerPillText}">${esc(text)}</text>
-      </g>
-    `;
-  }).join('');
+    return `<g>
+  <rect x="${badgeX}" y="15" width="${w}" height="22" rx="4" fill="${t.headerPillBg}" stroke="${t.headerPillBorder}" stroke-width="1"/>
+  <text x="${badgeX + w / 2}" y="29.5" text-anchor="middle" font-family="${MONO}" font-size="9.2" font-weight="700" fill="${t.headerPillText}">${esc(text)}</text>
+</g>`;
+  }).join('\n');
 
-  // Infrastructure Base 3 pillars
-  const pillarW = 194;
-  const pillarGap = 11;
-  const pillarStartX = 256;
+  // 3 raised 3D isometric foundation pillars sitting on the Infrastructure Base slab (cy=618)
+  const pillarCoords = [
+    { x: cx - 152, y: 604 },
+    { x: cx, y: 642 },
+    { x: cx + 152, y: 604 }
+  ];
   const basePillarsSvg = d.basePillars.map((p, idx) => {
-    const px = pillarStartX + idx * (pillarW + pillarGap);
-    return `
-      <g>
-        <rect x="${px}" y="622" width="${pillarW}" height="38" rx="4" fill="${t.basePillarBg}" stroke="${t.basePillarBorder}" stroke-width="1"/>
-        <text x="${px + 10}" y="637" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="${t.baseTitle}">${esc(p.title)}</text>
-        <text x="${px + 10}" y="652" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="8.6" fill="${t.baseSub}">${esc(truncate(p.sub, 32))}</text>
-      </g>
-    `;
-  }).join('');
+    const pos = pillarCoords[idx];
+    const slab = isoSlab({
+      cx: pos.x,
+      cy: pos.y,
+      rx: 76,
+      ry: 24,
+      h: 12,
+      top: t.basePillarTop,
+      left: t.basePillarLeft,
+      right: t.basePillarRight,
+      stroke: t.basePillarStroke,
+      strokeWidth: 1
+    });
+    return `${slab}
+  <text x="${pos.x}" y="${pos.y - 2}" text-anchor="middle" font-family="${SANS}" font-size="9.8" font-weight="700" fill="${t.baseTitle}">${esc(p.title)}</text>
+  <text x="${pos.x}" y="${pos.y + 10}" text-anchor="middle" font-family="${MONO}" font-size="8" fill="${t.baseSub}">${esc(truncate(p.sub, 24))}</text>`;
+  }).join('\n');
 
-  const secPillW = Math.max(130, Math.round(d.securityPill.length * 6.1 + 18));
-  const secPillX = 856 - secPillW;
+  // 3 mini staggered 3D isometric runner container cubes on Layer 2 deck (left-top area)
+  const runnerCubesSvg = [
+    { x: 406, y: 402 },
+    { x: 444, y: 390 },
+    { x: 482, y: 402 }
+  ].map((c) => isoSlab({
+    cx: c.x,
+    cy: c.y,
+    rx: 17,
+    ry: 7,
+    h: 13,
+    top: t.cubeTop,
+    left: t.cubeLeft,
+    right: t.cubeRight,
+    stroke: t.cubeStroke,
+    strokeWidth: 0.9
+  })).join('\n');
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 742" width="1120" height="742" role="img" aria-label="${esc(d.title)}">
+  // 3D amber Egress Edge block sitting at the top-north of Layer 1 deck
+  const egressCubeSvg = isoSlab({
+    cx,
+    cy: 222,
+    rx: 156,
+    ry: 28,
+    h: 11,
+    top: t.edgeTop,
+    left: t.edgeLeft,
+    right: t.edgeRight,
+    stroke: t.edgeStroke,
+    strokeWidth: 1.1
+  });
+
+  const secPillW = Math.max(130, Math.round(d.securityPill.length * 5.9 + 18));
+  const secPillX = 876 - secPillW;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 800" width="1160" height="800" role="img" aria-label="${esc(d.title)}">
   <title>${esc(d.title)}</title>
   <desc>${esc(d.subtitle)}</desc>
   <defs>
@@ -756,165 +822,83 @@ function renderDiagramSvg(d) {
     </marker>
   </defs>
 
-  <!-- Outer Technical Blueprint Canvas -->
-  <rect x="0.5" y="0.5" width="1119" height="741" rx="8" fill="${t.bg}" stroke="${t.outerBorder}" stroke-width="1"/>
+  <!-- Outer Blueprint Canvas -->
+  <rect x="0.5" y="0.5" width="1159" height="799" rx="8" fill="${t.bg}" stroke="${t.outerBorder}" stroke-width="1"/>
 
   <!-- Top Header Banner -->
-  <path d="M 8 0.5 H 1112 A 7.5 7.5 0 0 1 1119.5 8 V 52 H 0.5 V 8 A 7.5 7.5 0 0 1 8 0.5 Z" fill="${t.headerBg}"/>
-  <text x="20" y="24" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="${t.headerText}">${esc(d.title)}</text>
-  <text x="20" y="42" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="${t.headerSub}">${esc(d.subtitle)}</text>
+  <path d="M 8 0.5 H 1152 A 7.5 7.5 0 0 1 1159.5 8 V 52 H 0.5 V 8 A 7.5 7.5 0 0 1 8 0.5 Z" fill="${t.headerBg}"/>
+  <text x="20" y="24" font-family="${SANS}" font-size="14" font-weight="700" fill="${t.headerText}">${esc(d.title)}</text>
+  <text x="20" y="42" font-family="${MONO}" font-size="9.8" fill="${t.headerSub}">${esc(d.subtitle)}</text>
   ${headerBadgesSvg}
 
   <!-- ====================================================================== -->
   <!-- LEFT RAIL: USER TOUCH POINTS & INTERFACES                              -->
   <!-- ====================================================================== -->
-  <rect x="16" y="66" width="192" height="618" rx="6" fill="${t.railBg}" stroke="${t.railBorder}" stroke-width="1" stroke-dasharray="4 3"/>
-  <text x="26" y="83" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" letter-spacing="0.06em" fill="${t.railLabel}">USER TOUCH POINTS</text>
+  <rect x="16" y="66" width="198" height="674" rx="6" fill="${t.railBg}" stroke="${t.railBorder}" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="28" y="83" font-family="${SANS}" font-size="9.5" font-weight="700" letter-spacing="0.06em" fill="${t.railLabel}">USER TOUCH POINTS</text>
 
-  ${renderCard({
-    x: 26, y: 94, w: 172, h: 112,
+  ${renderIsoRailCard({
+    x: 26, y: 94, w: 174, h: 120,
     title: 'Developers',
     lines: d.devLines,
     badge: { text: 'GIT / HTTPS 443', bg: t.pillBg, border: t.railBorder, color: t.pillText },
     t, accentColor: t.arrowMain
   })}
 
-  ${renderCard({
-    x: 26, y: 224, w: 172, h: 122,
+  ${renderIsoRailCard({
+    x: 26, y: 234, w: 174, h: 128,
     title: 'Platform Engineers',
     lines: d.iacLines,
     badge: { text: 'IAC / GITOPS', bg: t.pillBg, border: t.railBorder, color: t.pillText },
-    t, accentColor: t.envBorder
+    t, accentColor: t.l1Stroke
   })}
 
-  ${renderCard({
-    x: 26, y: 364, w: 172, h: 128,
+  ${renderIsoRailCard({
+    x: 26, y: 382, w: 174, h: 132,
     title: 'Operator Interface',
     lines: d.operatorLines,
     badge: { text: 'NO SSH · AUDITED', bg: t.secBg, border: t.secBorder, color: t.secText },
     t, accentColor: t.secBorder
   })}
 
-  ${renderCard({
-    x: 26, y: 510, w: 172, h: 158,
+  ${renderIsoRailCard({
+    x: 26, y: 534, w: 174, h: 184,
     title: 'Governance & Policy',
     lines: [
       ...d.auditLines,
-      { text: 'stack-spec.json contract', mono: true, color: t.cardMuted }
+      { text: 'stack-spec.json contract', mono: true, color: t.cardMuted },
+      { text: 'Error-mode preflight', color: t.cardMuted }
     ],
     badge: { text: 'LEAST PRIVILEGE', bg: t.okBg, border: t.okBorder, color: t.okText },
     t, accentColor: t.okBorder
   })}
 
   <!-- ====================================================================== -->
-  <!-- TOP EXTERNAL INTERFACES: CI/CD CONTROL PLANE & REGISTRIES              -->
-  <!-- ====================================================================== -->
-  <g>
-    <rect x="228" y="64" width="316" height="68" rx="6" fill="${t.extBg}" stroke="${t.extBorder}" stroke-width="1.5"/>
-    <rect x="228" y="64" width="316" height="4" rx="2" fill="${t.extAccent}"/>
-    <text x="242" y="85" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="${t.cardTitle}">${esc(d.ciBox.title)}</text>
-    <text x="242" y="102" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" fill="${t.cardSub}">${esc(d.ciBox.line1)}</text>
-    <text x="242" y="119" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.8" fill="${t.cardMuted}">${esc(d.ciBox.line2)}</text>
-  </g>
-
-  <g>
-    <rect x="564" y="64" width="316" height="68" rx="6" fill="${t.extBg}" stroke="${t.extBorder}" stroke-width="1.5"/>
-    <rect x="564" y="64" width="316" height="4" rx="2" fill="${t.extAccent}"/>
-    <text x="578" y="85" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="${t.cardTitle}">${esc(d.regBox.title)}</text>
-    <text x="578" y="102" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" fill="${t.cardSub}">${esc(d.regBox.line1)}</text>
-    <text x="578" y="119" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.8" fill="${t.cardMuted}">${esc(d.regBox.line2)}</text>
-  </g>
-
-  <!-- ====================================================================== -->
-  <!-- CENTER: ENVIRONMENT PERIMETER -> NETWORK PERIMETER -> LAYERS -> BASE   -->
-  <!-- ====================================================================== -->
-  <!-- Outer Environment Perimeter -->
-  <rect x="228" y="178" width="652" height="506" rx="7" fill="${t.envBg}" stroke="${t.envBorder}" stroke-width="1.8" stroke-dasharray="7 4"/>
-
-  <!-- Network & Isolation Perimeter -->
-  <rect x="244" y="206" width="620" height="378" rx="6" fill="${t.netBg}" stroke="${t.netBorder}" stroke-width="1.5"/>
-
-  <!-- Vertical external connectors drawn behind perimeter tabs for clean crossing -->
-  <line x1="386" y1="135" x2="386" y2="223" stroke="${t.arrowMain}" stroke-width="1.8" marker-start="url(#${uid}-arrow-main)" marker-end="url(#${uid}-arrow-main)"/>
-  ${renderConnectorLabel(386, 151, 'HTTPS 443 (OUTBOUND)', t)}
-  <line x1="722" y1="133" x2="722" y2="223" stroke="${t.arrowMain}" stroke-width="1.8" marker-end="url(#${uid}-arrow-main)"/>
-  ${renderConnectorLabel(722, 151, 'OCI PULL (TLS)', t)}
-
-  <!-- Perimeter Tab Headers & Security Pill (above connector lines) -->
-  ${renderTabHeader(238, 168, d.envTitle, t.envTabBg, t.envTabText)}
-  ${renderTabHeader(254, 196, d.netTitle, t.netTabBg, t.netTabText)}
-  ${renderBadge(secPillX, 197, d.securityPill, t.secBg, t.secBorder, t.secText, 9)}
-
-  <!-- Controlled Egress Edge Strip -->
-  <rect x="258" y="226" width="592" height="42" rx="5" fill="${t.edgeBg}" stroke="${t.edgeBorder}" stroke-width="1.2"/>
-  <text x="270" y="243" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.2" font-weight="700" letter-spacing="0.03em" fill="${t.edgeTitle}">${esc(d.edgeTitle)}</text>
-  <text x="270" y="259" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.1" fill="${t.edgeSub}">${esc(d.edgeDetail)}</text>
-
-  <!-- LAYER 1: Orchestration & Autoscaling Layer -->
-  <rect x="258" y="280" width="592" height="106" rx="5" fill="${t.layer1Bg}" stroke="${t.layer1Border}" stroke-width="1.3"/>
-  ${renderTabHeader(268, 271, 'LAYER 1 · ORCHESTRATION & AUTOSCALING', t.layer1TagBg, t.layer1TagText)}
-
-  <rect x="270" y="299" width="278" height="75" rx="5" fill="${t.subBoxBg}" stroke="${t.subBoxBorder}" stroke-width="1"/>
-  <text x="282" y="319" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" font-weight="700" fill="${t.cardTitle}">${esc(d.layer1LeftTitle)}</text>
-  <text x="282" y="338" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.8" fill="${t.cardSub}">${esc(d.layer1LeftLines[0] || '')}</text>
-  <text x="282" y="356" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.8" fill="${t.cardMuted}">${esc(d.layer1LeftLines[1] || '')}</text>
-
-  <rect x="560" y="299" width="278" height="75" rx="5" fill="${t.subBoxBg}" stroke="${t.subBoxBorder}" stroke-width="1"/>
-  <text x="572" y="319" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" font-weight="700" fill="${t.cardTitle}">${esc(d.layer1RightTitle)}</text>
-  <text x="572" y="338" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.8" fill="${t.cardSub}">${esc(d.layer1RightLines[0] || '')}</text>
-  <text x="572" y="356" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.8" fill="${t.cardMuted}">${esc(d.layer1RightLines[1] || '')}</text>
-
-  <!-- LAYER 2: Runner Execution & Runtime Layer -->
-  <rect x="258" y="406" width="592" height="164" rx="5" fill="${t.layer2Bg}" stroke="${t.layer2Border}" stroke-width="1.3"/>
-  ${renderTabHeader(268, 397, 'LAYER 2 · RUNNER EXECUTION & RUNTIME', t.layer2TagBg, t.layer2TagText)}
-
-  <rect x="270" y="425" width="352" height="132" rx="5" fill="${t.subBoxBg}" stroke="${t.subBoxBorder}" stroke-width="1"/>
-  <text x="282" y="446" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="${t.cardTitle}">${esc(d.runnerTitle)}</text>
-  <text x="282" y="468" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.4" fill="${t.cardSub}">${esc(d.runnerLines[0] || '')}</text>
-  <text x="282" y="489" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.8" fill="${t.cardSub}">${esc(d.runnerLines[1] || '')}</text>
-  <text x="282" y="510" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.3" fill="${t.cardMuted}">${esc(d.runnerLines[2] || '')}</text>
-  ${renderBadge(282, 526, 'OUTBOUND REGISTER', t.okBg, t.okBorder, t.okText, 8.8)}
-  ${renderBadge(410, 526, 'ZERO INBOUND', t.secBg, t.secBorder, t.secText, 8.8)}
-
-  <rect x="634" y="425" width="204" height="132" rx="5" fill="${t.subBoxBg}" stroke="${t.subBoxBorder}" stroke-width="1"/>
-  <text x="646" y="446" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" font-weight="700" fill="${t.cardTitle}">${esc(d.sandboxTitle)}</text>
-  <text x="646" y="468" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.7" fill="${t.cardSub}">${esc(d.sandboxLines[0] || '')}</text>
-  <text x="646" y="488" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.7" fill="${t.cardSub}">${esc(d.sandboxLines[1] || '')}</text>
-  <text x="646" y="508" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.7" fill="${t.cardMuted}">${esc(d.sandboxLines[2] || '')}</text>
-  ${renderBadge(646, 526, 'JOB WORKSPACE', t.pillBg, t.railBorder, t.pillText, 8.8)}
-
-  <!-- SOLID INFRASTRUCTURE BASE / FOUNDATION PLINTH -->
-  <rect x="244" y="596" width="620" height="74" rx="6" fill="${t.baseBg}" stroke="${t.baseBorder}" stroke-width="1.5"/>
-  <rect x="256" y="601" width="228" height="16" rx="3" fill="${t.baseTagBg}"/>
-  <text x="264" y="612" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="8.8" font-weight="700" letter-spacing="0.05em" fill="${t.baseTagText}">BASE · INFRASTRUCTURE FOUNDATION</text>
-  ${basePillarsSvg}
-
-  <!-- ====================================================================== -->
   <!-- RIGHT RAIL: ADJACENT COMPONENTS & SUPPORTING SERVICES                  -->
   <!-- ====================================================================== -->
-  <rect x="902" y="66" width="202" height="618" rx="6" fill="${t.railBg}" stroke="${t.railBorder}" stroke-width="1" stroke-dasharray="4 3"/>
-  <text x="912" y="83" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" letter-spacing="0.06em" fill="${t.railLabel}">ADJACENT COMPONENTS</text>
+  <rect x="946" y="66" width="198" height="674" rx="6" fill="${t.railBg}" stroke="${t.railBorder}" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="958" y="83" font-family="${SANS}" font-size="9.5" font-weight="700" letter-spacing="0.06em" fill="${t.railLabel}">ADJACENT COMPONENTS</text>
 
-  ${renderCard({
-    x: 912, y: 172, w: 182, h: 144,
+  ${renderIsoRailCard({
+    x: 956, y: 196, w: 174, h: 152,
     title: 'Identity & Secrets',
     lines: d.identityLines,
     badge: { text: 'ZERO HARDCODED SECRETS', bg: t.okBg, border: t.okBorder, color: t.okText },
     t, accentColor: t.okBorder
   })}
 
-  ${renderCard({
-    x: 912, y: 340, w: 182, h: 148,
+  ${renderIsoRailCard({
+    x: 956, y: 374, w: 174, h: 156,
     title: 'Observability & Logs',
     lines: d.obsLines,
     badge: d.obsActive
       ? { text: 'TELEMETRY ACTIVE', bg: t.okBg, border: t.okBorder, color: t.okText }
       : { text: 'BASIC METRICS', bg: t.mutedBg, border: t.mutedBorder, color: t.mutedText },
-    t, accentColor: d.obsActive ? t.layer1Border : t.mutedBorder
+    t, accentColor: d.obsActive ? t.l1Stroke : t.mutedBorder
   })}
 
-  ${renderCard({
-    x: 912, y: 512, w: 182, h: 156,
+  ${renderIsoRailCard({
+    x: 956, y: 556, w: 174, h: 162,
     title: 'Build Cache & Artifacts',
     lines: d.cacheLines,
     badge: d.cacheActive
@@ -924,50 +908,202 @@ function renderDiagramSvg(d) {
   })}
 
   <!-- ====================================================================== -->
-  <!-- ORTHOGONAL INTERFACE CONNECTORS                                        -->
+  <!-- CENTER STAGE: 2.5D ISOMETRIC STACKED ENVIRONMENT ARCHITECTURE          -->
   <!-- ====================================================================== -->
+
+  <!-- Ground Footprint: Outer Deployment Environment Perimeter -->
+  ${isoDiamond({ cx, cy: 636, rx: 344, ry: 108, fill: t.envPlaneFill, stroke: t.envPlaneBorder, strokeWidth: 1.8, dash: '7 4' })}
+  ${renderTabHeader(228, 720, d.envTitle, t.envTabBg, t.envTabText)}
+
+  <!-- Vertical Isometric Corner Elevation Guides (connecting Base -> Layer 2 -> Layer 1) -->
+  <line x1="${cx - 280}" y1="278" x2="${cx - 280}" y2="618" stroke="${t.guideLine}" stroke-width="1" stroke-dasharray="3 4" opacity="0.65"/>
+  <line x1="${cx + 280}" y1="278" x2="${cx + 280}" y2="618" stroke="${t.guideLine}" stroke-width="1" stroke-dasharray="3 4" opacity="0.65"/>
+  <line x1="${cx}" y1="364" x2="${cx}" y2="546" stroke="${t.guideLine}" stroke-width="1" stroke-dasharray="3 4" opacity="0.5"/>
+
+  <!-- TIER 0: INFRASTRUCTURE BASE / FOUNDATION PLINTH (3D Isometric Slab) -->
+  ${isoSlab({
+    cx,
+    cy: 618,
+    rx: 298,
+    ry: 92,
+    h: 24,
+    top: t.baseTop,
+    left: t.baseLeft,
+    right: t.baseRight,
+    stroke: t.baseStroke,
+    strokeWidth: 1.4,
+    grid: 'rgba(148, 163, 184, 0.14)'
+  })}
+  ${renderTabHeader(236, 540, 'BASE · INFRASTRUCTURE FOUNDATION', t.baseTagBg, t.baseTagText)}
+  ${basePillarsSvg}
+
+  <!-- TIER 1: LAYER 2 — RUNNER EXECUTION & RUNTIME (Floating 3D Isometric Deck) -->
+  ${isoSlab({
+    cx,
+    cy: 452,
+    rx: 292,
+    ry: 90,
+    h: 18,
+    top: t.l2Top,
+    left: t.l2Left,
+    right: t.l2Right,
+    stroke: t.l2Stroke,
+    strokeWidth: 1.4,
+    shadow: t.shadowFill,
+    grid: t.gridStroke
+  })}
+  <!-- Inner Network & Isolation Perimeter Diamond on Layer 2 -->
+  ${isoDiamond({ cx, cy: 452, rx: 274, ry: 82, fill: 'none', stroke: t.netBorder, strokeWidth: 1.3, dash: '5 3' })}
+  ${renderTabHeader(236, 358, 'LAYER 2 · RUNNER EXECUTION & RUNTIME', t.l2TagBg, t.l2TagText)}
+  ${renderBadge(secPillX, 359, d.securityPill, t.secBg, t.secBorder, t.secText, 8.8)}
+
+  <!-- Mini 3D Isometric Runner Container Cubes -->
+  ${runnerCubesSvg}
+
+  <!-- Layer 2 Floating Plaques -->
+  ${renderDeckPlaque({
+    x: 344, y: 422, w: 234, h: 66,
+    title: d.runnerTitle,
+    lines: d.runnerLines,
+    t, accent: t.l2Stroke
+  })}
+  ${renderDeckPlaque({
+    x: 590, y: 422, w: 218, h: 66,
+    title: d.sandboxTitle,
+    lines: d.sandboxLines,
+    t, accent: t.netBorder
+  })}
+
+  <!-- Network Perimeter Callout Pill on Front-Bottom of Layer 2 -->
+  ${renderBadge(428, 500, d.netTitle, t.plaqueBg, t.netBorder, t.arrowMain, 8.4)}
+
+  <!-- TIER 2: LAYER 1 — ORCHESTRATION, AUTOSCALING & EGRESS EDGE (Floating 3D Deck) -->
+  ${isoSlab({
+    cx,
+    cy: 278,
+    rx: 276,
+    ry: 84,
+    h: 16,
+    top: t.l1Top,
+    left: t.l1Left,
+    right: t.l1Right,
+    stroke: t.l1Stroke,
+    strokeWidth: 1.4,
+    shadow: t.shadowFill,
+    grid: t.gridStroke
+  })}
+  ${renderTabHeader(236, 186, 'LAYER 1 · ORCHESTRATION & AUTOSCALING', t.l1TagBg, t.l1TagText)}
+
+  <!-- Raised 3D Amber Controlled Egress Edge Block -->
+  ${egressCubeSvg}
+  <text x="${cx}" y="218" text-anchor="middle" font-family="${SANS}" font-size="9.8" font-weight="700" letter-spacing="0.03em" fill="${t.edgeTitle}">${esc(d.edgeTitle)}</text>
+  <text x="${cx}" y="231" text-anchor="middle" font-family="${MONO}" font-size="8.2" fill="${t.edgeSub}">${esc(truncate(d.edgeDetail, 42))}</text>
+
+  <!-- Layer 1 Floating Plaques -->
+  ${renderDeckPlaque({
+    x: 342, y: 262, w: 230, h: 52,
+    title: d.layer1LeftTitle,
+    lines: d.layer1LeftLines,
+    t, accent: t.l1Stroke
+  })}
+  ${renderDeckPlaque({
+    x: 586, y: 262, w: 230, h: 52,
+    title: d.layer1RightTitle,
+    lines: d.layer1RightLines,
+    t, accent: t.edgeStroke
+  })}
+
+  <!-- TIER 3: FLOATING EXTERNAL INTERFACES (3D Isometric Cloud & Registry Blocks) -->
+  ${isoSlab({
+    cx: 434,
+    cy: 108,
+    rx: 134,
+    ry: 38,
+    h: 12,
+    top: t.extTop,
+    left: t.extLeft,
+    right: t.extRight,
+    stroke: t.extStroke,
+    strokeWidth: 1.3,
+    shadow: t.shadowFill
+  })}
+  <text x="434" y="96" text-anchor="middle" font-family="${SANS}" font-size="10.8" font-weight="700" fill="${t.cardTitle}">${esc(d.ciBox.title)}</text>
+  <text x="434" y="110" text-anchor="middle" font-family="${MONO}" font-size="8.8" fill="${t.cardSub}">${esc(truncate(d.ciBox.line1, 30))}</text>
+  <text x="434" y="123" text-anchor="middle" font-family="${SANS}" font-size="8.8" fill="${t.cardMuted}">${esc(truncate(d.ciBox.line2, 32))}</text>
+
+  ${isoSlab({
+    cx: 726,
+    cy: 108,
+    rx: 134,
+    ry: 38,
+    h: 12,
+    top: t.extTop,
+    left: t.extLeft,
+    right: t.extRight,
+    stroke: t.extStroke,
+    strokeWidth: 1.3,
+    shadow: t.shadowFill
+  })}
+  <text x="726" y="96" text-anchor="middle" font-family="${SANS}" font-size="10.8" font-weight="700" fill="${t.cardTitle}">${esc(d.regBox.title)}</text>
+  <text x="726" y="110" text-anchor="middle" font-family="${MONO}" font-size="8.6" fill="${t.cardSub}">${esc(truncate(d.regBox.line1, 30))}</text>
+  <text x="726" y="123" text-anchor="middle" font-family="${SANS}" font-size="8.8" fill="${t.cardMuted}">${esc(truncate(d.regBox.line2, 32))}</text>
+
+  <!-- ====================================================================== -->
+  <!-- INTER-LAYER & RAIL CONNECTORS                                          -->
+  <!-- ====================================================================== -->
+  <!-- CI/CD Control Plane <-> Egress Edge (Outbound HTTPS 443) -->
+  <path d="M 484 148 V 172 H 532 V 196" fill="none" stroke="${t.arrowMain}" stroke-width="1.8" marker-start="url(#${uid}-arrow-main)" marker-end="url(#${uid}-arrow-main)"/>
+  ${renderConnectorLabel(484, 166, 'HTTPS 443 (OUTBOUND)', t)}
+
+  <!-- Container Registry -> Egress Edge (OCI Pull TLS) -->
+  <path d="M 676 148 V 172 H 628 V 196" fill="none" stroke="${t.arrowMain}" stroke-width="1.8" marker-end="url(#${uid}-arrow-main)"/>
+  ${renderConnectorLabel(676, 166, 'OCI PULL (TLS)', t)}
+
+  <!-- Vertical inter-deck job/lifecycle flow arrows -->
+  <line x1="${cx}" y1="316" x2="${cx}" y2="356" stroke="${t.arrowMain}" stroke-width="1.8" marker-end="url(#${uid}-arrow-main)"/>
+  <line x1="${cx}" y1="522" x2="${cx}" y2="540" stroke="${t.arrowCtrl}" stroke-width="1.5" stroke-dasharray="3 2" marker-end="url(#${uid}-arrow-ctrl)"/>
+
+  <!-- Left Rail User Touch Points -> Isometric Tiers -->
   <!-- Developers -> CI/CD Control Plane -->
-  <line x1="198" y1="112" x2="225" y2="112" stroke="${t.arrowMain}" stroke-width="1.6" marker-end="url(#${uid}-arrow-main)"/>
+  <path d="M 203 108 H 296" fill="none" stroke="${t.arrowMain}" stroke-width="1.6" marker-end="url(#${uid}-arrow-main)"/>
+  <!-- Platform Engineers -> Layer 1 Orchestration -->
+  <path d="M 203 278 H 300" fill="none" stroke="${t.arrowCtrl}" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#${uid}-arrow-ctrl)"/>
+  <!-- Operator Interface -> Layer 2 Runtime (Audited, No SSH) -->
+  <path d="M 203 452 H 284" fill="none" stroke="${t.arrowSec}" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#${uid}-arrow-sec)"/>
+  <!-- Governance & Policy -> Ground Perimeter -->
+  <path d="M 203 636 H 233" fill="none" stroke="${t.okBorder}" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#${uid}-arrow-ctrl)"/>
 
-  <!-- Platform Engineers -> Environment Perimeter (IaC) -->
-  <line x1="198" y1="285" x2="225" y2="285" stroke="${t.arrowCtrl}" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#${uid}-arrow-ctrl)"/>
-
-  <!-- Operator Interface -> Runner Execution Layer (Audited, No SSH) -->
-  <path d="M 198 446 H 255" fill="none" stroke="${t.arrowSec}" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#${uid}-arrow-sec)"/>
-
-  <!-- Internal vertical layer flows -->
-  <line x1="554" y1="268" x2="554" y2="278" stroke="${t.arrowMain}" stroke-width="1.5" marker-end="url(#${uid}-arrow-main)"/>
-  <line x1="554" y1="386" x2="554" y2="403" stroke="${t.arrowMain}" stroke-width="1.5" marker-end="url(#${uid}-arrow-main)"/>
-  <line x1="554" y1="570" x2="554" y2="593" stroke="${t.arrowCtrl}" stroke-width="1.5" stroke-dasharray="3 2" marker-end="url(#${uid}-arrow-ctrl)"/>
-
-  <!-- Runner Fleet <-> Job Sandbox -->
-  <line x1="622" y1="490" x2="632" y2="490" stroke="${t.arrowMain}" stroke-width="1.5" marker-end="url(#${uid}-arrow-main)"/>
-
-  <!-- Environment Perimeter <-> Adjacent Components (Right Rail) -->
-  <line x1="880" y1="244" x2="909" y2="244" stroke="${t.arrowCtrl}" stroke-width="1.5" stroke-dasharray="4 3" marker-start="url(#${uid}-arrow-ctrl)" marker-end="url(#${uid}-arrow-ctrl)"/>
-  <line x1="880" y1="414" x2="909" y2="414" stroke="${t.arrowCtrl}" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#${uid}-arrow-ctrl)"/>
-  <line x1="880" y1="572" x2="909" y2="572" stroke="${t.arrowMain}" stroke-width="1.5" marker-start="url(#${uid}-arrow-main)" marker-end="url(#${uid}-arrow-main)"/>
+  <!-- Isometric Tiers -> Right Rail Adjacent Components -->
+  <!-- Layer 1/2 <-> Identity & Secrets -->
+  <path d="M 858 278 H 952" fill="none" stroke="${t.arrowCtrl}" stroke-width="1.5" stroke-dasharray="4 3" marker-start="url(#${uid}-arrow-ctrl)" marker-end="url(#${uid}-arrow-ctrl)"/>
+  <!-- Layer 2 -> Observability & Logs -->
+  <path d="M 874 452 H 952" fill="none" stroke="${t.arrowCtrl}" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#${uid}-arrow-ctrl)"/>
+  <!-- Base / Runtime <-> Build Cache & Artifacts -->
+  <path d="M 880 618 H 952" fill="none" stroke="${t.arrowMain}" stroke-width="1.5" marker-start="url(#${uid}-arrow-main)" marker-end="url(#${uid}-arrow-main)"/>
 
   <!-- ====================================================================== -->
   <!-- LEGEND BAR                                                             -->
   <!-- ====================================================================== -->
-  <rect x="16" y="696" width="1088" height="32" rx="5" fill="${t.legendBg}" stroke="${t.legendBorder}" stroke-width="1"/>
-  <text x="30" y="716" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" letter-spacing="0.05em" fill="${t.railLabel}">LEGEND</text>
+  <rect x="16" y="754" width="1128" height="32" rx="5" fill="${t.legendBg}" stroke="${t.legendBorder}" stroke-width="1"/>
+  <text x="30" y="774" font-family="${SANS}" font-size="9.5" font-weight="700" letter-spacing="0.05em" fill="${t.railLabel}">LEGEND</text>
 
-  <line x1="92" y1="712" x2="122" y2="712" stroke="${t.arrowMain}" stroke-width="1.8" marker-end="url(#${uid}-arrow-main)"/>
-  <text x="130" y="716" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" fill="${t.legendText}">Job / Image / Cache Flow</text>
+  <line x1="92" y1="770" x2="122" y2="770" stroke="${t.arrowMain}" stroke-width="1.8" marker-end="url(#${uid}-arrow-main)"/>
+  <text x="130" y="774" font-family="${SANS}" font-size="9.5" fill="${t.legendText}">Job / Image / Cache Flow</text>
 
-  <line x1="274" y1="712" x2="304" y2="712" stroke="${t.arrowCtrl}" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#${uid}-arrow-ctrl)"/>
-  <text x="312" y="716" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" fill="${t.legendText}">Control / IaC / Telemetry</text>
+  <line x1="278" y1="770" x2="308" y2="770" stroke="${t.arrowCtrl}" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#${uid}-arrow-ctrl)"/>
+  <text x="316" y="774" font-family="${SANS}" font-size="9.5" fill="${t.legendText}">Control / IaC / Telemetry</text>
 
-  <line x1="454" y1="712" x2="484" y2="712" stroke="${t.arrowSec}" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#${uid}-arrow-sec)"/>
-  <text x="492" y="716" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" fill="${t.legendText}">Audited Operator Path (No SSH)</text>
+  <line x1="462" y1="770" x2="492" y2="770" stroke="${t.arrowSec}" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#${uid}-arrow-sec)"/>
+  <text x="500" y="774" font-family="${SANS}" font-size="9.5" fill="${t.legendText}">Audited Operator Path (No SSH)</text>
 
-  <rect x="676" y="705" width="22" height="14" rx="2" fill="${t.envBg}" stroke="${t.envBorder}" stroke-width="1.4" stroke-dasharray="4 2"/>
-  <text x="706" y="716" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" fill="${t.legendText}">Trust / Network Perimeter</text>
+  <polygon points="700,762 714,768 700,774 686,768" fill="${t.envPlaneFill}" stroke="${t.envPlaneBorder}" stroke-width="1.3" stroke-dasharray="3 2"/>
+  <text x="722" y="774" font-family="${SANS}" font-size="9.5" fill="${t.legendText}">Isometric Perimeter</text>
 
-  <rect x="854" y="705" width="22" height="14" rx="2" fill="${t.baseBg}" stroke="${t.baseBorder}" stroke-width="1"/>
-  <text x="884" y="716" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" fill="${t.legendText}">Infrastructure Base</text>
+  <polygon points="866,761 880,767 866,773 852,767" fill="${t.l1Top}" stroke="${t.l1Stroke}" stroke-width="1.2"/>
+  <text x="888" y="774" font-family="${SANS}" font-size="9.5" fill="${t.legendText}">Layered Platform Deck</text>
+
+  <polygon points="1028,761 1042,767 1028,773 1014,767" fill="${t.baseTop}" stroke="${t.baseStroke}" stroke-width="1.2"/>
+  <text x="1050" y="774" font-family="${SANS}" font-size="9.5" fill="${t.legendText}">Infra Base</text>
 </svg>
 `.replace(/[ \t]+$/gm, '');
 }
