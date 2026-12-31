@@ -20,6 +20,7 @@ import {
   sanitizeTag
 } from './generator.js';
 import { highlightCode } from './highlight.js';
+import { generateArchitectureSvg, generateReferenceArchitectureSvg } from './diagram.js';
 import { validateConfig } from './validator.js';
 import { createZip } from './zip.js';
 
@@ -203,18 +204,19 @@ test('generateCiPipeline outputs build, Trivy scan, Syft SBOM, and Cosign signin
   }
 });
 
-test('generateStackBundleFiles and createZip build a valid PKZIP archive with all 5 files', () => {
+test('generateStackBundleFiles and createZip build a valid PKZIP archive with all 6 files', () => {
   const files = generateStackBundleFiles({
     runner: 'github-runner',
     infra: { cloud: 'aws', tier: 'production' }
   });
-  assert.equal(files.length, 5);
+  assert.equal(files.length, 6);
   const names = files.map((f) => f.name);
   assert.deepEqual(names, [
     'Dockerfile',
     'aws/github-runner/terraform.tfvars',
     '.github/workflows/build-runner-image.yml',
     'stack-spec.json',
+    'environment-architecture.svg',
     'README.md'
   ]);
 
@@ -470,4 +472,46 @@ test('index.html places verification panel below generated code and collapsed by
   assert.ok(outputCardPos > 0 && verifyCardPos > outputCardPos, 'verify-card must appear below output-card');
   assert.match(html, /<details id="verify-details">/);
   assert.doesNotMatch(html, /<details id="verify-details"[^>]*\bopen\b/);
+});
+
+test('generateArchitectureSvg emits Oracle-style layered SVG for all deployment targets and themes', () => {
+  const targets = [
+    { target: 'aws', expectText: /AWS CLOUD PERIMETER/ },
+    { target: 'azure', expectText: /AZURE CLOUD PERIMETER/ },
+    { target: 'kubernetes', expectText: /KUBERNETES CLUSTER/ },
+    { target: 'docker', expectText: /DOCKER HOST PERIMETER/ }
+  ];
+  for (const { target, expectText } of targets) {
+    for (const theme of ['light', 'dark']) {
+      const svg = generateArchitectureSvg(
+        {
+          runner: 'github-runner',
+          imageSource: 'fok666',
+          fok666Profile: 'iac',
+          infra: { deploymentTarget: target, scaleToZero: true, distributedCache: true }
+        },
+        { theme }
+      );
+      assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+      assert.match(svg, /<\/svg>\s*$/);
+      assert.match(svg, expectText);
+      assert.match(svg, /USER TOUCH POINTS/);
+      assert.match(svg, /ADJACENT COMPONENTS/);
+      assert.match(svg, /LAYER 1 · ORCHESTRATION &amp; AUTOSCALING/);
+      assert.match(svg, /LAYER 2 · RUNNER EXECUTION &amp; RUNTIME/);
+      assert.match(svg, /BASE · INFRASTRUCTURE FOUNDATION/);
+      assert.match(svg, /LEGEND/);
+    }
+  }
+});
+
+test('static reference SVG matches generator output and bundle includes architecture diagram', () => {
+  const staticSvg = fs.readFileSync(new URL('../assets/environment-architecture.svg', import.meta.url), 'utf8');
+  const expectedSvg = generateReferenceArchitectureSvg({ theme: 'light' });
+  assert.equal(staticSvg, expectedSvg, 'docs/assets/environment-architecture.svg should stay in sync with diagram.js');
+
+  const files = generateStackBundleFiles({ runner: 'gitlab-runner', infra: { deploymentTarget: 'kubernetes' } });
+  const diagFile = files.find((f) => f.name === 'environment-architecture.svg');
+  assert.ok(diagFile, 'Stack bundle zip must include environment-architecture.svg');
+  assert.match(diagFile.content, /GitLab Runner/);
 });

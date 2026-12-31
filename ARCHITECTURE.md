@@ -6,6 +6,7 @@ This document provides detailed architecture diagrams and explanations for the s
 
 ## Table of Contents
 
+- [Environment Reference Architecture](#environment-reference-architecture)
 - [High-Level Architecture](#high-level-architecture)
 - [Azure Implementation (VMSS)](#azure-implementation-vmss)
 - [AWS Implementation (ASG)](#aws-implementation-asg)
@@ -16,6 +17,28 @@ This document provides detailed architecture diagrams and explanations for the s
 - [Spot Instance Management](#spot-instance-management)
 - [Multi-Cloud Comparison](#multi-cloud-comparison)
 - [Cost Optimization Features](#cost-optimization-features)
+
+---
+
+## Environment Reference Architecture
+
+The diagram below illustrates the complete **Self-Hosted DevOps** environment using a layered reference-architecture layout: an **infrastructure base**, nested **trust and network perimeters**, **orchestration and execution layers**, **user touch points**, **external interfaces**, and **adjacent supporting services**.
+
+> **Interactive Diagram:** Open the [Interactive Stack Builder](https://fok666.github.io/selfhosted-devops/) and switch to the **Architecture** tab to view a live, configuration-aware version of this diagram that updates in real time as you change runner platform, cloud/Kubernetes target, hardening, caching, or telemetry options.
+
+![Self-Hosted DevOps Environment Reference Architecture](docs/assets/environment-architecture.svg)
+
+### Architectural Zones & Responsibilities
+
+| Zone | Elements | Key Interfaces & Guardrails |
+| --- | --- | --- |
+| **User Touch Points** | **Developers**, **Platform Engineers**, **Operator Interface**, **Governance & Policy** | Developers trigger jobs via Git/HTTPS (`443`). Platform engineers provision via Terraform, Helm, or Compose using the Stack Builder (`stack-spec.json`). Operators troubleshoot exclusively through **AWS SSM Session Manager**, **Azure Bastion**, or RBAC-scoped `kubectl` — **no SSH / port 22**. |
+| **External Interfaces** | **CI/CD Control Planes** (GitHub Actions, GitLab CI, Azure DevOps) & **Sibling Image Registries** (`ghcr.io/fok666/*`, Docker Hub, Vendor) | All communication from the environment is **outbound-only HTTPS 443** (long-polling / job dispatch and TLS OCI image pulls). Supply chain pipelines scan with Trivy, attach Syft SBOMs, and sign images with Cosign. |
+| **Perimeters** | **Deployment Environment Perimeter** → **Network & Isolation Perimeter** (Private VPC / VNet / K8s Namespace) → **Controlled Egress Edge** | Strict deny-all inbound security groups / NSGs / NetworkPolicies. No public IPs on AWS runners (egress via NAT Gateway). |
+| **Layer 1: Orchestration & Autoscaling** | **AWS ASG**, **Azure VMSS Flexible**, **Kubernetes** (ARC / GitLab Helm / KEDA), or **Docker Compose** | Dynamic **scale-to-zero (`min=0`)** driven by CPU target tracking or queue events, paired with Spot eviction monitors and graceful drain hooks. |
+| **Layer 2: Runner Execution & Runtime** | **Hardened Runner Fleet** (`minimal`, `k8s`, `iac`, `iac-pwsh`, `full` multi-arch images) + **Job Execution Sandbox** | Runs as non-root `runner` user in single-job **ephemeral** mode. Jobs execute in rootless Kubernetes pods or isolated Docker/DinD sandboxes with `SIGTERM` clean unregistration. |
+| **Base: Infrastructure Foundation** | **Cloud & Node Compute** (Multi-AZ EC2, Zones 1–3 VMSS, Tainted K8s Nodes), **Encrypted Storage** (KMS EBS gp3, StandardSSD, CSI), **Metadata & Hardening** (IMDSv2, Azure IMDS, Pod Security) | Immutable, encrypted, zone-redundant compute foundation with zero persistent secrets on disk. |
+| **Adjacent Components** | **Identity & Secrets** (IAM Role, Managed Identity, K8s Secrets / ESO / OIDC), **Observability & Logs** (CloudWatch, Azure Log Analytics, VPC Flow Logs, Prometheus), **Build Cache & Artifacts** (S3, Azure Blob, RWX PVC) | Least-privilege identity federation (zero hardcoded tokens), centralized 30-day audit telemetry, and optional shared build caching across ephemeral runners. |
 
 ---
 

@@ -503,17 +503,19 @@ code {
   display: flex;
   border-bottom: 1px solid var(--border);
   background: var(--surface-2);
+  overflow-x: auto;
 }
 
 .tab {
-  flex: 1;
+  flex: 1 0 auto;
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
   color: var(--text-muted);
-  padding: 0.75rem 0.6rem;
-  font-size: 0.86rem;
+  padding: 0.7rem 0.5rem;
+  font-size: 0.8rem;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition: color 0.15s ease, border-color 0.15s ease;
 }
@@ -1066,6 +1068,75 @@ code {
   align-items: center;
   gap: 0.55rem;
   margin-top: 0.4rem;
+}
+
+/* Architecture Diagram viewport & modal */
+.diagram-viewport {
+  background: #090d13;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.5rem;
+  overflow: auto;
+  cursor: zoom-in;
+}
+
+.diagram-viewport svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+.diagram-note {
+  margin: 0.65rem 0 0;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.diagram-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(1, 4, 9, 0.82);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+}
+
+.diagram-modal-card {
+  width: min(1240px, 96vw);
+  max-height: 92vh;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+
+.diagram-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.diagram-modal-body {
+  padding: 0.9rem;
+  overflow: auto;
+  background: #090d13;
+}
+
+.diagram-modal-body svg {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 /* Footer & Toast */
