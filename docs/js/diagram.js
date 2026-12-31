@@ -969,5 +969,5 @@ function renderDiagramSvg(d) {
   <rect x="854" y="705" width="22" height="14" rx="2" fill="${t.baseBg}" stroke="${t.baseBorder}" stroke-width="1"/>
   <text x="884" y="716" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" fill="${t.legendText}">Infrastructure Base</text>
 </svg>
-`;
+`.replace(/[ \t]+$/gm, '');
 }
