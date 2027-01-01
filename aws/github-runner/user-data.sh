@@ -111,6 +111,10 @@ set -e
 
 GITHUB_URL="${github_url}"
 GITHUB_TOKEN="${github_token}"
+RUNNER_TOKEN_SECRET_ARN="${runner_token_secret_arn}"
+if [ -n "$RUNNER_TOKEN_SECRET_ARN" ]; then
+  GITHUB_TOKEN=$(aws secretsmanager get-secret-value --secret-id "$RUNNER_TOKEN_SECRET_ARN" --query SecretString --output text)
+fi
 RUNNER_LABELS="${runner_labels}"
 RUNNER_COUNT="${runner_count}"
 DOCKER_IMAGE="${runner_docker_image}"

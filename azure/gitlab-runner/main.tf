@@ -51,6 +51,7 @@ locals {
   cloud_init = templatefile("${path.module}/cloud-init.yaml", {
     gitlab_url                   = var.gitlab_url
     gitlab_token                 = var.gitlab_token
+    key_vault_secret_id          = var.key_vault_secret_id
     runner_tags                  = var.runner_tags
     runner_count                 = var.runner_count_per_instance
     docker_image                 = var.docker_image

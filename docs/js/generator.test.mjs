@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import * as catalog from './catalog.js';
 import {
   estimateMonthlyCost,
@@ -14,6 +17,7 @@ import {
   generateStackBundleFiles,
   generateTerraformStack,
   normalizeConfig,
+  parseStackSpec,
   resolveComponents,
   resolveImageReference,
   sanitizeAptPackages,
@@ -700,4 +704,62 @@ test('highlightCode supports json language without altering textContent', () => 
   assert.match(html, /class="hl-bool"/);
   assert.match(html, /class="hl-number"/);
   assert.match(html, /class="hl-placeholder"/);
+});
+
+
+test('parseStackSpec round-trips generated stack-spec.json across targets', () => {
+  const input = {
+    runner: 'gitlab-runner',
+    imageSource: 'fok666',
+    fok666Profile: 'iac-pwsh',
+    fok666Registry: 'ghcr',
+    platforms: ['linux/amd64', 'linux/arm64'],
+    ephemeral: true,
+    nonRoot: true,
+    pinVersions: true,
+    infra: {
+      deploymentTarget: 'aws-eks',
+      region: 'eu-west-1',
+      projectName: 'ci-platform',
+      scaleToZero: true,
+      k8s: { namespace: 'runners-prod', containerMode: 'kubernetes', maxReplicas: 25 }
+    }
+  };
+  const blueprint = generateStackBlueprint(input);
+  const parsed = parseStackSpec(blueprint.json);
+  assert.equal(parsed.runner, 'gitlab-runner');
+  assert.equal(parsed.imageSource, 'fok666');
+  assert.equal(parsed.fok666Profile, 'iac-pwsh');
+  assert.equal(parsed.infra.deploymentTarget, 'aws-eks');
+  assert.equal(parsed.infra.cloud, 'aws');
+  assert.equal(parsed.infra.region, 'eu-west-1');
+  assert.equal(parsed.infra.k8s.namespace, 'runners-prod');
+  assert.equal(parsed.infra.k8s.maxReplicas, 25);
+
+  assert.throws(() => parseStackSpec('{bad json'), /Invalid stack-spec JSON/);
+  assert.throws(() => parseStackSpec({}), /runner\.platform/);
+});
+
+test('CLI init, validate, and generate produce a complete stack bundle', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'selfhosted-devops-cli-'));
+  try {
+    const cliPath = new URL('../../bin/selfhosted-devops.mjs', import.meta.url).pathname;
+    const specPath = path.join(tmpDir, 'stack-spec.json');
+    const outDir = path.join(tmpDir, 'out');
+
+    execFileSync(process.execPath, [cliPath, 'init', '--runner', 'github-runner', '--target', 'aws-ec2', '--out', specPath]);
+    assert.ok(fs.existsSync(specPath), 'init should write stack-spec.json');
+
+    const validateOut = execFileSync(process.execPath, [cliPath, 'validate', '--spec', specPath, '--json'], { encoding: 'utf8' });
+    const report = JSON.parse(validateOut);
+    assert.ok(['pass', 'warning'].includes(report.status));
+
+    execFileSync(process.execPath, [cliPath, 'generate', '--spec', specPath, '--out', outDir]);
+    assert.ok(fs.existsSync(path.join(outDir, 'Dockerfile')));
+    assert.ok(fs.existsSync(path.join(outDir, 'aws/ec2-single/terraform.tfvars')));
+    assert.ok(fs.existsSync(path.join(outDir, 'stack-spec.json')));
+    assert.ok(fs.existsSync(path.join(outDir, 'environment-architecture.svg')));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

@@ -33,6 +33,7 @@ locals {
   user_data_rendered = templatefile("${path.module}/user-data.sh", {
     azp_url                    = var.azp_url
     azp_token                  = var.azp_token
+    runner_token_secret_arn    = var.runner_token_secret_arn
     azp_pool                   = var.azp_pool
     azp_agent_name             = var.azp_agent_name_prefix
     agent_count                = var.agent_count_per_instance
@@ -77,8 +78,9 @@ module "agent_asg" {
   user_data    = local.user_data_rendered
   docker_image = var.docker_image
 
-  enable_cloudwatch_logs = var.enable_centralized_logging
-  cache_s3_bucket_name   = var.enable_distributed_cache ? var.cache_s3_bucket_name : ""
+  enable_cloudwatch_logs  = var.enable_centralized_logging
+  cache_s3_bucket_name    = var.enable_distributed_cache ? var.cache_s3_bucket_name : ""
+  runner_token_secret_arn = var.runner_token_secret_arn
 
   instance_type       = var.instance_types[0]
   spot_instance_types = var.instance_types

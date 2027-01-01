@@ -16,9 +16,16 @@ variable "gitlab_url" {
 }
 
 variable "gitlab_token" {
-  description = "GitLab runner registration token"
+  description = "GitLab runner registration token (leave empty when using key_vault_secret_id)"
   type        = string
+  default     = ""
   sensitive   = true
+}
+
+variable "key_vault_secret_id" {
+  description = "Optional Azure Key Vault secret URI (e.g. https://<vault>.vault.azure.net/secrets/<name>) fetched at boot via VMSS Managed Identity instead of passing plaintext token in cloud-init"
+  type        = string
+  default     = ""
 }
 
 variable "runner_tags" {

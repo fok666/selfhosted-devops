@@ -1,0 +1,21 @@
+{
+  "name": "selfhosted-devops",
+  "version": "1.11.0",
+  "description": "Zero-dependency CLI and Stack Builder for self-hosted GitHub Actions, GitLab Runner, and Azure DevOps Agent infrastructure",
+  "type": "module",
+  "bin": {
+    "selfhosted-devops": "./bin/selfhosted-devops.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "check": "node --check docs/js/catalog.js docs/js/diagram.js docs/js/generator.js docs/js/highlight.js docs/js/validator.js docs/js/zip.js docs/js/app.js bin/selfhosted-devops.mjs",
+    "test": "node --test docs/js/generator.test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/fok666/selfhosted-devops.git"
+  },
+  "license": "MIT"
+}

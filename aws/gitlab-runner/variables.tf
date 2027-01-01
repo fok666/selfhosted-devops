@@ -18,10 +18,10 @@ variable "aws_region" {
 variable "create_vpc" {
   description = <<-EOT
     Create a new VPC or use an existing one.
-    
+
     - true: Create new VPC (isolated network, production-ready)
     - false: Use existing VPC (specify existing_vpc_id) or default VPC
-    
+
     Default: true (consistent with Azure pattern, provides network isolation)
   EOT
   type        = bool
@@ -31,19 +31,19 @@ variable "create_vpc" {
 variable "enable_vpc_flow_logs" {
   description = <<-EOT
     Enable VPC Flow Logs for network traffic monitoring and security analysis.
-    
+
     Security Best Practice: ENABLED (default)
-    
+
     Benefits:
     - Monitor and troubleshoot connectivity issues
     - Detect anomalous traffic patterns
     - Investigate security incidents
     - Meet compliance requirements (PCI-DSS, HIPAA, etc.)
-    
+
     Cost Impact:
     - CloudWatch Logs storage: ~$0.50/GB/month
     - Typical CI/CD runner: ~1-5 GB/month = $0.50-$2.50/month
-    
+
     Default: true (security best practice, logs REJECT traffic only)
   EOT
   type        = bool
@@ -53,14 +53,14 @@ variable "enable_vpc_flow_logs" {
 variable "vpc_flow_logs_traffic_type" {
   description = <<-EOT
     Type of traffic to log in VPC Flow Logs.
-    
+
     Security Best Practice: "REJECT" (default) - logs only rejected traffic
-    
+
     Options:
     - "REJECT": Log only rejected traffic (RECOMMENDED - security-focused, lower cost)
     - "ACCEPT": Log only accepted traffic (troubleshooting)
     - "ALL": Log all traffic (comprehensive but higher cost)
-    
+
     Default: "REJECT" (security best practice, lower cost)
   EOT
   type        = string
@@ -75,14 +75,14 @@ variable "vpc_flow_logs_traffic_type" {
 variable "vpc_flow_logs_retention_days" {
   description = <<-EOT
     Number of days to retain VPC Flow Logs in CloudWatch.
-    
+
     Common values:
     - 7: One week (compliance minimum)
     - 30: One month (RECOMMENDED for most use cases)
     - 90: Three months (extended security analysis)
     - 365: One year (compliance requirements)
     - 0: Never expire (not recommended, unlimited cost growth)
-    
+
     Default: 30 days (balanced cost and security)
   EOT
   type        = number
@@ -97,10 +97,10 @@ variable "vpc_flow_logs_retention_days" {
 variable "create_subnets" {
   description = <<-EOT
     Create new Subnets or use existing ones.
-    
+
     - true: Create new subnets (isolated subnets, production-ready)
     - false: Use existing subnets (specify existing_subnet_ids) or default subnets
-    
+
     Default: true (consistent with Azure pattern, provides subnet isolation)
   EOT
   type        = bool
@@ -110,10 +110,10 @@ variable "create_subnets" {
 variable "create_internet_gateway" {
   description = <<-EOT
     Create a new Internet Gateway or use an existing one.
-    
+
     - true: Create new IGW (only used when create_vpc = true)
     - false: Use existing IGW or VPC's existing IGW
-    
+
     Default: true
   EOT
   type        = bool
@@ -123,10 +123,10 @@ variable "create_internet_gateway" {
 variable "create_route_table" {
   description = <<-EOT
     Create a new Route Table with routes or use existing one.
-    
+
     - true: Create new route table with internet route
     - false: Use existing route table (must already be configured)
-    
+
     Default: true (only when create_subnets = true)
   EOT
   type        = bool
@@ -136,10 +136,10 @@ variable "create_route_table" {
 variable "create_security_group" {
   description = <<-EOT
     Create a new Security Group or use an existing one.
-    
+
     - true: Create new security group (default)
     - false: Use existing security group (specify existing_security_group_id)
-    
+
     Default: true
   EOT
   type        = bool
@@ -167,13 +167,13 @@ variable "subnet_count" {
 variable "map_public_ip_on_launch" {
   description = <<-EOT
     Assign public IPs to instances launched in subnets.
-    
+
     ⚠️ Security Impact:
     - true: Public subnet + public IPs (increased attack surface)
     - false: Private subnet (requires NAT for internet access)
-    
+
     Default: false (secure by default, align with security-first principle)
-    
+
     Note: If false, you must configure NAT Gateway for outbound internet access.
   EOT
   type        = bool
@@ -227,7 +227,7 @@ variable "existing_security_group_id" {
 variable "additional_ingress_rules" {
   description = <<-EOT
     Additional ingress rules for the security group (only used when create_security_group = true).
-    
+
     Example:
     [
       {
@@ -253,7 +253,7 @@ variable "additional_egress_rules" {
   description = <<-EOT
     Additional egress rules for the security group (only used when create_security_group = true).
     Note: Default egress rule is automatically created.
-    
+
     Example:
     [
       {
@@ -306,9 +306,16 @@ variable "gitlab_url" {
 }
 
 variable "gitlab_token" {
-  description = "GitLab runner registration token"
+  description = "GitLab runner registration token (leave empty when using runner_token_secret_arn)"
   type        = string
+  default     = ""
   sensitive   = true
+}
+
+variable "runner_token_secret_arn" {
+  description = "Optional AWS Secrets Manager secret ARN for the GitLab runner token (fetched at boot via IAM role instead of passing plaintext in user-data)"
+  type        = string
+  default     = ""
 }
 
 variable "runner_tags" {
@@ -404,11 +411,11 @@ variable "root_volume_type" {
 variable "enable_imdsv2" {
   description = <<-EOT
     Enable IMDSv2 (Instance Metadata Service version 2) - STRONGLY RECOMMENDED.
-    
+
     IMDSv2 adds session-oriented security to prevent unauthorized access to instance metadata,
     protecting against SSRF attacks and credential theft. Setting this to false increases
     security risk and should only be done for legacy application compatibility.
-    
+
     Security Impact:
     - true (default): Requires session tokens for metadata access (secure)
     - false: Allows open metadata access (vulnerable to SSRF attacks)
@@ -420,14 +427,14 @@ variable "enable_imdsv2" {
 variable "associate_public_ip_address" {
   description = <<-EOT
     Associate public IP addresses to instances - USE WITH CAUTION.
-    
+
     Public IPs expose instances directly to the internet and increase attack surface.
     Consider using NAT Gateway or VPC endpoints instead for outbound internet access.
-    
+
     Security Impact:
     - false (default): Instances only have private IPs (more secure)
     - true: Instances get public IPs (increased exposure to internet threats)
-    
+
     Note: Outbound internet access is required for CI/CD operations. If set to false,
     ensure you have NAT Gateway configured in your VPC.
   EOT
@@ -445,18 +452,18 @@ variable "egress_cidr_blocks" {
     - Pulling Docker images from public registries
     - Downloading packages and dependencies
     - Accessing public APIs and services
-    
+
     Security Considerations:
     ✓ RECOMMENDED for most CI/CD use cases (default)
     ⚠️ Restrict if you have strict egress filtering requirements
     ⚠️ Use VPC endpoints for AWS services to keep traffic in AWS network
     ⚠️ Consider using VPC Flow Logs for monitoring outbound traffic
-    
+
     To restrict egress (advanced):
     - Specify only required CIDR blocks (e.g., GitLab IP ranges)
     - Use VPC endpoints for AWS services (S3, ECR, etc.)
     - May break GitLab connectivity if misconfigured
-    
+
     Default: ["0.0.0.0/0"] (allows all outbound - required for typical CI/CD)
   EOT
   type        = list(string)
@@ -468,7 +475,7 @@ variable "egress_from_port" {
     Starting port for outbound traffic - USE WITH UNDERSTANDING.
     Default 0 with protocol "-1" allows all outbound traffic (required for DNS, apt, Docker pulls, and GitLab API).
     Restrict to specific ports if using VPC endpoints and private mirrors.
-    
+
     Note: When protocol is "-1" (all), this must be 0.
     Default: 0 (all ports)
   EOT
@@ -480,7 +487,7 @@ variable "egress_to_port" {
   description = <<-EOT
     Ending port for outbound traffic - USE WITH UNDERSTANDING.
     Default 0 with protocol "-1" allows all outbound traffic (required for DNS, apt, Docker pulls, and GitLab API).
-    
+
     Note: When protocol is "-1" (all), this must be 0.
     Default: 0 (all ports)
   EOT
@@ -492,13 +499,13 @@ variable "egress_protocol" {
   description = <<-EOT
     Protocol for outbound traffic - USE WITH UNDERSTANDING.
     Default "-1" allows all protocols (TCP/UDP for HTTPS, HTTP, and DNS).
-    
+
     Common values:
     - "-1": All protocols (default, required for DNS + HTTP/HTTPS CI/CD traffic)
     - "tcp": TCP only (port 6)
     - "udp": UDP only (port 17)
     - "icmp": ICMP only (port 1)
-    
+
     Note: Use protocol numbers (6 for TCP, 17 for UDP) or "-1" for all.
     Default: "-1" (all protocols)
   EOT
@@ -523,26 +530,26 @@ variable "tags" {
 variable "enable_distributed_cache" {
   description = <<-EOT
     Enable distributed caching using S3 for shared cache across ephemeral runners.
-    
+
     ✨ NEW PRODUCTION FEATURE
-    
+
     **Benefits:**
     - ✓ 2-5x faster builds (shared cache across ephemeral runners)
     - ✓ Consistent performance even when instances are replaced
     - ✓ Reduces bandwidth and package download costs
     - ✓ Works with autoscaling and spot instances
-    
+
     **Cost Impact:**
     - S3 storage: ~$0.023/GB/month (Standard)
     - Typical usage: 10-50 GB = $0.23-$1.15/month
     - Data transfer out: $0.09/GB (minimal for cache)
     - Total estimated cost: $2-10/month for typical workloads
-    
+
     **When to Enable:**
     - ✓ Production deployments with frequent builds
     - ✓ Large codebases with significant dependencies
     - ✓ Teams prioritizing build speed
-    
+
     **Default:** false (backward compatible)
     **Requires:** S3 bucket, IAM permissions
     **See:** PRODUCTION_FEATURES.md for setup guide
@@ -554,14 +561,14 @@ variable "enable_distributed_cache" {
 variable "cache_s3_bucket_name" {
   description = <<-EOT
     Name of the S3 bucket for distributed caching.
-    
+
     **Requirements:**
     - Bucket must exist before deployment
     - Must be in the same region as runners
     - Requires appropriate IAM permissions
-    
+
     **Example:** "my-gitlab-runner-cache"
-    
+
     **Required if:** enable_distributed_cache = true
   EOT
   type        = string
@@ -576,9 +583,9 @@ variable "cache_s3_bucket_name" {
 variable "cache_s3_bucket_region" {
   description = <<-EOT
     AWS region of the S3 bucket for caching.
-    
+
     **Best Practice:** Use same region as runners to minimize latency and costs
-    
+
     **Default:** Same as aws_region
   EOT
   type        = string
@@ -588,19 +595,19 @@ variable "cache_s3_bucket_region" {
 variable "cache_shared" {
   description = <<-EOT
     Share cache between all runners vs. per-runner caching.
-    
+
     **Shared Cache (true - RECOMMENDED):**
     - ✓ Better cache hit rate across all runners
     - ✓ Faster builds for common dependencies
     - ✓ Lower storage costs
     - ⚠️ Requires careful cache key management
-    
+
     **Per-Runner Cache (false):**
     - ✓ Isolated cache per runner
     - ✓ Better for different workloads
     - ⚠️ Higher storage costs
     - ⚠️ Lower cache hit rate
-    
+
     **Default:** true (shared cache)
   EOT
   type        = bool
@@ -614,28 +621,28 @@ variable "cache_shared" {
 variable "enable_centralized_logging" {
   description = <<-EOT
     Enable centralized logging using CloudWatch for runner logs and job output.
-    
+
     ✨ NEW PRODUCTION FEATURE
-    
+
     **Benefits:**
     - ✓ Essential for troubleshooting ephemeral runners
     - ✓ Long-term log retention (30-365 days)
     - ✓ Advanced search and filtering
     - ✓ Integration with CloudWatch Insights
     - ✓ Alerting on errors and anomalies
-    
+
     **Cost Impact:**
     - CloudWatch Logs ingestion: ~$0.50/GB
     - CloudWatch Logs storage: ~$0.03/GB/month
     - Typical usage: 5-20 GB/month = $2.65-$10.60/month
     - Total estimated cost: $5-20/month for typical workloads
-    
+
     **When to Enable:**
     - ✓ Production deployments requiring audit trail
     - ✓ Compliance requirements (SOC2, ISO27001)
     - ✓ Teams needing advanced troubleshooting
     - ✓ Large teams with many concurrent jobs
-    
+
     **Default:** false (backward compatible)
     **Requires:** CloudWatch log group, IAM permissions
     **See:** PRODUCTION_FEATURES.md for setup guide
@@ -647,13 +654,13 @@ variable "enable_centralized_logging" {
 variable "log_group_name" {
   description = <<-EOT
     CloudWatch log group name for runner logs.
-    
+
     **Best Practice:** Use descriptive name like "/aws/gitlab-runner/<project-name>"
-    
+
     **Example:** "/aws/gitlab-runner/production"
-    
+
     **Note:** Log group will be created if it doesn't exist
-    
+
     **Default:** "/aws/gitlab-runner" (if enabled)
   EOT
   type        = string
@@ -663,20 +670,20 @@ variable "log_group_name" {
 variable "log_retention_days" {
   description = <<-EOT
     Number of days to retain logs in CloudWatch.
-    
+
     **Common Values:**
     - 7: One week (testing/development)
     - 30: One month (RECOMMENDED for production)
     - 90: Three months (compliance)
     - 365: One year (strict compliance)
     - 0: Never expire (not recommended - unlimited cost growth)
-    
+
     **Cost Impact:**
     - 7 days: Minimal storage cost
     - 30 days: Moderate storage cost (~$1.50-$6/month)
     - 90 days: Higher storage cost (~$4.50-$18/month)
     - 365 days: Significant storage cost (~$18-$72/month)
-    
+
     **Default:** 30 days (balanced cost and retention)
   EOT
   type        = number
@@ -695,26 +702,26 @@ variable "log_retention_days" {
 variable "enable_runner_monitoring" {
   description = <<-EOT
     Enable Prometheus metrics endpoint for runner monitoring and observability.
-    
+
     ✨ NEW PRODUCTION FEATURE
-    
+
     **Benefits:**
     - ✓ Track job success rate, duration, queue depth
     - ✓ Monitor runner health and performance
     - ✓ Integration with Grafana, CloudWatch, Datadog
     - ✓ Proactive alerting on issues
     - ✓ Capacity planning insights
-    
+
     **Cost Impact:**
     - CloudWatch Metrics: ~$0.30/metric/month
     - Typical usage: 10-30 custom metrics = $3-9/month
     - Total estimated cost: Minimal (included in infrastructure)
-    
+
     **When to Enable:**
     - ✓ Production deployments
     - ✓ Teams requiring SLA tracking
     - ✓ Organizations with existing monitoring stack
-    
+
     **Default:** false (backward compatible)
     **Requires:** Security group rule for metrics port
     **See:** PRODUCTION_FEATURES.md for Grafana integration
@@ -726,9 +733,9 @@ variable "enable_runner_monitoring" {
 variable "metrics_port" {
   description = <<-EOT
     Port for Prometheus metrics endpoint.
-    
+
     **Default:** 9252 (GitLab Runner standard metrics port)
-    
+
     **Security:** Ensure this port is only accessible from your monitoring infrastructure
   EOT
   type        = number
@@ -743,11 +750,11 @@ variable "metrics_port" {
 variable "metrics_allowed_cidr_blocks" {
   description = <<-EOT
     CIDR blocks allowed to access Prometheus metrics endpoint.
-    
+
     **Security Best Practice:** Restrict to monitoring infrastructure only
-    
+
     **Example:** ["10.0.0.0/16"] (VPC CIDR only)
-    
+
     **Required if:** enable_runner_monitoring = true
   EOT
   type        = list(string)

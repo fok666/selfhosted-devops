@@ -57,12 +57,13 @@ locals {
   )
 
   cloud_init = templatefile("${path.module}/cloud-init.yaml", {
-    azp_url        = var.azp_url
-    azp_token      = var.azp_token
-    azp_pool       = var.azp_pool
-    azp_agent_name = var.azp_agent_name_prefix
-    agent_count    = var.runner_count_per_instance
-    docker_image   = var.docker_image
+    azp_url             = var.azp_url
+    azp_token           = var.azp_token
+    key_vault_secret_id = var.key_vault_secret_id
+    azp_pool            = var.azp_pool
+    azp_agent_name      = var.azp_agent_name_prefix
+    agent_count         = var.runner_count_per_instance
+    docker_image        = var.docker_image
 
     # Production Features - Distributed Caching
     enable_distributed_cache     = var.enable_distributed_cache
