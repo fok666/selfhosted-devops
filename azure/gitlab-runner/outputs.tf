@@ -13,6 +13,11 @@ output "vmss_name" {
   value       = module.gitlab_runner_vmss.vmss_name
 }
 
+output "vnet_id" {
+  description = "ID of the Virtual Network"
+  value       = local.vnet_id
+}
+
 output "ssh_private_key" {
   description = "SSH private key for VM access (keep secure!)"
   value       = tls_private_key.runner.private_key_pem

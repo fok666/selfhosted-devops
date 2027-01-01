@@ -339,12 +339,14 @@ if [ "${enable_centralized_logging}" = "true" ]; then
             "file_path": "/var/log/azdevops-agent-init.log",
             "log_group_name": "${cloudwatch_log_group_name}",
             "log_stream_name": "{instance_id}/azdevops-agent-init.log",
+            "retention_in_days": ${cloudwatch_log_retention_days},
             "timezone": "UTC"
           },
           {
             "file_path": "/var/log/syslog",
             "log_group_name": "${cloudwatch_log_group_name}",
             "log_stream_name": "{instance_id}/syslog",
+            "retention_in_days": ${cloudwatch_log_retention_days},
             "timezone": "UTC"
           }
         ]

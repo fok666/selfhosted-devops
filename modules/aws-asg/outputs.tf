@@ -42,3 +42,11 @@ output "instance_profile_arn" {
   description = "ARN of the instance profile"
   value       = aws_iam_instance_profile.runner.arn
 }
+
+output "runner_config" {
+  description = "Configured runner container image and per-instance runner count"
+  value = {
+    docker_image              = var.docker_image
+    runner_count_per_instance = var.runner_count_per_instance
+  }
+}

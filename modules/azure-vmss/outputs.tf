@@ -22,3 +22,11 @@ output "autoscale_setting_id" {
   description = "ID of the autoscale setting"
   value       = azurerm_monitor_autoscale_setting.vmss_autoscale.id
 }
+
+output "runner_config" {
+  description = "Configured runner container image and per-instance runner count"
+  value = {
+    docker_image              = var.docker_image
+    runner_count_per_instance = var.runner_count_per_instance
+  }
+}

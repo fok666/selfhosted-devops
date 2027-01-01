@@ -341,6 +341,18 @@ resource "aws_security_group" "runner" {
     }
   }
 
+  # Optional Prometheus metrics access (disabled by default)
+  dynamic "ingress" {
+    for_each = var.enable_runner_monitoring && length(var.metrics_allowed_cidr_blocks) > 0 ? [1] : []
+    content {
+      from_port   = var.metrics_port
+      to_port     = var.metrics_port
+      protocol    = "tcp"
+      cidr_blocks = var.metrics_allowed_cidr_blocks
+      description = "Prometheus metrics scraping from allowed CIDR blocks"
+    }
+  }
+
   # Additional custom security group rules
   dynamic "ingress" {
     for_each = var.additional_ingress_rules

@@ -682,22 +682,6 @@ variable "cloudwatch_log_retention_days" {
   }
 }
 
-variable "cloudwatch_agent_config" {
-  description = <<-EOT
-    Custom CloudWatch agent configuration (JSON).
-
-    **Use Cases:**
-    - Custom log collection paths
-    - Specific log parsing rules
-    - Advanced metric collection
-
-    **Default:** null (uses standard configuration)
-    **Reference:** https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Agent-Configuration-File-Details.html
-  EOT
-  type        = string
-  default     = null
-}
-
 # ---------- Agent Monitoring (Prometheus) ----------
 variable "enable_agent_monitoring" {
   description = <<-EOT
