@@ -318,7 +318,7 @@ scrape_configs:
       - targets:
         - 'runner-1.example.com:9252'
         - 'runner-2.example.com:9252'
-    
+
     # Or use Azure/AWS service discovery
     azure_sd_configs:
       - subscription_id: 'your-sub-id'
@@ -412,7 +412,7 @@ groups:
         for: 5m
         annotations:
           summary: "Runner {{ $labels.instance }} is down"
-      
+
       - alert: HighJobFailureRate
         expr: |
           rate(gitlab_runner_jobs_total{status="failed"}[15m]) /
@@ -420,7 +420,7 @@ groups:
         for: 10m
         annotations:
           summary: "High job failure rate (>20%)"
-      
+
       - alert: RunnerQueueBuilding
         expr: gitlab_runner_jobs{state="queued"} > 10
         for: 10m
@@ -624,7 +624,7 @@ Before deploying to production, ensure:
   ```bash
   # Azure
   az storage blob list --account-name myaccount --container runner-cache
-  
+
   # AWS
   aws s3 ls s3://my-runner-cache/
   ```
@@ -633,7 +633,7 @@ Before deploying to production, ensure:
   ```bash
   # Azure
   az monitor log-analytics query --workspace <id> --analytics-query "GitLabRunner_CL | take 10"
-  
+
   # AWS
   aws logs tail /aws/runners/gitlab
   ```

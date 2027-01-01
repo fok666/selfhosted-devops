@@ -450,7 +450,7 @@ The argument "xxx" is required, but no definition was found.
 ```hcl
 run "test_name" {
   command = plan
-  
+
   variables {
     # Add ALL required variables
     project_name = "test"
@@ -473,8 +473,8 @@ A reference to a resource that has not been created
 ```hcl
 assert {
   condition = (
-    var.enable_feature ? 
-    resource.type.name[0].attribute == "value" : 
+    var.enable_feature ?
+    resource.type.name[0].attribute == "value" :
     true
   )
   error_message = "When feature is enabled, attribute should be 'value'"
@@ -483,8 +483,8 @@ assert {
 # Or use can() for safer checks
 assert {
   condition = (
-    can(resource.type.name[0].attribute) ? 
-    resource.type.name[0].attribute == "value" : 
+    can(resource.type.name[0].attribute) ?
+    resource.type.name[0].attribute == "value" :
     true
   )
   error_message = "Attribute check failed"
@@ -559,12 +559,12 @@ locals {
 
 run "validate_development_config" {
   command = plan
-  
+
   variables = merge(
     local.base_variables,
     local.test_scenarios.development
   )
-  
+
   assert {
     condition     = var.use_spot == true
     error_message = "Development should use spot instances"
@@ -573,12 +573,12 @@ run "validate_development_config" {
 
 run "validate_production_config" {
   command = plan
-  
+
   variables = merge(
     local.base_variables,
     local.test_scenarios.production
   )
-  
+
   assert {
     condition     = var.min_instances >= 2
     error_message = "Production should have at least 2 instances"
@@ -592,7 +592,7 @@ run "validate_production_config" {
 # Override module sources for testing
 run "test_with_mock_network" {
   command = plan
-  
+
   override_module {
     target = module.network
     outputs = {
@@ -600,7 +600,7 @@ run "test_with_mock_network" {
       subnet_ids = ["subnet-mock1", "subnet-mock2"]
     }
   }
-  
+
   variables {
     # Use mocked network outputs
   }
