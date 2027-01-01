@@ -98,7 +98,6 @@ jobs:
           tflint --config="${GITHUB_WORKSPACE}/.tflint.hcl" --init
           tflint --config="${GITHUB_WORKSPACE}/.tflint.hcl" --format compact
         working-directory: ${{ matrix.terraform-dir }}
-        continue-on-error: true
 
       - name: Comment PR on failure
         if: >-

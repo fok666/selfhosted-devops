@@ -65,6 +65,7 @@ locals {
     enable_centralized_logging   = var.enable_centralized_logging
     log_analytics_workspace_id   = var.log_analytics_workspace_id
     log_analytics_workspace_key  = var.log_analytics_workspace_key
+    log_retention_days           = var.log_retention_days
     enable_runner_monitoring     = var.enable_runner_monitoring
     metrics_port                 = var.metrics_port
   })
