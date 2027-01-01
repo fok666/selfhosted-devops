@@ -1,0 +1,12 @@
+# Single EC2 Runner Example (NEVER commit real tokens; prefer TF_VAR_runner_token)
+project_name    = "dev-single-runner"
+aws_region      = "us-east-1"
+runner_platform = "github-runner" # github-runner | gitlab-runner | azure-devops-agent
+runner_url      = "https://github.com/<your-org-or-repo>"
+runner_token    = "<REPLACE_WITH_TOKEN>"
+architecture    = "arm64"
+instance_type   = "t4g.medium"
+runner_count    = 1
+enable_imdsv2   = true
+enable_ssh_access = false
+associate_public_ip_address = false

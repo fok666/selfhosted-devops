@@ -1,0 +1,15 @@
+# AWS EKS Runners Example (pre-create Kubernetes Secret out-of-band; never commit tokens)
+project_name           = "prod-eks"
+aws_region             = "us-east-1"
+eks_cluster_name       = "my-eks-cluster"
+eks_oidc_provider_arn  = "arn:aws:iam::123456789012:oidc-provider/oidc.eks.us-east-1.amazonaws.com/id/EXAMPLE"
+eks_oidc_provider_url  = "https://oidc.eks.us-east-1.amazonaws.com/id/EXAMPLE"
+runner_platform        = "github-runner" # github-runner | gitlab-runner | azure-devops-agent
+runner_url             = "https://github.com/<your-org-or-repo>"
+kubernetes_namespace   = "ci-runners"
+kubernetes_secret_name = "arc-github-secret"
+architecture           = "arm64"
+container_mode         = "kubernetes"
+min_runners            = 0
+max_runners            = 10
+cache_s3_bucket_name   = "my-eks-runner-cache"
