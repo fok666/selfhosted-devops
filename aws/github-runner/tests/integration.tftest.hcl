@@ -57,3 +57,42 @@ run "validate_spot_configuration" {
     error_message = "Spot max price should be configurable"
   }
 }
+
+run "validate_arm64_and_nat_gateway" {
+  command = plan
+
+  variables {
+    project_name        = "ghtest-arm"
+    aws_region          = "us-east-1"
+    github_url          = "https://github.com/example-org"
+    github_token        = "test-registration-token-12345678"
+    architecture        = "arm64"
+    instance_type       = "t4g.large"
+    spot_instance_types = ["t4g.large", "t4g.medium"]
+    use_spot_instances  = true
+    create_nat_gateway  = true
+  }
+
+  assert {
+    condition     = length(aws_nat_gateway.runner) == 1
+    error_message = "NAT Gateway should be planned when create_nat_gateway = true"
+  }
+}
+
+run "reject_mismatched_arm64_instance_type" {
+  command = plan
+
+  variables {
+    project_name       = "ghtest-bad"
+    aws_region         = "us-east-1"
+    github_url         = "https://github.com/example-org"
+    github_token       = "test-registration-token-12345678"
+    architecture       = "amd64"
+    instance_type      = "t4g.large"
+    use_spot_instances = false
+  }
+
+  expect_failures = [
+    terraform_data.validate_architecture,
+  ]
+}

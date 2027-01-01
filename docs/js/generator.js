@@ -817,14 +817,21 @@ export function generateTerraformStack(inputConfig) {
 
   lines.push('');
 
+  const armOnly = cfg.platforms.length === 1 && cfg.platforms[0] === 'linux/arm64';
+  const arch = armOnly ? 'arm64' : 'amd64';
+  const awsSpotPool = arch === 'arm64'
+    ? [cost.instanceType, 't4g.medium', 'm6g.large'].filter((v, i, a) => a.indexOf(v) === i)
+    : [cost.instanceType, 't3a.medium', 't3.medium'].filter((v, i, a) => a.indexOf(v) === i);
+
   if (cloud === 'aws') {
     lines.push(
       '# AWS Compute & Autoscaling',
-      `aws_region         = "${region}"`
+      `aws_region         = "${region}"`,
+      `architecture       = "${arch}"`
     );
     if (cfg.runner === 'azure-devops-agent') {
       lines.push(
-        `instance_types     = ["${cost.instanceType}"]`,
+        `instance_types     = ${JSON.stringify(useSpot ? awsSpotPool : [cost.instanceType])}`,
         `use_spot_instances = ${useSpot}`,
         'spot_max_price     = ""',
         `min_instances      = ${minCount}`,
@@ -837,6 +844,7 @@ export function generateTerraformStack(inputConfig) {
         `instance_type      = "${cost.instanceType}"`,
         `use_spot_instances = ${useSpot}`,
         'spot_max_price     = ""',
+        `spot_instance_types = ${JSON.stringify(awsSpotPool)}`,
         `min_size           = ${minCount}`,
         `max_size           = ${tierMeta.max}`,
         `desired_capacity   = ${tierMeta.desired}`,
@@ -849,13 +857,14 @@ export function generateTerraformStack(inputConfig) {
     lines.push(
       '# Azure VMSS Compute & Autoscaling',
       `location           = "${region}"`,
+      `architecture       = "${arch}"`,
       `vm_sku             = "${cost.instanceType}"`,
       `use_spot_instances = ${useSpot}`,
       'spot_max_price     = -1',
       `min_instances      = ${minCount}`,
       `max_instances      = ${tierMeta.max}`,
       `default_instances  = ${tierMeta.desired}`,
-      `${cfg.runner === 'azure-devops-agent' ? 'agent_count_per_instance' : 'runner_count_per_instance'} = 0`,
+      'runner_count_per_instance = 0',
       `os_disk_size_gb    = ${tierMeta.diskGb}`,
       'os_disk_type       = "StandardSSD_LRS"'
     );
@@ -874,22 +883,27 @@ export function generateTerraformStack(inputConfig) {
       'enable_ssh_access           = false',
       `enable_imdsv2               = ${privateNetwork}`,
       `associate_public_ip_address = ${!privateNetwork}`,
+      `create_nat_gateway          = ${privateNetwork}`,
       `enable_vpc_flow_logs        = ${privateNetwork}`
     );
   } else {
     lines.push(
       'enable_ssh_access                   = false',
       'nsg_outbound_protocol               = "Tcp"',
-      'nsg_outbound_destination_port_range = "443"'
+      'nsg_outbound_destination_port_range = "80,443"'
     );
   }
+
+  const monitoringVar = cfg.runner === 'azure-devops-agent'
+    ? 'enable_agent_monitoring'
+    : 'enable_runner_monitoring';
 
   lines.push(
     '',
     '# Production Add-ons',
     `enable_distributed_cache   = ${distributedCache}`,
     `enable_centralized_logging = ${centralizedLogging}`,
-    `enable_runner_monitoring   = ${runnerMonitoring}`
+    `${monitoringVar}   = ${runnerMonitoring}`
   );
 
   if (distributedCache) {
@@ -904,7 +918,10 @@ export function generateTerraformStack(inputConfig) {
   }
 
   if (centralizedLogging) {
-    lines.push('log_retention_days         = 30');
+    const retentionVar = cloud === 'aws' && cfg.runner === 'azure-devops-agent'
+      ? 'cloudwatch_log_retention_days'
+      : 'log_retention_days';
+    lines.push(`${retentionVar} = 30`);
     if (cloud === 'azure') {
       lines.push(
         'log_analytics_workspace_id  = "<REPLACE_WITH_WORKSPACE_RESOURCE_ID>"',
@@ -913,7 +930,7 @@ export function generateTerraformStack(inputConfig) {
     }
   }
 
-  if (runnerMonitoring && cloud === 'aws') {
+  if (runnerMonitoring && cloud === 'aws' && cfg.runner !== 'azure-devops-agent') {
     lines.push('metrics_allowed_cidr_blocks = ["10.0.0.0/16"]');
   }
 

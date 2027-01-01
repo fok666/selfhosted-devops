@@ -41,7 +41,12 @@ resource "tls_private_key" "runner" {
 # =============================================================================
 
 locals {
-  runner_name = "${var.project_name}-gitlab-runner"
+  runner_name  = "${var.project_name}-gitlab-runner"
+  is_arm64_sku = can(regex("(?i)_[A-Z][0-9]+p[a-z0-9]*_v[0-9]+$", var.vm_sku))
+  effective_source_image_reference = merge(
+    var.source_image_reference,
+    var.architecture == "arm64" && var.source_image_reference.sku == "server" ? { sku = "server-arm64" } : {}
+  )
 
   cloud_init = templatefile("${path.module}/cloud-init.yaml", {
     gitlab_url                   = var.gitlab_url
@@ -68,6 +73,15 @@ locals {
 # GitLab Runner VMSS
 # =============================================================================
 
+resource "terraform_data" "validate_architecture" {
+  lifecycle {
+    precondition {
+      condition     = var.architecture == "arm64" ? local.is_arm64_sku : !local.is_arm64_sku
+      error_message = "Azure vm_sku '${var.vm_sku}' does not match var.architecture = '${var.architecture}' (ARM64 Ampere SKUs like Standard_D2ps_v5 require architecture = 'arm64')."
+    }
+  }
+}
+
 module "gitlab_runner_vmss" {
   source = "../../modules/azure-vmss"
 
@@ -88,7 +102,7 @@ module "gitlab_runner_vmss" {
   os_disk_size_gb     = var.os_disk_size_gb
   os_disk_type        = var.os_disk_type
 
-  source_image_reference     = var.source_image_reference
+  source_image_reference     = local.effective_source_image_reference
   enable_azure_monitor_agent = var.enable_centralized_logging
 
   tags = var.tags

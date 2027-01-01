@@ -55,3 +55,39 @@ run "validate_security_hardening" {
     error_message = "SSH should be disabled by default"
   }
 }
+
+run "validate_arm64_and_multiport_nsg" {
+  command = plan
+
+  variables {
+    project_name                        = "ghtest-arm"
+    location                            = "eastus"
+    github_url                          = "https://github.com/example-org"
+    github_token                        = "test-registration-token-12345678"
+    architecture                        = "arm64"
+    vm_sku                              = "Standard_D2ps_v5"
+    nsg_outbound_destination_port_range = "80,443"
+  }
+
+  assert {
+    condition     = local.effective_source_image_reference.sku == "server-arm64"
+    error_message = "ARM64 architecture should automatically select server-arm64 image SKU"
+  }
+}
+
+run "reject_mismatched_arm64_vm_sku" {
+  command = plan
+
+  variables {
+    project_name = "ghtest-bad"
+    location     = "eastus"
+    github_url   = "https://github.com/example-org"
+    github_token = "test-registration-token-12345678"
+    architecture = "amd64"
+    vm_sku       = "Standard_D2ps_v5"
+  }
+
+  expect_failures = [
+    terraform_data.validate_architecture,
+  ]
+}

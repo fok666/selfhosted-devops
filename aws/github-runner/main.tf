@@ -19,6 +19,11 @@ provider "aws" {
 
 locals {
   runner_name = "${var.project_name}-github-runner"
+  arm64_re    = "^([a-z][0-9]+g[a-z]*|a1)\\."
+  all_instance_types = distinct(compact(concat(
+    [var.instance_type],
+    var.use_spot_instances ? var.spot_instance_types : []
+  )))
 
   user_data = templatefile("${path.module}/user-data.sh", {
     github_url          = var.github_url
@@ -49,12 +54,25 @@ locals {
 # GitHub Runner ASG
 # =============================================================================
 
+resource "terraform_data" "validate_architecture" {
+  lifecycle {
+    precondition {
+      condition = alltrue([
+        for t in local.all_instance_types :
+        var.architecture == "arm64" ? can(regex(local.arm64_re, t)) : !can(regex(local.arm64_re, t))
+      ])
+      error_message = "All configured EC2 instance types (${join(", ", local.all_instance_types)}) must match var.architecture = '${var.architecture}' (Graviton families like t4g/m6g/c7g require architecture = 'arm64')."
+    }
+  }
+}
+
 module "github_runner_asg" {
   source = "../../modules/aws-asg"
 
   name_prefix         = local.runner_name
   vpc_id              = local.vpc_id
   subnet_ids          = local.subnet_ids
+  architecture        = var.architecture
   instance_type       = var.instance_type
   use_spot_instances  = var.use_spot_instances
   spot_max_price      = var.spot_max_price

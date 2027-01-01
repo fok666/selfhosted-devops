@@ -154,19 +154,37 @@ test('generateTerraformStack outputs accurate variables for all 6 cloud/runner c
       });
       assert.equal(stack.directory, `${cloud}/${runner}`);
       assert.match(stack.tfvars, /docker_image = "/);
+      assert.match(stack.tfvars, /architecture\s+=\s+"arm64"/);
       assert.match(stack.tfvars, /use_spot_instances = true/);
       assert.match(stack.tfvars, /enable_distributed_cache   = true/);
       assert.match(stack.tfvars, /enable_centralized_logging = true/);
-      assert.match(stack.tfvars, /enable_runner_monitoring   = true/);
+      if (runner === 'azure-devops-agent') {
+        assert.match(stack.tfvars, /enable_agent_monitoring\s+=\s+true/);
+      } else {
+        assert.match(stack.tfvars, /enable_runner_monitoring\s+=\s+true/);
+      }
       if (cloud === 'aws') {
         assert.match(stack.tfvars, /aws_region/);
         assert.match(stack.tfvars, /enable_imdsv2               = true/);
+        assert.match(stack.tfvars, /create_nat_gateway          = true/);
         assert.match(stack.tfvars, /t4g\.large/);
       } else {
         assert.match(stack.tfvars, /location/);
         assert.match(stack.tfvars, /Standard_D2ps_v5/);
       }
       assert.match(stack.deployCmd, new RegExp(`cd ${cloud}/${runner}`));
+
+      // Cross-check every emitted variable against the real Terraform variables.tf
+      const varsUrl = new URL(`../../${cloud}/${runner}/variables.tf`, import.meta.url);
+      const varsContent = fs.readFileSync(varsUrl, 'utf8');
+      const declared = new Set([...varsContent.matchAll(/^variable\s+"([^"]+)"/gm)].map((m) => m[1]));
+      const emitted = [...stack.tfvars.matchAll(/^([a-z0-9_]+)\s*=/gm)].map((m) => m[1]);
+      const undeclared = emitted.filter((v) => !declared.has(v));
+      assert.deepEqual(
+        undeclared,
+        [],
+        `${cloud}/${runner} emitted undeclared Terraform variables: ${undeclared.join(', ')}`
+      );
     }
   }
 });
