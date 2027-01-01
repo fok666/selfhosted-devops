@@ -163,16 +163,16 @@ for A in $(seq 1 "$AGENT_COUNT"); do
   AZP_AGENT_NAME="$AZP_AGENT_NAME_PREFIX-$(hostname)-$A"
   WORK_DIR="/azp/agent$A/_work"
   CONTAINER_NAME="azdevops-agent-$A"
-  
+
   mkdir -p "$WORK_DIR"
-  
+
   echo "Starting agent $A/$AGENT_COUNT: $AZP_AGENT_NAME"
-  
+
   if docker ps -a --format '{{.Names}}' | grep -q "^$CONTAINER_NAME$"; then
     echo "  Removing existing container: $CONTAINER_NAME"
     docker rm -f "$CONTAINER_NAME" > /dev/null 2>&1 || true
   fi
-  
+
   DOCKER_ARGS=(
     -d
     --name "$CONTAINER_NAME"
@@ -184,7 +184,7 @@ for A in $(seq 1 "$AGENT_COUNT"); do
     -e "AZP_AGENT_NAME=$AZP_AGENT_NAME"
     -e "AZP_WORK=/_work"
   )
-  
+
   if [ "$${#CACHE_DOCKER_ARGS[@]}" -gt 0 ]; then
     DOCKER_ARGS+=("$${CACHE_DOCKER_ARGS[@]}")
   fi
@@ -194,16 +194,16 @@ for A in $(seq 1 "$AGENT_COUNT"); do
     DOCKER_ARGS+=(-p "127.0.0.1:$AGENT_METRICS_PORT:$METRICS_PORT")
     echo "  Exposing metrics on host port $AGENT_METRICS_PORT"
   fi
-  
+
   DOCKER_ARGS+=(
     -v /var/run/docker.sock:/var/run/docker.sock
     -v "$WORK_DIR":/_work
     --privileged
     "$DOCKER_IMAGE"
   )
-  
+
   docker run "$${DOCKER_ARGS[@]}"
-  
+
   echo "  Container $CONTAINER_NAME started successfully"
 done
 
@@ -257,18 +257,18 @@ while true; do
   else
     HTTP_CODE=$(curl -s -o "$ACTION_FILE" -w "%%{http_code}" "$METADATA_ENDPOINT" 2>/dev/null)
   fi
-  
+
   if [ "$HTTP_CODE" == "200" ]; then
     echo "[$(date)] Spot termination notice received!" | tee -a "$LOG_FILE"
     jq '.' "$ACTION_FILE" | tee -a "$LOG_FILE"
-    
+
     # Stop agents gracefully
     /usr/local/bin/stop_azdevops_agent.sh 2>&1 | tee -a "$LOG_FILE"
-    
+
     echo "[$(date)] Graceful shutdown complete" | tee -a "$LOG_FILE"
     break
   fi
-  
+
   # Check every 5 seconds
   sleep 5
 done
@@ -323,7 +323,7 @@ if [ "${enable_centralized_logging}" = "true" ]; then
   wget -q "https://s3.amazonaws.com/amazoncloudwatch-agent/ubuntu/$DEB_ARCH/latest/amazon-cloudwatch-agent.deb"
   dpkg -i -E amazon-cloudwatch-agent.deb
   rm -f amazon-cloudwatch-agent.deb
-  
+
   # Create CloudWatch agent configuration
   cat > /opt/aws/amazon-cloudwatch-agent/etc/config.json << EOF
 {
@@ -349,14 +349,14 @@ if [ "${enable_centralized_logging}" = "true" ]; then
   }
 }
 EOF
-  
+
   # Start CloudWatch agent
   /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
     -a fetch-config \
     -m ec2 \
     -s \
     -c file:/opt/aws/amazon-cloudwatch-agent/etc/config.json
-  
+
   echo "CloudWatch Agent installed and configured"
 fi
 

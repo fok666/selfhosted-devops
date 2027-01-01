@@ -93,13 +93,13 @@ write_files:
     content: |
       #!/bin/bash
       set -e
-      
+
       GITLAB_URL="${gitlab_url}"
       GITLAB_TOKEN="${gitlab_token}"
       RUNNER_TAGS="${runner_tags}"
       RUNNER_COUNT="${runner_count}"
       DOCKER_IMAGE="${runner_docker_image}"
-      
+
       # Caching configuration
       ENABLE_CACHE="${enable_distributed_cache}"
       CACHE_TYPE="${cache_type}"
@@ -107,11 +107,11 @@ write_files:
       CACHE_STORAGE_ACCOUNT="${cache_storage_account_name}"
       CACHE_CONTAINER="${cache_storage_container_name}"
       CACHE_ACCESS_KEY="${cache_storage_account_key}"
-      
+
       # Monitoring configuration
       ENABLE_MONITORING="${enable_runner_monitoring}"
       METRICS_PORT="${metrics_port}"
-      
+
       # Auto-detect runner count based on CPU count if runner_count is 0
       if [ "$RUNNER_COUNT" = "0" ]; then
         CPU_COUNT=$(nproc)
@@ -134,30 +134,30 @@ write_files:
         fi
         echo "Auto-detected $CPU_COUNT CPUs, will run $RUNNER_COUNT runners"
       fi
-      
+
       # Calculate CPU limit per runner
       CPU_COUNT=$(nproc)
       MAX_CPU=$((CPU_COUNT / RUNNER_COUNT))
       [ $MAX_CPU -lt 1 ] && MAX_CPU=1
-      
+
       echo "Starting $RUNNER_COUNT GitLab runner(s)..."
-      
+
       for R in $(seq 1 $RUNNER_COUNT); do
         RUNNER_NAME="gitlab-runner-$(hostname)-$R"
         CONFIG_DIR="/mnt/gitlab-runner$R/config"
         DATA_DIR="/mnt/gitlab-runner$R/data"
         CONTAINER_NAME="gitlab-runner-$R"
-        
+
         mkdir -p "$CONFIG_DIR"
         mkdir -p "$DATA_DIR"
-        
+
         echo "Starting runner $R/$RUNNER_COUNT: $RUNNER_NAME"
-        
+
         if docker ps -a --format '{{.Names}}' | grep -q "^$${CONTAINER_NAME}$"; then
           echo "  Removing existing container: $CONTAINER_NAME"
           docker rm -f "$CONTAINER_NAME" > /dev/null 2>&1 || true
         fi
-        
+
         # Build docker run command safely using an array
         DOCKER_ARGS=(
           --privileged --tty --detach --cpus="$${MAX_CPU}"
@@ -171,7 +171,7 @@ write_files:
           -e RUNNER_LOCKED="false"
           -e RUNNER_ACCESS_LEVEL="not_protected"
         )
-        
+
         # Add cache configuration if enabled
         if [ "$ENABLE_CACHE" = "true" ]; then
           echo "  Configuring distributed cache (Azure Blob Storage)..."
@@ -179,19 +179,19 @@ write_files:
           DOCKER_ARGS+=(-e "CACHE_SHARED=$${CACHE_SHARED}")
           DOCKER_ARGS+=(-e "CACHE_AZURE_ACCOUNT_NAME=$${CACHE_STORAGE_ACCOUNT}")
           DOCKER_ARGS+=(-e "CACHE_AZURE_CONTAINER_NAME=$${CACHE_CONTAINER}")
-          
+
           if [ -n "$${CACHE_ACCESS_KEY}" ]; then
             DOCKER_ARGS+=(-e "CACHE_AZURE_ACCESS_KEY=$${CACHE_ACCESS_KEY}")
           fi
         fi
-        
+
         # Add monitoring configuration if enabled
         if [ "$ENABLE_MONITORING" = "true" ]; then
           RUNNER_METRICS_PORT=$((METRICS_PORT + R - 1))
           echo "  Enabling Prometheus metrics on port $${RUNNER_METRICS_PORT}..."
           DOCKER_ARGS+=(-p "127.0.0.1:$${RUNNER_METRICS_PORT}:9252")
         fi
-        
+
         # Add volume mounts and finish
         DOCKER_ARGS+=(
           -v "$CONFIG_DIR":/etc/gitlab-runner
@@ -201,15 +201,15 @@ write_files:
           --name "$CONTAINER_NAME"
           "$DOCKER_IMAGE"
         )
-        
+
         # Execute docker run
         docker run "$${DOCKER_ARGS[@]}"
-        
+
         echo "  Container $CONTAINER_NAME started successfully"
       done
-      
+
       echo "All runners started successfully!"
-      
+
       # Configure cache in runner config if enabled
       if [ "$ENABLE_CACHE" = "true" ]; then
         echo "Configuring distributed cache in runner configuration..."
@@ -217,10 +217,10 @@ write_files:
           CONFIG_DIR="/mnt/gitlab-runner$R/config"
           CONFIG_FILE="$CONFIG_DIR/config.toml"
           CONTAINER_NAME="gitlab-runner-$R"
-          
+
           # Wait for config file to be created by runner registration
           sleep 5
-          
+
           if [ -f "$CONFIG_FILE" ]; then
             # Append cache configuration under [[runners]] in config.toml
             {
@@ -245,15 +245,15 @@ write_files:
     content: |
       #!/bin/bash
       set -e
-      
+
       ENABLE_LOGGING="${enable_centralized_logging}"
       WORKSPACE_ID="${log_analytics_workspace_id}"
-      
+
       if [ "$ENABLE_LOGGING" != "true" ]; then
         echo "Centralized logging not enabled, skipping..."
         exit 0
       fi
-      
+
       echo "Centralized logging enabled (workspace: $WORKSPACE_ID)."
       echo "Logs are collected via the Azure Monitor Agent (AMA) VMSS extension."
       echo "Ensure a Data Collection Rule (DCR) is associated with this VMSS to collect:"
@@ -267,17 +267,17 @@ runcmd:
   # Start and enable Docker
   - systemctl start docker
   - systemctl enable docker
-  
+
   # Add admin user to docker group
   - usermod -aG docker azureuser
-  
+
   # Enable and start VMSS Spot eviction monitor (5s polling for 30s eviction window)
   - systemctl daemon-reload
   - systemctl enable --now vmss-monitor.service
-  
+
   # Configure centralized logging (if enabled)
   - /opt/configure-logging.sh >> /var/log/logging-setup.log 2>&1 || true
-  
+
   # Start GitLab runners
   - sleep 10
   - /opt/run-gitlab-runners.sh >> /var/log/gitlab-runner-init.log 2>&1

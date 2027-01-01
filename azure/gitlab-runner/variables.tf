@@ -30,13 +30,13 @@ variable "runner_tags" {
 variable "vm_sku" {
   description = <<-EOT
     Azure VM size/SKU.
-    
+
     Cost/Performance Tradeoffs:
     - Standard_B2s: Lowest cost (~$30/mo), burstable CPU, good for light workloads
     - Standard_D2s_v3: Balanced cost/performance (~$70/mo), consistent CPU (RECOMMENDED)
     - Standard_D4s_v3: Higher performance (~$140/mo), 4 vCPUs, for compute-intensive jobs
     - Standard_F4s_v2: Compute-optimized (~$150/mo), best CPU performance
-    
+
     Default: Standard_D2s_v3 (balanced cost and consistent performance)
   EOT
   type        = string
@@ -46,11 +46,11 @@ variable "vm_sku" {
 variable "use_spot_instances" {
   description = <<-EOT
     Use Azure Spot instances for significant cost savings (up to 90% discount).
-    
+
     Cost/Reliability Tradeoff:
     - true: 60-90% cost savings, but instances can be evicted with 30s notice
     - false: Higher cost, guaranteed availability, predictable performance
-    
+
     Recommendation: true for dev/test, false for critical production pipelines
     Default: true (optimized for cost)
   EOT
@@ -85,12 +85,12 @@ variable "default_instances" {
 variable "runner_count_per_instance" {
   description = <<-EOT
     Number of GitLab runners per VM/instance (0 = auto-detect based on vCPU count).
-    
+
     Cost/Performance Tradeoff:
     - Lower values (1-2): More stable, easier to manage, better isolation
     - Higher values (4+): Better resource utilization, lower cost per runner
     - Auto (0): Optimal for varying workloads, matches vCPU count
-    
+
     Default: 0 (auto-detect - balances cost and performance)
   EOT
   type        = number
@@ -117,25 +117,25 @@ variable "ssh_source_address_prefixes" {
 variable "nsg_outbound_internet_access" {
   description = <<-EOT
     Allow outbound internet access from Network Security Group - USE WITH UNDERSTANDING.
-    
+
     Default true allows all outbound traffic, which is typically required for:
     - Connecting to GitLab (gitlab.com or your GitLab instance)
     - Pulling Docker images from public registries
     - Downloading packages and dependencies
     - Accessing public APIs and services
-    
+
     Security Considerations:
     ✓ RECOMMENDED for most CI/CD use cases (default: true)
     ⚠️ Set to false only if you have alternative outbound connectivity (NAT Gateway, Azure Firewall)
     ⚠️ Consider using NSG Flow Logs for monitoring outbound traffic
     ⚠️ Use Azure Firewall or Network Virtual Appliance for URL-based filtering
-    
+
     When false:
     - No default outbound internet access
     - Must configure NAT Gateway or Azure Firewall for outbound connectivity
     - May break GitLab Runner functionality if not properly configured
     - More secure but requires additional infrastructure
-    
+
     Default: true (allows outbound internet - required for typical CI/CD)
   EOT
   type        = bool
@@ -145,14 +145,14 @@ variable "nsg_outbound_internet_access" {
 variable "nsg_outbound_protocol" {
   description = <<-EOT
     Protocol for default NSG outbound rule - USE WITH UNDERSTANDING.
-    
+
     Security Best Practice: Use "Tcp" for HTTPS-only (port 443)
     Compatibility: Use "*" if your CI/CD requires multiple protocols
-    
+
     Common values:
     - "Tcp": TCP only (RECOMMENDED - secure, covers HTTPS)
     - "*": All protocols (use only if required by your CI/CD workflow)
-    
+
     Default: "Tcp" (secure by default, HTTPS-only)
   EOT
   type        = string
@@ -167,15 +167,15 @@ variable "nsg_outbound_protocol" {
 variable "nsg_outbound_destination_port_range" {
   description = <<-EOT
     Destination port range for default NSG outbound rule - USE WITH UNDERSTANDING.
-    
+
     Security Best Practice: Use "443" for HTTPS-only
     Compatibility: Use "*" if your CI/CD requires multiple ports
-    
+
     Common values:
     - "443": HTTPS only (RECOMMENDED - secure, covers most CI/CD)
     - "80,443": HTTP and HTTPS
     - "*": All ports (use only if required by your CI/CD workflow)
-    
+
     Default: "443" (secure by default, HTTPS-only)
   EOT
   type        = string
@@ -187,17 +187,17 @@ variable "nsg_outbound_destination_port_range" {
 variable "nsg_outbound_destination_address_prefix" {
   description = <<-EOT
     Destination address prefix for default NSG outbound rule - USE WITH UNDERSTANDING.
-    
+
     Default "Internet" allows outbound to any internet address, required for:
     - Connecting to GitLab (gitlab.com or your GitLab instance)
     - Pulling Docker images from public registries
     - Downloading packages and dependencies
-    
+
     Security Considerations:
     - "Internet": All internet addresses (RECOMMENDED for CI/CD)
     - Specific CIDR: Restrict to specific IP ranges (advanced, may break CI/CD)
     - Service Tag: Use Azure Service Tags (e.g., "Internet")
-    
+
     Default: "Internet" (required for typical CI/CD)
   EOT
   type        = string
@@ -218,10 +218,10 @@ variable "docker_image" {
 variable "create_vnet" {
   description = <<-EOT
     Create a new Virtual Network or use an existing one.
-    
+
     - true: Create new VNet (default)
     - false: Use existing VNet (specify existing_vnet_name)
-    
+
     Default: true
   EOT
   type        = bool
@@ -231,10 +231,10 @@ variable "create_vnet" {
 variable "create_subnet" {
   description = <<-EOT
     Create a new Subnet or use an existing one.
-    
+
     - true: Create new subnet (default)
     - false: Use existing subnet (specify existing_subnet_name)
-    
+
     Default: true
   EOT
   type        = bool
@@ -244,10 +244,10 @@ variable "create_subnet" {
 variable "create_nsg" {
   description = <<-EOT
     Create a new Network Security Group or use an existing one.
-    
+
     - true: Create new NSG (default)
     - false: Use existing NSG (specify existing_nsg_name)
-    
+
     Default: true
   EOT
   type        = bool
@@ -257,10 +257,10 @@ variable "create_nsg" {
 variable "create_nsg_association" {
   description = <<-EOT
     Associate Network Security Group with Subnet.
-    
+
     - true: Associate NSG with subnet (default)
     - false: Skip association (useful if NSG is already associated)
-    
+
     Default: true
   EOT
   type        = bool
@@ -336,7 +336,7 @@ variable "existing_nsg_resource_group_name" {
 variable "additional_nsg_rules" {
   description = <<-EOT
     Additional Network Security Group rules to create (only used when create_nsg = true).
-    
+
     Example:
     [
       {
@@ -410,12 +410,12 @@ variable "source_image_reference" {
 variable "os_disk_size_gb" {
   description = <<-EOT
     OS disk size in GB.
-    
+
     Cost/Performance Tradeoff:
     - 64GB: Lowest cost, sufficient for most CI/CD workloads (RECOMMENDED)
     - 128GB: Better for workloads with large Docker images/build artifacts
     - 256GB+: For very large monorepos or extensive caching
-    
+
     Note: Larger disks cost more (~$5-10/month per 64GB)
     Default: 64 (optimized for cost while meeting typical needs)
   EOT
@@ -431,13 +431,13 @@ variable "os_disk_size_gb" {
 variable "os_disk_type" {
   description = <<-EOT
     OS disk storage type.
-    
+
     Cost/Performance Tradeoff:
     - Standard_LRS: Lowest cost (~$2/mo for 64GB), HDD, slowest (not recommended)
     - StandardSSD_LRS: Balanced cost (~$5/mo for 64GB), good performance (RECOMMENDED)
     - Premium_LRS: Higher cost (~$10/mo for 64GB), best performance, SSD
     - Premium_ZRS: Highest cost, zone-redundant, maximum durability
-    
+
     Default: StandardSSD_LRS (best balance of cost, performance, and reliability)
   EOT
   type        = string
@@ -466,26 +466,26 @@ variable "tags" {
 variable "enable_distributed_cache" {
   description = <<-EOT
     Enable distributed caching using Azure Blob Storage for shared cache across ephemeral runners.
-    
+
     ✨ NEW PRODUCTION FEATURE
-    
+
     **Benefits:**
     - ✓ 2-5x faster builds (shared cache across ephemeral runners)
     - ✓ Consistent performance even when instances are replaced
     - ✓ Reduces bandwidth and package download costs
     - ✓ Works with autoscaling and spot instances
-    
+
     **Cost Impact:**
     - Blob Storage: ~$0.018/GB/month (Hot tier)
     - Typical usage: 10-50 GB = $0.18-$0.90/month
     - Transactions: ~$0.0004 per 10,000 operations
     - Total estimated cost: $2-10/month for typical workloads
-    
+
     **When to Enable:**
     - ✓ Production deployments with frequent builds
     - ✓ Large codebases with significant dependencies
     - ✓ Teams prioritizing build speed
-    
+
     **Default:** false (backward compatible)
     **Requires:** Storage account, container, IAM permissions
     **See:** PRODUCTION_FEATURES.md for setup guide
@@ -497,10 +497,10 @@ variable "enable_distributed_cache" {
 variable "cache_type" {
   description = <<-EOT
     Cache storage type for GitLab Runner distributed caching.
-    
+
     **Supported Values:**
     - azurerm: Azure Blob Storage (RECOMMENDED for Azure deployments)
-    
+
     **Default:** "azurerm"
   EOT
   type        = string
@@ -515,15 +515,15 @@ variable "cache_type" {
 variable "cache_storage_account_name" {
   description = <<-EOT
     Name of the Azure Storage Account for distributed caching.
-    
+
     **Requirements:**
     - Storage account must exist before deployment
     - Must be in the same region as runners for best performance
     - Must be globally unique, 3-24 lowercase alphanumeric characters
     - Requires appropriate RBAC permissions
-    
+
     **Example:** "myglcachestorage"
-    
+
     **Required if:** enable_distributed_cache = true
   EOT
   type        = string
@@ -538,11 +538,11 @@ variable "cache_storage_account_name" {
 variable "cache_storage_container_name" {
   description = <<-EOT
     Name of the blob container for caching.
-    
+
     **Best Practice:** Use descriptive name like "gitlab-runner-cache"
-    
+
     **Note:** Container will be created if it doesn't exist
-    
+
     **Default:** "runner-cache"
   EOT
   type        = string
@@ -552,11 +552,11 @@ variable "cache_storage_container_name" {
 variable "cache_storage_account_key" {
   description = <<-EOT
     Storage account access key for authentication.
-    
+
     **Security:** Mark as sensitive, use Azure Key Vault in production
-    
+
     **Alternative:** Use managed identity (future enhancement)
-    
+
     **Required if:** enable_distributed_cache = true
   EOT
   type        = string
@@ -572,19 +572,19 @@ variable "cache_storage_account_key" {
 variable "cache_shared" {
   description = <<-EOT
     Share cache between all runners vs. per-runner caching.
-    
+
     **Shared Cache (true - RECOMMENDED):**
     - ✓ Better cache hit rate across all runners
     - ✓ Faster builds for common dependencies
     - ✓ Lower storage costs
     - ⚠️ Requires careful cache key management
-    
+
     **Per-Runner Cache (false):**
     - ✓ Isolated cache per runner
     - ✓ Better for different workloads
     - ⚠️ Higher storage costs
     - ⚠️ Lower cache hit rate
-    
+
     **Default:** true (shared cache)
   EOT
   type        = bool
@@ -598,29 +598,29 @@ variable "cache_shared" {
 variable "enable_centralized_logging" {
   description = <<-EOT
     Enable centralized logging using Azure Log Analytics for runner logs and job output.
-    
+
     ✨ NEW PRODUCTION FEATURE
-    
+
     **Benefits:**
     - ✓ Essential for troubleshooting ephemeral runners
     - ✓ Long-term log retention (30-730 days)
     - ✓ Advanced search with KQL (Kusto Query Language)
     - ✓ Integration with Azure Monitor
     - ✓ Alerting on errors and anomalies
-    
+
     **Cost Impact:**
     - Data ingestion: ~$2.76/GB
     - Data retention (first 31 days): Free
     - Extended retention: ~$0.12/GB/month
     - Typical usage: 2-10 GB/month = $5.52-$27.60/month
     - Total estimated cost: $10-40/month for typical workloads
-    
+
     **When to Enable:**
     - ✓ Production deployments requiring audit trail
     - ✓ Compliance requirements (SOC2, ISO27001)
     - ✓ Teams needing advanced troubleshooting
     - ✓ Large teams with many concurrent jobs
-    
+
     **Default:** false (backward compatible)
     **Requires:** Log Analytics workspace, RBAC permissions
     **See:** PRODUCTION_FEATURES.md for setup guide
@@ -632,10 +632,10 @@ variable "enable_centralized_logging" {
 variable "log_analytics_workspace_id" {
   description = <<-EOT
     Azure Log Analytics Workspace ID for centralized logging.
-    
+
     **Format:** Full resource ID like:
     /subscriptions/{subscription-id}/resourceGroups/{rg-name}/providers/Microsoft.OperationalInsights/workspaces/{workspace-name}
-    
+
     **Required if:** enable_centralized_logging = true
   EOT
   type        = string
@@ -650,9 +650,9 @@ variable "log_analytics_workspace_id" {
 variable "log_analytics_workspace_key" {
   description = <<-EOT
     Azure Log Analytics Workspace primary or secondary key.
-    
+
     **Security:** Marked as sensitive, use Azure Key Vault in production
-    
+
     **Required if:** enable_centralized_logging = true
   EOT
   type        = string
@@ -668,18 +668,18 @@ variable "log_analytics_workspace_key" {
 variable "log_retention_days" {
   description = <<-EOT
     Number of days to retain logs in Log Analytics workspace.
-    
+
     **Common Values:**
     - 30: One month (FREE with workspace, RECOMMENDED)
     - 90: Three months (compliance, ~$0.12/GB/month)
     - 180: Six months (extended compliance)
     - 365: One year (strict compliance)
     - 730: Two years (regulatory requirements)
-    
+
     **Cost Impact:**
     - 0-31 days: Included with workspace (free)
     - 31+ days: ~$0.12/GB/month for extended retention
-    
+
     **Default:** 30 days (free tier)
   EOT
   type        = number
@@ -698,26 +698,26 @@ variable "log_retention_days" {
 variable "enable_runner_monitoring" {
   description = <<-EOT
     Enable Prometheus metrics endpoint for runner monitoring and observability.
-    
+
     ✨ NEW PRODUCTION FEATURE
-    
+
     **Benefits:**
     - ✓ Track job success rate, duration, queue depth
     - ✓ Monitor runner health and performance
     - ✓ Integration with Grafana, Azure Monitor, Datadog
     - ✓ Proactive alerting on issues
     - ✓ Capacity planning insights
-    
+
     **Cost Impact:**
     - Azure Monitor metrics: ~$0.25/metric/month
     - Typical usage: 10-30 custom metrics = $2.50-$7.50/month
     - Total estimated cost: Minimal (included in infrastructure)
-    
+
     **When to Enable:**
     - ✓ Production deployments
     - ✓ Teams requiring SLA tracking
     - ✓ Organizations with existing monitoring stack
-    
+
     **Default:** false (backward compatible)
     **Requires:** Network security rule for metrics port
     **See:** PRODUCTION_FEATURES.md for Grafana integration
@@ -729,9 +729,9 @@ variable "enable_runner_monitoring" {
 variable "metrics_port" {
   description = <<-EOT
     Port for Prometheus metrics endpoint.
-    
+
     **Default:** 9252 (GitLab Runner metrics port)
-    
+
     **Security:** Ensure this port is only accessible from your monitoring infrastructure
   EOT
   type        = number
