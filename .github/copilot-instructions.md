@@ -98,7 +98,7 @@ variable "gitlab_url" {
 resource "azurerm_resource_group" "runner" {
   name     = "${var.project_name}-rg"
   location = var.location
-  
+
   tags = local.common_tags
 }
 
@@ -110,7 +110,7 @@ locals {
     ManagedBy   = "Terraform"
     Purpose     = "Self-Hosted-Runner"
   }
-  
+
   vmss_name = "${var.project_name}-gitlab-runner"
 }
 ```
@@ -153,7 +153,7 @@ terraform {
 # REQUIRED: Pin provider versions
 terraform {
   required_version = ">= 1.5.0"
-  
+
   required_providers {
     azurerm = {
       source  = "hashicorp/azurerm"
@@ -172,19 +172,19 @@ terraform {
 variable "enable_accelerated_networking" {
   description = <<-EOT
     Enable Azure Accelerated Networking for improved network performance.
-    
+
     **Performance Impact:**
     - ✓ Up to 30% lower latency
     - ✓ Higher throughput for network-intensive workloads
     - ✓ Better consistency under load
-    
+
     **Cost Impact:**
     - No additional cost
-    
+
     **Compatibility:**
     - Requires supported VM size (Dv3, Ev3, Fv2, etc.)
     - Not available on all VM sizes
-    
+
     **Default:** false (for maximum compatibility)
   EOT
   type        = bool
@@ -194,13 +194,13 @@ variable "enable_accelerated_networking" {
 # 2. Implement with proper conditional logic
 resource "azurerm_linux_virtual_machine_scale_set" "runner" {
   # ... other configuration
-  
+
   network_interface {
     name    = "nic"
     primary = true
-    
+
     enable_accelerated_networking = var.enable_accelerated_networking
-    
+
     # ... rest of config
   }
 }
@@ -228,18 +228,18 @@ variable "enable_ssh_access" {
 variable "enable_ssh_access" {
   description = <<-EOT
     Enable SSH access to runner instances.
-    
+
     **⚠️ Security Impact:**
     When enabled:
     - Instances expose SSH port (22)
     - Must configure ssh_cidr_blocks to restrict access
     - Increases attack surface
     - Requires SSH key management
-    
+
     **Recommended Alternatives:**
     - Azure: Use Azure Bastion for secure access
     - AWS: Use AWS Systems Manager Session Manager
-    
+
     **Default:** false (secure by default)
     **See:** SECURITY.md for detailed security considerations
   EOT
@@ -281,18 +281,18 @@ echo "$(date): Starting runner initialization"
 wait_for_docker() {
     local max_attempts=30
     local attempt=0
-    
+
     until docker ps &> /dev/null || [ $attempt -eq $max_attempts ]; do
         echo "Waiting for Docker... (attempt $((attempt + 1))/$max_attempts)"
         sleep 10
         attempt=$((attempt + 1))
     done
-    
+
     if [ $attempt -eq $max_attempts ]; then
         echo "ERROR: Docker failed to start after $max_attempts attempts"
         return 1
     fi
-    
+
     echo "Docker is ready"
 }
 
@@ -300,19 +300,19 @@ wait_for_docker() {
 register_runner() {
     local max_retries=5
     local retry_count=0
-    
+
     while [ $retry_count -lt $max_retries ]; do
         if docker run --rm -v /runner-config:/etc/gitlab-runner \
             ${runner_image} register ... ; then
             echo "Runner registered successfully"
             return 0
         fi
-        
+
         retry_count=$((retry_count + 1))
         echo "Registration attempt $retry_count failed, retrying..."
         sleep 10
     done
-    
+
     echo "ERROR: Failed to register runner after $max_retries attempts"
     return 1
 }
@@ -523,11 +523,11 @@ resource "azurerm_public_ip" "runner" {
 network_interface {
   name    = "nic"
   primary = true
-  
+
   ip_configuration {
     name      = "internal"
     subnet_id = var.subnet_id
-    
+
     public_ip_address_id = var.create_public_ip ? azurerm_public_ip.runner[0].id : null
   }
 }
@@ -544,7 +544,7 @@ resource "aws_security_group" "runner" {
 
   dynamic "ingress" {
     for_each = var.enable_ssh_access ? [1] : []
-    
+
     content {
       description = "SSH from allowed CIDR blocks"
       from_port   = 22
@@ -557,7 +557,7 @@ resource "aws_security_group" "runner" {
   # Multiple rules from list
   dynamic "egress" {
     for_each = var.egress_rules
-    
+
     content {
       description = egress.value.description
       from_port   = egress.value.from_port
@@ -623,7 +623,7 @@ variable "ssh_allowed_cidrs" {
 # GOOD: Secure default with validation
 variable "ssh_cidr_blocks" {
   default = []  # Empty = no SSH access
-  
+
   validation {
     condition     = !contains(var.ssh_cidr_blocks, "0.0.0.0/0")
     error_message = "SSH from 0.0.0.0/0 is not allowed"
@@ -646,11 +646,11 @@ variable "cpu_scale_out_threshold" {
     CPU utilization percentage that triggers scaling out (adding instances).
     Lower values = more aggressive scaling = higher costs.
     Higher values = more conservative scaling = potential job queuing.
-    
+
     Recommended ranges:
     - Development: 80-90% (cost-optimized)
     - Production: 60-75% (performance-optimized)
-    
+
     Default: 70% (balanced)
   EOT
   type    = number
@@ -797,7 +797,7 @@ When working on this project:
 5. **Test thoroughly**: Use patterns from TESTING_GUIDE.md for validation
 6. **Update documentation**: Changes must be reflected in all relevant docs
 7. **Follow multi-cloud patterns**: Keep Azure and AWS implementations consistent
-8. **Validate thoroughly**: Run `terraform fmt` and `terraform validate` on all changes
+8. **Validate locally before pushing**: Always run `./scripts/lint.sh --changed` (covers `actionlint`, `yamllint`, `shellcheck`, `terraform fmt`, `tflint`, and `npm run check && npm test`) and `terraform validate` before committing or pushing — never use GitHub Actions as a first-pass linter
 9. **Think production-ready**: Every change should be production-grade, not a proof-of-concept
 10. **Create a Pull Request**: Propose all code changes via a pull request for review.
 

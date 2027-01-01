@@ -80,7 +80,7 @@ jobs:
             errors=0
 
             # Check for unclosed mermaid blocks
-            for file in $(find . -name "*.md" -not -path "./node_modules/*" -not -path "./.git/*"); do
+            while IFS= read -r file; do
               mermaid_opens=$(grep -c '```mermaid' "$file" || true)
               code_closes=$(grep -c '^```$' "$file" || true)
 
@@ -91,7 +91,7 @@ jobs:
                   errors=$((errors + 1))
                 fi
               fi
-            done
+            done < <(find . -name "*.md" -not -path "./node_modules/*" -not -path "./.git/*")
 
             if [ "$errors" -gt 0 ]; then
               exit 1

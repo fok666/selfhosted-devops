@@ -10,28 +10,29 @@ rules:
   line-length:
     max: 120
     level: warning
-  
+
   # Disable trailing spaces check (common in embedded bash scripts)
   trailing-spaces: disable
-  
-  # Allow flexible comment formatting
+
+  # Allow flexible comment formatting (including #cloud-config directive)
   comments:
     min-spaces-from-content: 1
-  
+    require-starting-space: false
+
   # Document start is optional for cloud-init
   document-start: disable
-  
+
   # Allow empty values (common in cloud-init)
   empty-values:
     forbid-in-block-mappings: false
     forbid-in-flow-mappings: false
-  
+
   # Be lenient with indentation in multi-line strings
   indentation:
     spaces: 2
     indent-sequences: true
     check-multi-line-strings: false
-  
+
   # Allow truthy values (yes/no, true/false, on/off)
   truthy:
     allowed-values: ['true', 'false', 'yes', 'no']
