@@ -88,6 +88,10 @@ echo "Starting Azure DevOps Agent(s)..."
 
 AZP_URL="${azp_url}"
 AZP_TOKEN="${azp_token}"
+RUNNER_TOKEN_SECRET_ARN="${runner_token_secret_arn}"
+if [ -n "$RUNNER_TOKEN_SECRET_ARN" ]; then
+  AZP_TOKEN=$(aws secretsmanager get-secret-value --secret-id "$RUNNER_TOKEN_SECRET_ARN" --query SecretString --output text)
+fi
 AZP_POOL="${azp_pool}"
 AZP_AGENT_NAME_PREFIX="${azp_agent_name}"
 AGENT_COUNT="${agent_count}"

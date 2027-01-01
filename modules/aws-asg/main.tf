@@ -132,6 +132,24 @@ resource "aws_iam_role_policy" "s3_cache" {
   })
 }
 
+# Attach Secrets Manager read policy when fetching runner token at boot
+resource "aws_iam_role_policy" "secrets_manager" {
+  count = var.runner_token_secret_arn != "" ? 1 : 0
+  name  = "${var.name_prefix}-secrets-manager"
+  role  = aws_iam_role.runner.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = var.runner_token_secret_arn
+      }
+    ]
+  })
+}
+
 # Instance profile
 resource "aws_iam_instance_profile" "runner" {
   name_prefix = "${var.name_prefix}-runner-"

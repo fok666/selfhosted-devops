@@ -96,6 +96,11 @@ write_files:
 
       GITLAB_URL="${gitlab_url}"
       GITLAB_TOKEN="${gitlab_token}"
+      KEY_VAULT_SECRET_ID="${key_vault_secret_id}"
+      if [ -n "$KEY_VAULT_SECRET_ID" ]; then
+        KV_ACCESS_TOKEN=$(curl -fsSL --connect-timeout 5 --max-time 10 -H "Metadata: true" "http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://vault.azure.net" | jq -r '.access_token')
+        GITLAB_TOKEN=$(curl -fsSL --connect-timeout 5 --max-time 10 -H "Authorization: Bearer $KV_ACCESS_TOKEN" "$${KEY_VAULT_SECRET_ID}?api-version=7.4" | jq -r '.value')
+      fi
       RUNNER_TAGS="${runner_tags}"
       RUNNER_COUNT="${runner_count}"
       DOCKER_IMAGE="${runner_docker_image}"

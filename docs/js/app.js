@@ -24,6 +24,7 @@ import {
   generateStackBundleFiles,
   generateTerraformStack,
   normalizeConfig,
+  parseStackSpec,
   resolveComponents,
   resolveImageReference
 } from './generator.js';
@@ -1223,6 +1224,63 @@ function bindEvents() {
     const zipName = `selfhosted-devops-${cfg.runner}-${cfg.infra.deploymentTarget}.zip`;
     downloadFile(zipName, zipBytes, 'application/zip');
     showToast(`Downloaded ${zipName} (${files.length} files)`);
+  });
+
+  // Import Spec button
+  $('import-spec-btn').addEventListener('click', () => {
+    $('import-spec-input').value = '';
+    $('import-spec-input').click();
+  });
+
+  $('import-spec-input').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const imported = parseStackSpec(text);
+      state.runner = imported.runner;
+      state.imageSource = imported.imageSource;
+      state.fok666Profile = imported.fok666Profile;
+      state.fok666Registry = imported.fok666Registry;
+      state.baseImage = imported.baseImage;
+      state.platforms = [...imported.platforms];
+      state.components = [...imported.components];
+      state.activePreset = detectPreset(state.components);
+      state.imageTag = imported.imageTag;
+      state.ephemeral = imported.ephemeral;
+      state.nonRoot = imported.nonRoot;
+      state.pinVersions = imported.pinVersions;
+      state.extraAptPackages = imported.extraAptPackages.join(' ');
+      state.infra = {
+        ...imported.infra,
+        k8s: { ...imported.infra.k8s }
+      };
+
+      $('image-tag-input').value = state.imageTag;
+      $('extra-apt-input').value = state.extraAptPackages;
+      $('non-root-checkbox').checked = state.nonRoot;
+      $('ephemeral-checkbox').checked = state.ephemeral;
+      $('pin-versions-checkbox').checked = state.pinVersions;
+      $('project-name-input').value = state.infra.projectName;
+      $('infra-scale-to-zero-checkbox').checked = state.infra.scaleToZero;
+      $('infra-spot-checkbox').checked = state.infra.useSpot;
+      $('infra-private-checkbox').checked = state.infra.privateNetwork;
+      $('infra-cache-checkbox').checked = state.infra.distributedCache;
+      $('infra-logging-checkbox').checked = state.infra.centralizedLogging;
+      $('infra-monitoring-checkbox').checked = state.infra.runnerMonitoring;
+
+      renderRunners();
+      renderImageSources();
+      renderPresets();
+      renderPlatformsAndBase();
+      renderComponents();
+      renderInfraControls();
+      renderOutputs();
+      window.history.replaceState(null, '', buildShareUrl());
+      showToast(`Imported ${file.name} (${state.runner} -> ${state.infra.deploymentTarget})`);
+    } catch (err) {
+      showToast(`Import failed: ${err.message}`);
+    }
   });
 
   // Share button

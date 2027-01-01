@@ -111,6 +111,10 @@ set -e
 
 GITLAB_URL="${gitlab_url}"
 GITLAB_TOKEN="${gitlab_token}"
+RUNNER_TOKEN_SECRET_ARN="${runner_token_secret_arn}"
+if [ -n "$RUNNER_TOKEN_SECRET_ARN" ]; then
+  GITLAB_TOKEN=$(aws secretsmanager get-secret-value --secret-id "$RUNNER_TOKEN_SECRET_ARN" --query SecretString --output text)
+fi
 RUNNER_TAGS="${runner_tags}"
 RUNNER_COUNT="${runner_count}"
 DOCKER_IMAGE="${runner_docker_image}"

@@ -37,7 +37,8 @@ jobs:
         run: |
           node --check \
             docs/js/catalog.js docs/js/diagram.js docs/js/generator.js \
-            docs/js/highlight.js docs/js/validator.js docs/js/zip.js docs/js/app.js
+            docs/js/highlight.js docs/js/validator.js docs/js/zip.js docs/js/app.js \
+            bin/selfhosted-devops.mjs
           node --test docs/js/generator.test.mjs
 
   deploy:

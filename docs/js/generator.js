@@ -1865,3 +1865,83 @@ ${deploySteps}
     { name: 'README.md', content: readme }
   ];
 }
+
+
+/**
+ * Parse a machine-readable stack-spec.json string or object back into a
+ * normalized Stack Builder configuration for bidirectional Web UI & CLI usage.
+ */
+export function parseStackSpec(specOrJson) {
+  let spec = specOrJson;
+  if (typeof specOrJson === 'string') {
+    try {
+      spec = JSON.parse(specOrJson);
+    } catch (err) {
+      throw new Error(`Invalid stack-spec JSON: ${err.message}`);
+    }
+  }
+  if (!spec || typeof spec !== 'object' || Array.isArray(spec)) {
+    throw new Error('Stack spec must be a JSON object.');
+  }
+  if (!spec.runner || typeof spec.runner.platform !== 'string' || !RUNNERS[spec.runner.platform]) {
+    throw new Error('Stack spec is missing a valid runner.platform (github-runner, gitlab-runner, or azure-devops-agent).');
+  }
+  if (!spec.deployment || typeof spec.deployment.target !== 'string' || !DEPLOYMENT_TARGETS[spec.deployment.target]) {
+    throw new Error('Stack spec is missing a valid deployment.target.');
+  }
+
+  const image = spec.image && typeof spec.image === 'object' ? spec.image : {};
+  const dep = spec.deployment;
+  const k8s = dep.kubernetes && typeof dep.kubernetes === 'object' ? dep.kubernetes : {};
+
+  // Infer fok666 profile & registry from baseReference/reference when source === 'fok666'
+  const baseRef = String(image.baseReference || image.reference || '');
+  const siblingProfiles = RUNNERS[spec.runner.platform].siblingRepo.profiles;
+  let fok666Profile = 'iac';
+  for (const p of [...siblingProfiles].sort((a, b) => b.length - a.length)) {
+    if (baseRef.endsWith(`-${p}`) || baseRef.endsWith(`:${p}`)) {
+      fok666Profile = p;
+      break;
+    }
+  }
+  const fok666Registry = baseRef.startsWith('ghcr.io/') ? 'ghcr' : (baseRef.includes('/') ? 'dockerhub' : 'ghcr');
+  const baseImage = BASE_IMAGES[baseRef] ? baseRef : 'ubuntu:24.04';
+
+  const refStr = String(image.reference || '');
+  const tagMatch = refStr.match(/:([^/:@]+)$/);
+  const imageTag = tagMatch ? tagMatch[1] : 'custom';
+
+  return normalizeConfig({
+    runner: spec.runner.platform,
+    imageSource: image.source || 'custom',
+    fok666Profile,
+    fok666Registry,
+    baseImage,
+    platforms: Array.isArray(image.platforms) ? image.platforms : ['linux/amd64'],
+    components: Array.isArray(image.components) ? image.components : [],
+    imageTag,
+    ephemeral: spec.runner.ephemeral !== undefined ? Boolean(spec.runner.ephemeral) : true,
+    nonRoot: spec.runner.nonRoot !== undefined ? Boolean(spec.runner.nonRoot) : true,
+    pinVersions: Boolean(image.pinVersions),
+    extraAptPackages: Array.isArray(image.extraAptPackages) ? image.extraAptPackages : [],
+    infra: {
+      deploymentTarget: dep.target,
+      cloud: dep.cloud,
+      region: dep.region,
+      tier: dep.tier,
+      projectName: dep.projectName,
+      scaleToZero: dep.scaleToZero,
+      useSpot: dep.useSpot,
+      privateNetwork: dep.privateNetwork,
+      distributedCache: dep.distributedCache ?? k8s.distributedCache,
+      centralizedLogging: dep.centralizedLogging,
+      runnerMonitoring: dep.runnerMonitoring ?? k8s.runnerMonitoring,
+      k8s: {
+        namespace: k8s.namespace,
+        containerMode: k8s.containerMode,
+        minReplicas: k8s.minReplicas,
+        maxReplicas: k8s.maxReplicas
+      }
+    }
+  });
+}

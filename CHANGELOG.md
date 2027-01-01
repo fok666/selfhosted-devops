@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Zero-dependency CLI (`bin/selfhosted-devops.mjs` / `package.json`) with `init`, `validate`, and `generate` subcommands for deterministic GitOps stack generation.
+- Bidirectional `stack-spec.json` import (`parseStackSpec` + **Import Spec** button in Stack Builder UI).
+- Optional **AWS Secrets Manager** (`runner_token_secret_arn`) and **Azure Key Vault** (`key_vault_secret_id`) boot-time token fetch with least-privilege IAM / Managed Identity access so runner tokens do not need to be passed in plaintext `user-data` / `cloud-init`.
 - Terraform-to-Stack Builder contract tests verifying every emitted `tfvars` key exists in the target root's `variables.tf`.
 - JSON syntax highlighting mode in Stack Builder (`docs/js/highlight.js`) for the AI Blueprint tab.
 - `disk_encryption_set_id` variable exposure across `azure/{github-runner,gitlab-runner,azure-devops-agent}` roots.

@@ -87,6 +87,21 @@ enable_imdsv2 = false  # Insecure - legacy compatibility only
 
 System-assigned managed identity enabled by default for secure Azure resource access.
 
+## Secrets Management (Boot-Time Fetch)
+
+Avoid embedding plaintext runner tokens in Terraform state, `user-data`, or `cloud-init` by storing tokens in your cloud secrets store and fetching them at boot:
+
+- **AWS Secrets Manager** (`aws/github-runner`, `aws/gitlab-runner`, `aws/azure-devops-agent`):
+  ```hcl
+  runner_token_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:ci/runner-token-AbCdEf"
+  ```
+  Terraform automatically attaches a least-privilege `secretsmanager:GetSecretValue` IAM policy scoped to that secret ARN.
+- **Azure Key Vault** (`azure/github-runner`, `azure/gitlab-runner`, `azure/azure-devops-agent`):
+  ```hcl
+  key_vault_secret_id = "https://my-ci-vault.vault.azure.net/secrets/runner-token"
+  ```
+  Grant the VMSS system-assigned Managed Identity the `Key Vault Secrets User` role on the secret.
+
 ## Encryption
 
 ### AWS

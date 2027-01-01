@@ -75,16 +75,16 @@ variable "user_data" {
 variable "runner_count_per_instance" {
   description = <<-EOT
     Number of runners per EC2 instance. Set to 0 for auto-detection based on vCPU count.
-    
+
     **Resource Allocation:**
     - 0 = Auto-detect (recommended): Uses number of vCPUs
     - 1 = Dedicated: One runner with full instance resources
     - 2+ = Shared: Multiple runners sharing instance resources
-    
+
     **Cost/Performance Tradeoff:**
     - Higher count = Better instance utilization = Lower cost per runner
     - Lower count = More resources per runner = Better performance
-    
+
     **Default:** 0 (auto-detect based on vCPU count)
   EOT
   type        = number
@@ -179,19 +179,19 @@ variable "egress_cidr_blocks" {
     - Downloading packages and dependencies
     - Connecting to CI/CD platforms (GitHub, GitLab, Azure DevOps)
     - Accessing public APIs and services
-    
+
     Security Considerations:
     ✓ RECOMMENDED for most CI/CD use cases (default)
     ⚠️ Restrict if you have strict egress filtering requirements
     ⚠️ Use VPC endpoints for AWS services to keep traffic in AWS network
     ⚠️ Consider using NAT Gateway logs for monitoring outbound traffic
-    
+
     To restrict egress (advanced):
     - Specify only required CIDR blocks (e.g., your private network ranges)
     - Use VPC endpoints for AWS services (S3, ECR, etc.)
     - Configure security groups for specific destination ports/protocols
     - May break CI/CD functionality if misconfigured
-    
+
     Default: ["0.0.0.0/0"] (allows all outbound - required for typical CI/CD)
   EOT
   type        = list(string)
@@ -202,12 +202,12 @@ variable "egress_from_port" {
   description = <<-EOT
     Starting port for outbound traffic - USE WITH UNDERSTANDING.
     Default 0 with protocol "-1" allows all ports, which is typically required for CI/CD.
-    
+
     Common port restrictions:
     - 443 only: HTTPS traffic only (may break some CI/CD operations)
     - 80,443: HTTP/HTTPS only
     - 0: All ports (default, required for typical CI/CD)
-    
+
     Note: When protocol is "-1" (all), this must be 0.
     Default: 0 (all ports)
   EOT
@@ -219,7 +219,7 @@ variable "egress_to_port" {
   description = <<-EOT
     Ending port for outbound traffic - USE WITH UNDERSTANDING.
     Default 0 with protocol "-1" allows all ports, which is typically required for CI/CD.
-    
+
     Note: When protocol is "-1" (all), this must be 0.
     Default: 0 (all ports)
   EOT
@@ -231,13 +231,13 @@ variable "egress_protocol" {
   description = <<-EOT
     Protocol for outbound traffic - USE WITH UNDERSTANDING.
     Default "-1" allows all protocols (TCP, UDP, ICMP, etc.), required for typical CI/CD.
-    
+
     Common values:
     - "-1": All protocols (default, required for typical CI/CD)
     - "tcp": TCP only (port 6)
     - "udp": UDP only (port 17)
     - "icmp": ICMP only (port 1)
-    
+
     Note: Use protocol numbers (6 for TCP, 17 for UDP) or "-1" for all.
     Default: "-1" (all protocols)
   EOT
@@ -290,4 +290,10 @@ variable "security_group_ids" {
   description = "Optional list of existing security group IDs to attach instead of creating a new security group inside the module"
   type        = list(string)
   default     = []
+}
+
+variable "runner_token_secret_arn" {
+  description = "Optional AWS Secrets Manager secret ARN containing the runner registration token (fetched at boot via IAM role instead of passing plaintext token in user-data)"
+  type        = string
+  default     = ""
 }

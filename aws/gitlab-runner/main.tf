@@ -26,12 +26,13 @@ locals {
   )))
 
   user_data = templatefile("${path.module}/user-data.sh", {
-    gitlab_url          = var.gitlab_url
-    gitlab_token        = var.gitlab_token
-    runner_tags         = var.runner_tags
-    runner_count        = var.runner_count_per_instance
-    docker_image        = var.docker_image
-    runner_docker_image = var.docker_image
+    gitlab_url              = var.gitlab_url
+    gitlab_token            = var.gitlab_token
+    runner_token_secret_arn = var.runner_token_secret_arn
+    runner_tags             = var.runner_tags
+    runner_count            = var.runner_count_per_instance
+    docker_image            = var.docker_image
+    runner_docker_image     = var.docker_image
 
     # Production Features - Distributed Caching
     enable_distributed_cache = var.enable_distributed_cache
@@ -95,8 +96,9 @@ module "gitlab_runner_asg" {
   egress_protocol             = var.egress_protocol
 
   # IAM permissions for production features
-  enable_cloudwatch_logs = var.enable_centralized_logging
-  cache_s3_bucket_name   = var.enable_distributed_cache ? var.cache_s3_bucket_name : ""
+  enable_cloudwatch_logs  = var.enable_centralized_logging
+  cache_s3_bucket_name    = var.enable_distributed_cache ? var.cache_s3_bucket_name : ""
+  runner_token_secret_arn = var.runner_token_secret_arn
 
   tags = var.tags
 }

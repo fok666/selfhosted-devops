@@ -18,9 +18,16 @@ variable "azp_url" {
 }
 
 variable "azp_token" {
-  description = "Azure DevOps Personal Access Token with Agent Pools (read, manage) scope"
+  description = "Azure DevOps Personal Access Token with Agent Pools (read, manage) scope (leave empty when using runner_token_secret_arn)"
   type        = string
+  default     = ""
   sensitive   = true
+}
+
+variable "runner_token_secret_arn" {
+  description = "Optional AWS Secrets Manager secret ARN for the Azure DevOps PAT (fetched at boot via IAM role instead of passing plaintext in user-data)"
+  type        = string
+  default     = ""
 }
 
 variable "azp_pool" {
@@ -66,10 +73,10 @@ variable "ssh_cidr_blocks" {
 variable "create_vpc" {
   description = <<-EOT
     Create a new VPC or use an existing one.
-    
+
     - true: Create new VPC (default)
     - false: Use existing VPC (specify existing_vpc_id)
-    
+
     Default: true
   EOT
   type        = bool
@@ -79,19 +86,19 @@ variable "create_vpc" {
 variable "enable_vpc_flow_logs" {
   description = <<-EOT
     Enable VPC Flow Logs for network traffic monitoring and security analysis.
-    
+
     Security Best Practice: ENABLED (default)
-    
+
     Benefits:
     - Monitor and troubleshoot connectivity issues
     - Detect anomalous traffic patterns
     - Investigate security incidents
     - Meet compliance requirements (PCI-DSS, HIPAA, etc.)
-    
+
     Cost Impact:
     - CloudWatch Logs storage: ~$0.50/GB/month
     - Typical CI/CD runner: ~1-5 GB/month = $0.50-$2.50/month
-    
+
     Default: true (security best practice, logs REJECT traffic only)
   EOT
   type        = bool
@@ -101,14 +108,14 @@ variable "enable_vpc_flow_logs" {
 variable "vpc_flow_logs_traffic_type" {
   description = <<-EOT
     Type of traffic to log in VPC Flow Logs.
-    
+
     Security Best Practice: "REJECT" (default) - logs only rejected traffic
-    
+
     Options:
     - "REJECT": Log only rejected traffic (RECOMMENDED - security-focused, lower cost)
     - "ACCEPT": Log only accepted traffic (troubleshooting)
     - "ALL": Log all traffic (comprehensive but higher cost)
-    
+
     Default: "REJECT" (security best practice, lower cost)
   EOT
   type        = string
@@ -123,14 +130,14 @@ variable "vpc_flow_logs_traffic_type" {
 variable "vpc_flow_logs_retention_days" {
   description = <<-EOT
     Number of days to retain VPC Flow Logs in CloudWatch.
-    
+
     Common values:
     - 7: One week (compliance minimum)
     - 30: One month (RECOMMENDED for most use cases)
     - 90: Three months (extended security analysis)
     - 365: One year (compliance requirements)
     - 0: Never expire (not recommended, unlimited cost growth)
-    
+
     Default: 30 days (balanced cost and security)
   EOT
   type        = number
@@ -145,10 +152,10 @@ variable "vpc_flow_logs_retention_days" {
 variable "create_subnets" {
   description = <<-EOT
     Create new Subnets or use existing ones.
-    
+
     - true: Create new subnets (default)
     - false: Use existing subnets (specify existing_subnet_ids)
-    
+
     Default: true
   EOT
   type        = bool
@@ -158,10 +165,10 @@ variable "create_subnets" {
 variable "create_internet_gateway" {
   description = <<-EOT
     Create a new Internet Gateway or use an existing one.
-    
+
     - true: Create new IGW (default)
     - false: Use existing IGW (specify existing_internet_gateway_id)
-    
+
     Default: true
   EOT
   type        = bool
@@ -171,10 +178,10 @@ variable "create_internet_gateway" {
 variable "create_route_table" {
   description = <<-EOT
     Create a new Route Table with routes or use existing one.
-    
+
     - true: Create new route table with internet route (default)
     - false: Use existing route table (must already be configured)
-    
+
     Default: true
   EOT
   type        = bool
@@ -184,10 +191,10 @@ variable "create_route_table" {
 variable "create_security_group" {
   description = <<-EOT
     Create a new Security Group or use an existing one.
-    
+
     - true: Create new security group (default)
     - false: Use existing security group (specify existing_security_group_id)
-    
+
     Default: true
   EOT
   type        = bool
@@ -215,13 +222,13 @@ variable "subnet_count" {
 variable "map_public_ip_on_launch" {
   description = <<-EOT
     Assign public IPs to instances launched in subnets.
-    
+
     ⚠️ Security Impact:
     - true: Public subnet + public IPs (increased attack surface)
     - false: Private subnet (requires NAT for internet access)
-    
+
     Default: false (secure by default, align with security-first principle)
-    
+
     Note: If false, you must configure NAT Gateway for outbound internet access.
   EOT
   type        = bool
@@ -272,7 +279,7 @@ variable "existing_security_group_id" {
 variable "additional_ingress_rules" {
   description = <<-EOT
     Additional ingress rules for the security group (only used when create_security_group = true).
-    
+
     Example:
     [
       {
@@ -298,7 +305,7 @@ variable "additional_egress_rules" {
   description = <<-EOT
     Additional egress rules for the security group (only used when create_security_group = true).
     Note: Default egress rule is automatically created.
-    
+
     Example:
     [
       {
@@ -394,11 +401,11 @@ variable "default_instances" {
 variable "enable_imdsv2" {
   description = <<-EOT
     Enable IMDSv2 (Instance Metadata Service version 2) - STRONGLY RECOMMENDED.
-    
+
     IMDSv2 adds session-oriented security to prevent unauthorized access to instance metadata,
     protecting against SSRF attacks and credential theft. Setting this to false increases
     security risk and should only be done for legacy application compatibility.
-    
+
     Security Impact:
     - true (default): Requires session tokens for metadata access (secure)
     - false: Allows open metadata access (vulnerable to SSRF attacks)
@@ -410,14 +417,14 @@ variable "enable_imdsv2" {
 variable "associate_public_ip_address" {
   description = <<-EOT
     Associate public IP addresses to instances - USE WITH CAUTION.
-    
+
     Public IPs expose instances directly to the internet and increase attack surface.
     Consider using NAT Gateway or VPC endpoints instead for outbound internet access.
-    
+
     Security Impact:
     - false (default): Instances only have private IPs (more secure)
     - true: Instances get public IPs (increased exposure to internet threats)
-    
+
     Note: Outbound internet access is required for CI/CD operations. If set to false,
     ensure you have NAT Gateway configured in your VPC.
   EOT
@@ -435,18 +442,18 @@ variable "egress_cidr_blocks" {
     - Pulling Docker images from public registries
     - Downloading packages and dependencies
     - Accessing public APIs and services
-    
+
     Security Considerations:
     ✓ RECOMMENDED for most CI/CD use cases (default)
     ⚠️ Restrict if you have strict egress filtering requirements
     ⚠️ Use VPC endpoints for AWS services to keep traffic in AWS network
     ⚠️ Consider using VPC Flow Logs for monitoring outbound traffic
-    
+
     To restrict egress (advanced):
     - Specify only required CIDR blocks (e.g., Azure DevOps IP ranges)
     - Use VPC endpoints for AWS services (S3, ECR, etc.)
     - May break Azure DevOps connectivity if misconfigured
-    
+
     Default: ["0.0.0.0/0"] (allows all outbound - required for typical CI/CD)
   EOT
   type        = list(string)
@@ -458,7 +465,7 @@ variable "egress_from_port" {
     Starting port for outbound traffic - USE WITH UNDERSTANDING.
     Default 0 with protocol "-1" allows all outbound traffic (required for DNS, apt, Docker pulls, and Azure DevOps).
     Restrict to specific ports if using VPC endpoints and private mirrors.
-    
+
     Note: When protocol is "-1" (all), this must be 0.
     Default: 0 (all ports)
   EOT
@@ -470,7 +477,7 @@ variable "egress_to_port" {
   description = <<-EOT
     Ending port for outbound traffic - USE WITH UNDERSTANDING.
     Default 0 with protocol "-1" allows all outbound traffic (required for DNS, apt, Docker pulls, and Azure DevOps).
-    
+
     Note: When protocol is "-1" (all), this must be 0.
     Default: 0 (all ports)
   EOT
@@ -482,13 +489,13 @@ variable "egress_protocol" {
   description = <<-EOT
     Protocol for outbound traffic - USE WITH UNDERSTANDING.
     Default "-1" allows all protocols (TCP/UDP for HTTPS, HTTP, and DNS).
-    
+
     Common values:
     - "-1": All protocols (default, required for DNS + HTTP/HTTPS CI/CD traffic)
     - "tcp": TCP only (port 6)
     - "udp": UDP only (port 17)
     - "icmp": ICMP only (port 1)
-    
+
     Note: Use protocol numbers (6 for TCP, 17 for UDP) or "-1" for all.
     Default: "-1" (all protocols)
   EOT
@@ -514,18 +521,18 @@ variable "tags" {
 variable "enable_distributed_cache" {
   description = <<-EOT
     Enable distributed cache sharing across agents using Amazon S3.
-    
+
     **Benefits:**
     - ✓ Faster build times (cache dependencies, build artifacts)
     - ✓ Reduced bandwidth usage
     - ✓ Shared cache across all agents
-    
+
     **Cost Impact:**
     - S3 storage: ~$0.023/GB/month (Standard)
     - GET requests: $0.0004/1000 requests
     - PUT requests: $0.005/1000 requests
     - **Estimated:** $2-5/month for typical usage (100GB storage)
-    
+
     **Default:** false (disabled)
     **Requires:** cache_s3_bucket_name, cache_s3_region
   EOT
@@ -536,14 +543,14 @@ variable "enable_distributed_cache" {
 variable "cache_s3_bucket_name" {
   description = <<-EOT
     S3 bucket name for distributed cache storage.
-    
+
     **Requirements:**
     - Must be globally unique across all AWS accounts
     - 3-63 characters, lowercase letters, numbers, hyphens
     - Cannot start or end with hyphen
-    
+
     **Example:** "mycompany-azdevops-cache-us-east-1"
-    
+
     **Required when:** enable_distributed_cache = true
   EOT
   type        = string
@@ -553,12 +560,12 @@ variable "cache_s3_bucket_name" {
 variable "cache_s3_region" {
   description = <<-EOT
     AWS region for the S3 cache bucket.
-    
+
     **Recommendation:** Use the same region as your agents for:
     - ✓ Lowest latency
     - ✓ No data transfer costs between regions
     - ✓ Better performance
-    
+
     **Default:** Same as aws_region
     **Required when:** enable_distributed_cache = true
   EOT
@@ -569,12 +576,12 @@ variable "cache_s3_region" {
 variable "cache_s3_prefix" {
   description = <<-EOT
     S3 key prefix for cache objects (folder path).
-    
+
     **Use Cases:**
     - Share bucket across multiple projects: "project-a/cache/"
     - Environment separation: "prod/cache/" vs "dev/cache/"
     - Team isolation: "team-backend/cache/"
-    
+
     **Default:** "cache/" (all agents share same cache)
   EOT
   type        = string
@@ -584,13 +591,13 @@ variable "cache_s3_prefix" {
 variable "cache_shared" {
   description = <<-EOT
     Enable cache sharing across all agents.
-    
+
     **Options:**
     - true: All agents share the same cache (recommended for teams)
     - false: Each agent has its own isolated cache
-    
+
     **Recommendation:** true (faster builds, better cache hit rate)
-    
+
     **Default:** true
   EOT
   type        = bool
@@ -601,25 +608,25 @@ variable "cache_shared" {
 variable "enable_centralized_logging" {
   description = <<-EOT
     Enable centralized logging using Amazon CloudWatch Logs.
-    
+
     **Benefits:**
     - ✓ Centralized log aggregation and search
     - ✓ Long-term log retention
     - ✓ Real-time log streaming
     - ✓ Integration with CloudWatch Insights for log analysis
-    
+
     **Cost Impact:**
     - Ingestion: $0.50/GB
     - Storage: $0.03/GB/month
     - Queries: Included (up to reasonable limits)
     - **Estimated:** $2-10/month for typical usage (5-20GB/month)
-    
+
     **What's Logged:**
     - Agent registration logs
     - Build execution logs
     - Docker container logs
     - System logs (syslog)
-    
+
     **Default:** false (disabled)
     **Requires:** cloudwatch_log_group_name
   EOT
@@ -630,16 +637,16 @@ variable "enable_centralized_logging" {
 variable "cloudwatch_log_group_name" {
   description = <<-EOT
     CloudWatch Logs group name for centralized logging.
-    
+
     **Naming Convention:**
     - /aws/azdevops/agents/{environment}
     - /azdevops-agents/production
     - /agents/azdevops/{team-name}
-    
+
     **Example:** "/aws/azdevops/agents/production"
-    
+
     **Note:** Log group will be created automatically if it doesn't exist
-    
+
     **Required when:** enable_centralized_logging = true
   EOT
   type        = string
@@ -649,18 +656,18 @@ variable "cloudwatch_log_group_name" {
 variable "cloudwatch_log_retention_days" {
   description = <<-EOT
     Number of days to retain logs in CloudWatch.
-    
+
     **Common Values:**
     - 7: Development/testing (cost-optimized)
     - 30: Standard production workloads
     - 90: Compliance requirements
     - 365: Long-term audit requirements
     - 0: Never expire (not recommended - unbounded costs)
-    
+
     **Cost Impact:**
     - Storage cost scales linearly with retention period
     - Example: 7 days = $0.21/GB total, 30 days = $0.90/GB total
-    
+
     **Default:** 7 days
   EOT
   type        = number
@@ -678,12 +685,12 @@ variable "cloudwatch_log_retention_days" {
 variable "cloudwatch_agent_config" {
   description = <<-EOT
     Custom CloudWatch agent configuration (JSON).
-    
+
     **Use Cases:**
     - Custom log collection paths
     - Specific log parsing rules
     - Advanced metric collection
-    
+
     **Default:** null (uses standard configuration)
     **Reference:** https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Agent-Configuration-File-Details.html
   EOT
@@ -695,13 +702,13 @@ variable "cloudwatch_agent_config" {
 variable "enable_agent_monitoring" {
   description = <<-EOT
     Enable Prometheus metrics endpoint for agent monitoring.
-    
+
     **Benefits:**
     - ✓ Real-time agent health monitoring
     - ✓ Resource usage metrics (CPU, memory, disk)
     - ✓ Build queue and execution metrics
     - ✓ Integration with Prometheus/Grafana
-    
+
     **Metrics Exposed:**
     - agent_status (online/offline)
     - agent_cpu_usage_percent
@@ -710,14 +717,14 @@ variable "enable_agent_monitoring" {
     - agent_build_duration_seconds
     - agent_build_success_total
     - agent_build_failure_total
-    
+
     **Cost Impact:**
     - Free (requires external Prometheus server to scrape metrics)
-    
+
     **Security:**
     - Metrics endpoint is exposed on internal network only
     - No authentication required (internal network trust)
-    
+
     **Default:** false (disabled)
     **Requires:** metrics_port
   EOT
@@ -728,14 +735,14 @@ variable "enable_agent_monitoring" {
 variable "metrics_port" {
   description = <<-EOT
     Port for Prometheus metrics endpoint.
-    
+
     **Common Values:**
     - 9090: Prometheus default
     - 9100: Node Exporter default
     - 9091: Pushgateway default
-    
+
     **Note:** Port is only accessible within the VPC (not exposed publicly)
-    
+
     **Default:** 9090
     **Required when:** enable_agent_monitoring = true
   EOT
