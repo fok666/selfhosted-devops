@@ -496,7 +496,7 @@ function renderImageSources() {
     const imgInfo = resolveImageReference(state);
     $('fok666-source-note').innerHTML = imgInfo.needsBuild
       ? `Extending prebuilt <code>${escapeHtml(imgInfo.baseRef)}</code> with your extra selected components.`
-      : `Ready to deploy <code>${escapeHtml(imgInfo.baseRef)}</code> directly — no Docker build needed!`;
+      : `Ready to deploy <code>${escapeHtml(imgInfo.baseRef)}</code> directly - no Docker build needed!`;
   }
 
   if (state.imageSource === 'vendor') {
@@ -921,7 +921,7 @@ function renderOutputs() {
     const imgInfo = resolveImageReference(cfg);
     $('fok666-source-note').innerHTML = imgInfo.needsBuild
       ? `Extending prebuilt <code>${escapeHtml(imgInfo.baseRef)}</code> with your extra selected components.`
-      : `Ready to deploy <code>${escapeHtml(imgInfo.baseRef)}</code> directly — no Docker build needed!`;
+      : `Ready to deploy <code>${escapeHtml(imgInfo.baseRef)}</code> directly - no Docker build needed!`;
   }
 
   // Stats bar
@@ -1032,7 +1032,7 @@ async function copyText(text, label = 'Copied to clipboard') {
     await navigator.clipboard.writeText(text);
     showToast(label);
   } catch {
-    showToast('Clipboard blocked by browser — select and copy manually.');
+    showToast('Clipboard blocked by browser - select and copy manually.');
   }
 }
 

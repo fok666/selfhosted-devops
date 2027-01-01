@@ -1,4 +1,4 @@
-# Azure DevOps Self-Hosted Agent — KEDA ScaledJob (Dynamic Scale-to-Zero)
+# Azure DevOps Self-Hosted Agent - KEDA ScaledJob (Dynamic Scale-to-Zero)
 # Requires KEDA (https://keda.sh/docs/latest/scalers/azure-pipelines/)
 # Pre-create secret `azdo-agent-secret` with keys `AZP_URL` and `AZP_TOKEN`.
 

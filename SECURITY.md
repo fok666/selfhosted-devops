@@ -1,4 +1,8 @@
-# Security Configuration
+# Security Policy & Configuration
+
+## Reporting a Vulnerability
+
+Do **not** open a public GitHub issue for security vulnerabilities. Report them privately through [GitHub Security Advisories](https://github.com/fok666/selfhosted-devops/security/advisories/new) with reproduction steps, affected files or modules, and potential impact.
 
 ## Default Security Posture
 
@@ -6,10 +10,10 @@ All implementations follow secure-by-default principles:
 
 | Feature | AWS | Azure | Default |
 |---------|-----|-------|---------|
-| SSH Access | ❌ | ❌ | Disabled |
-| Public IP | ❌ | ✅* | Disabled (AWS) |
-| Disk Encryption | ✅ | ✅ | Enabled |
-| IMDSv2 | ✅ | N/A | Required |
+| SSH Access | Disabled | Disabled | Disabled |
+| Public IP | Disabled | Required* | Disabled (AWS) |
+| Disk Encryption | Enabled | Enabled | Enabled |
+| IMDSv2 | Required | N/A | Required |
 | IAM/Identity | Least privilege | Managed Identity | Enabled |
 | Network | Private subnets | VNet + NSG | Isolated |
 

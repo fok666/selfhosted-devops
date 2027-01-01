@@ -4,36 +4,18 @@ This guide explains the production-ready features available for self-hosted runn
 
 ## Overview
 
-Production features are **optional** but **highly recommended** for production deployments. They provide:
+Optional production features (all disabled by default):
 
-- ⚡ **Faster builds** through distributed caching
-- 🔍 **Better troubleshooting** with centralized logging
-- 📊 **Operational visibility** through metrics and monitoring
-- 🎯 **More responsive scaling** with webhook-based triggers
-
-All features are disabled by default for backward compatibility, but enabling them significantly improves the production experience.
+- **Distributed caching**: Share dependencies across ephemeral runners via Azure Blob Storage or AWS S3.
+- **Centralized logging**: Ship runner logs to Azure Log Analytics or AWS CloudWatch before ephemeral instances terminate.
+- **Runner monitoring**: Expose Prometheus metrics on port `9252`.
+- **Webhook-based scaling**: Scale GitHub Actions runners directly on `workflow_job` events instead of waiting for CPU thresholds.
 
 ---
 
-## 🗄️ Distributed Caching
+## Distributed Caching
 
-### What It Does
-
-Shares cached dependencies (npm packages, Maven artifacts, Docker layers, etc.) between ephemeral runners using cloud storage.
-
-### Why You Need It
-
-Without distributed caching:
-- ❌ Every runner downloads dependencies from scratch
-- ❌ Builds are 2-5x slower
-- ❌ Higher bandwidth costs
-- ❌ More load on package registries
-
-With distributed caching:
-- ✅ Dependencies cached in cloud storage
-- ✅ 2-5x faster builds
-- ✅ Reduced bandwidth costs
-- ✅ Essential for ephemeral runners
+Shares cached dependencies (npm packages, Maven artifacts, Docker layers) between ephemeral runners using cloud object storage, reducing build times (typically 2-5x faster) and package registry egress.
 
 ### Configuration
 
@@ -123,26 +105,9 @@ Plus data transfer costs (first 100GB free on Azure, first 1GB free on AWS)
 
 ---
 
-## 📊 Centralized Logging
+## Centralized Logging
 
-### What It Does
-
-Forwards runner logs to Azure Log Analytics or AWS CloudWatch for centralized aggregation, search, and retention.
-
-### Why You Need It
-
-Without centralized logging:
-- ❌ Logs lost when ephemeral runners terminate
-- ❌ No historical data for troubleshooting
-- ❌ Difficult to correlate issues across runners
-- ❌ No compliance-ready log retention
-
-With centralized logging:
-- ✅ All logs preserved after runner termination
-- ✅ Advanced search and filtering
-- ✅ Long-term retention for compliance
-- ✅ Alerting on log patterns
-- ✅ Correlation across runners and jobs
+Forwards runner logs to Azure Log Analytics or AWS CloudWatch so logs remain searchable and auditable after ephemeral instances terminate.
 
 ### Configuration
 
@@ -283,26 +248,9 @@ Typical daily log volume per runner:
 
 ---
 
-## 📈 Runner Monitoring
+## Runner Monitoring
 
-### What It Does
-
-Exposes Prometheus-compatible metrics endpoint for monitoring runner health, performance, and job execution.
-
-### Why You Need It
-
-Without monitoring:
-- ❌ No visibility into runner performance
-- ❌ Cannot detect capacity issues proactively
-- ❌ Difficult to optimize runner configuration
-- ❌ No alerting on runner failures
-
-With monitoring:
-- ✅ Real-time runner health metrics
-- ✅ Track job duration and success rate
-- ✅ Monitor autoscaling behavior
-- ✅ Proactive alerting
-- ✅ Capacity planning insights
+Exposes a Prometheus-compatible metrics endpoint for tracking runner health, job duration, queue depth, and error rates.
 
 ### Configuration
 
@@ -489,25 +437,9 @@ groups:
 
 ---
 
-## ⚡ Webhook-Based Scaling (GitHub Actions)
+## Webhook-Based Scaling (GitHub Actions)
 
-### What It Does
-
-Scales runners immediately in response to GitHub workflow job events instead of reactive CPU-based scaling.
-
-### Why You Need It
-
-Without webhook scaling (CPU-based only):
-- ❌ 5-10 minute delay for runners to spin up
-- ❌ Jobs wait in queue during scale-up
-- ❌ Inefficient resource utilization
-- ❌ Cannot scale to zero reliably
-
-With webhook scaling:
-- ✅ Instant response to job queue (< 1 minute)
-- ✅ Scale up before jobs even start
-- ✅ More efficient resource utilization
-- ✅ Reliable scale-to-zero
+Scales runners directly in response to GitHub `workflow_job` webhook events, cutting scale-out latency from 5-10 minutes (CPU-based) to under 1 minute and enabling reliable scale-to-zero.
 
 ### How It Works
 
@@ -534,7 +466,7 @@ webhook_port           = 8080
 #### 1. Deploy Infrastructure with Webhook Support
 
 ```bash
-cd github-runner/azure  # or aws
+cd azure/github-runner  # or aws/github-runner
 
 # Add to terraform.tfvars
 cat >> terraform.tfvars << EOF
@@ -863,6 +795,4 @@ For implementation details, see the updated production examples:
 - `examples/production/aws-github.tfvars`
 - `examples/production/azure-azdo.tfvars`
 
-For questions or issues, please see:
-- [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
-- [GitHub Issues](https://github.com/fok666/selfhosted-devops/issues)
+For questions or issues, see [QUICKSTART.md](QUICKSTART.md#troubleshooting) or open an issue on [GitHub Issues](https://github.com/fok666/selfhosted-devops/issues).

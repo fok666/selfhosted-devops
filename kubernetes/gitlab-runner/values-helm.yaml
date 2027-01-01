@@ -1,4 +1,4 @@
-# GitLab Runner Official Helm Chart — Kubernetes Executor (Dynamic 0..N Job Pods)
+# GitLab Runner Official Helm Chart - Kubernetes Executor (Dynamic 0..N Job Pods)
 # Chart: gitlab/gitlab-runner (https://charts.gitlab.io)
 # Docs:  https://docs.gitlab.com/runner/install/kubernetes.html
 

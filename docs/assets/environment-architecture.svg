@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 800" width="1160" height="800" role="img" aria-label="Self-Hosted DevOps — Environment Reference Architecture">
-  <title>Self-Hosted DevOps — Environment Reference Architecture</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 800" width="1160" height="800" role="img" aria-label="Self-Hosted DevOps - Environment Reference Architecture">
+  <title>Self-Hosted DevOps - Environment Reference Architecture</title>
   <desc>Isometric Multi-Cloud &amp; Kubernetes Runner Platform  ·  Zero Inbound Exposure  ·  Scale-to-Zero  ·  Ephemeral Execution</desc>
   <defs>
     <marker id="iso-arrow-main" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
@@ -18,7 +18,7 @@
 
   <!-- Top Header Banner -->
   <path d="M 8 0.5 H 1152 A 7.5 7.5 0 0 1 1159.5 8 V 52 H 0.5 V 8 A 7.5 7.5 0 0 1 8 0.5 Z" fill="#162432"/>
-  <text x="20" y="24" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#ffffff">Self-Hosted DevOps — Environment Reference Architecture</text>
+  <text x="20" y="24" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#ffffff">Self-Hosted DevOps - Environment Reference Architecture</text>
   <text x="20" y="42" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.8" fill="#cbd5e1">Isometric Multi-Cloud &amp; Kubernetes Runner Platform  ·  Zero Inbound Exposure  ·  Scale-to-Zero  ·  Ephemeral Execution</text>
   <g>
   <rect x="1051" y="15" width="81" height="22" rx="4" fill="#24374a" stroke="#475569" stroke-width="1"/>
@@ -177,7 +177,7 @@
   <text x="732" y="602" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.8" font-weight="700" fill="#f8fafc">Metadata &amp; Hardening</text>
   <text x="732" y="614" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="8" fill="#cbd5e1">IMDSv2 · Pod Security</text>
 
-  <!-- TIER 1: LAYER 2 — RUNNER EXECUTION & RUNTIME (Floating 3D Isometric Deck) -->
+  <!-- TIER 1: LAYER 2 - RUNNER EXECUTION & RUNTIME (Floating 3D Isometric Deck) -->
   <g><polygon points="580,394 872,484 580,574 288,484" fill="rgba(15, 23, 42, 0.10)"/><polygon points="288,452 580,542 580,560 288,470" fill="#c7d2fe" stroke="#4338ca" stroke-width="1.4" stroke-linejoin="round"/><polygon points="580,542 872,452 872,470 580,560" fill="#818cf8" stroke="#4338ca" stroke-width="1.4" stroke-linejoin="round"/><polygon points="580,362 872,452 580,542 288,452" fill="#eef2ff" stroke="#4338ca" stroke-width="1.4" stroke-linejoin="round"/><line x1="361.0" y1="429.5" x2="653.0" y2="519.5" stroke="rgba(148, 163, 184, 0.16)" stroke-width="0.75"/><line x1="799.0" y1="429.5" x2="507.0" y2="519.5" stroke="rgba(148, 163, 184, 0.16)" stroke-width="0.75"/><line x1="434.0" y1="407.0" x2="726.0" y2="497.0" stroke="rgba(148, 163, 184, 0.16)" stroke-width="0.75"/><line x1="726.0" y1="407.0" x2="434.0" y2="497.0" stroke="rgba(148, 163, 184, 0.16)" stroke-width="0.75"/><line x1="507.0" y1="384.5" x2="799.0" y2="474.5" stroke="rgba(148, 163, 184, 0.16)" stroke-width="0.75"/><line x1="653.0" y1="384.5" x2="361.0" y2="474.5" stroke="rgba(148, 163, 184, 0.16)" stroke-width="0.75"/></g>
   <!-- Inner Network & Isolation Perimeter Diamond on Layer 2 -->
   <polygon points="580,370 854,452 580,534 306,452" fill="none" stroke="#1d4ed8" stroke-width="1.3" stroke-dasharray="5 3" stroke-linejoin="round"/>
@@ -219,7 +219,7 @@
   <text x="557.5" y="512.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="8.4" font-weight="700" fill="#1d4ed8">NETWORK PERIMETER (PRIVATE VPC / VNET / K8S NS)</text>
 </g>
 
-  <!-- TIER 2: LAYER 1 — ORCHESTRATION, AUTOSCALING & EGRESS EDGE (Floating 3D Deck) -->
+  <!-- TIER 2: LAYER 1 - ORCHESTRATION, AUTOSCALING & EGRESS EDGE (Floating 3D Deck) -->
   <g><polygon points="580,224 856,308 580,392 304,308" fill="rgba(15, 23, 42, 0.10)"/><polygon points="304,278 580,362 580,378 304,294" fill="#bae6fd" stroke="#0284c7" stroke-width="1.4" stroke-linejoin="round"/><polygon points="580,362 856,278 856,294 580,378" fill="#38bdf8" stroke="#0284c7" stroke-width="1.4" stroke-linejoin="round"/><polygon points="580,194 856,278 580,362 304,278" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.4" stroke-linejoin="round"/><line x1="373.0" y1="257.0" x2="649.0" y2="341.0" stroke="rgba(148, 163, 184, 0.16)" stroke-width="0.75"/><line x1="787.0" y1="257.0" x2="511.0" y2="341.0" stroke="rgba(148, 163, 184, 0.16)" stroke-width="0.75"/><line x1="442.0" y1="236.0" x2="718.0" y2="320.0" stroke="rgba(148, 163, 184, 0.16)" stroke-width="0.75"/><line x1="718.0" y1="236.0" x2="442.0" y2="320.0" stroke="rgba(148, 163, 184, 0.16)" stroke-width="0.75"/><line x1="511.0" y1="215.0" x2="787.0" y2="299.0" stroke="rgba(148, 163, 184, 0.16)" stroke-width="0.75"/><line x1="649.0" y1="215.0" x2="373.0" y2="299.0" stroke="rgba(148, 163, 184, 0.16)" stroke-width="0.75"/></g>
   <g>
   <rect x="236" y="186" width="249" height="20" rx="4" fill="#0369a1"/>

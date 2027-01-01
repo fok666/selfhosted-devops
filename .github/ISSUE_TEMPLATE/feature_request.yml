@@ -1,0 +1,40 @@
+name: Feature Request
+description: Suggest a new deployment target, Terraform option, Stack Builder capability, or doc improvement.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Target Area
+      options:
+        - AWS Terraform (ASG / EC2 / EKS)
+        - Azure Terraform (VMSS / AKS)
+        - Kubernetes Manifests (ARC / Helm / KEDA)
+        - Single-Host (Docker Compose / systemd)
+        - Interactive Stack Builder (docs/)
+        - Documentation / Examples
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: What problem are you trying to solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the behavior, variables, or UI options you would like to see.
+    validations:
+      required: true
+
+  - type: textarea
+    id: considerations
+    attributes:
+      label: Security, Cost, or Multi-Cloud Considerations
+      description: Optional notes on default security posture, cost impact, or AWS/Azure parity.

@@ -28,7 +28,7 @@ jobs:
         run: |
           echo "Checking for required documentation files..."
 
-          required_files="README.md QUICKSTART.md TESTING_GUIDE.md SECURITY.md ARCHITECTURE.md"
+          required_files="README.md CONTRIBUTING.md QUICKSTART.md TESTING_GUIDE.md SECURITY.md ARCHITECTURE.md"
           missing_files=""
 
           for file in $required_files; do

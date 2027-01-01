@@ -2,13 +2,7 @@
 
 ## Overview
 
-This project uses **Terraform's native testing framework** (available since Terraform 1.6) for validating infrastructure configurations without requiring expensive cloud resources or third-party mocking services like LocalStack. This approach is:
-
-- ✅ **Free**: No cost for test execution
-- ✅ **Fast**: Tests run in seconds using `terraform plan`
-- ✅ **Cloud-agnostic**: Works for both AWS and Azure
-- ✅ **Built-in**: No additional tools or services required
-- ✅ **Comprehensive**: Validates configurations, security, cost optimization, and compliance
+This project uses **Terraform's native testing framework** (Terraform 1.6+) to validate modules and configurations using `terraform plan` with mock providers, requiring no cloud credentials or billable resources.
 
 ## Test Structure
 
@@ -327,36 +321,7 @@ run "validate_min_less_than_max" {
 
 ### GitHub Actions Workflow
 
-Tests run automatically on every push and pull request:
-
-```yaml
-jobs:
-  terraform-test:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        test-dir:
-          - modules/aws-asg
-          - modules/azure-vmss
-          - aws/gitlab-runner
-          - azure/gitlab-runner
-    
-    steps:
-      - uses: actions/checkout@v4
-      
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: ~1.9.0
-      
-      - name: Terraform Init
-        run: terraform init -backend=false
-        working-directory: ${{ matrix.test-dir }}
-      
-      - name: Run Tests
-        run: terraform test -verbose
-        working-directory: ${{ matrix.test-dir }}
-```
+Tests run automatically on every push and pull request in [`.github/workflows/terraform-validation.yml`](../.github/workflows/terraform-validation.yml). You can run the same suite locally with `./scripts/run-tests.sh`.
 
 ### Pre-Commit Hook
 
@@ -450,18 +415,23 @@ echo "✅ All tests passed"
 
 ### Current Test Coverage
 
-| Component | Unit Tests | Integration Tests | Coverage |
-|-----------|------------|-------------------|----------|
-| AWS ASG Module | ✅ 4 tests | N/A | 90% |
-| Azure VMSS Module | ✅ 5 tests | N/A | 90% |
-| AWS GitLab Runner | N/A | ✅ 2 tests | 85% |
-| Azure GitLab Runner | N/A | ✅ 4 tests | 85% |
-| AWS GitHub Runner | ⚠️ Pending | ⚠️ Pending | 0% |
-| Azure GitHub Runner | ⚠️ Pending | ⚠️ Pending | 0% |
-| AWS Azure DevOps Agent | ⚠️ Pending | ⚠️ Pending | 0% |
-| Azure Azure DevOps Agent | ⚠️ Pending | ⚠️ Pending | 0% |
+All modules and cloud targets include native Terraform tests (`.tftest.hcl`) using mock providers:
 
-**✅ All GitLab Runner tests passing** - Complete test coverage for both AWS and Azure implementations with mock providers for fast, free validation.
+| Component | Test File |
+| --- | --- |
+| AWS ASG Module | `modules/aws-asg/tests/basic.tftest.hcl` |
+| Azure VMSS Module | `modules/azure-vmss/tests/basic.tftest.hcl` |
+| AWS GitLab Runner | `aws/gitlab-runner/tests/integration.tftest.hcl` |
+| AWS GitHub Runner | `aws/github-runner/tests/integration.tftest.hcl` |
+| AWS Azure DevOps Agent | `aws/azure-devops-agent/tests/integration.tftest.hcl` |
+| AWS EC2 Single Host | `aws/ec2-single/tests/integration.tftest.hcl` |
+| AWS EKS | `aws/eks/tests/integration.tftest.hcl` |
+| Azure GitLab Runner | `azure/gitlab-runner/tests/integration.tftest.hcl` |
+| Azure GitHub Runner | `azure/github-runner/tests/integration.tftest.hcl` |
+| Azure DevOps Agent | `azure/azure-devops-agent/tests/integration.tftest.hcl` |
+| Azure AKS | `azure/aks/tests/integration.tftest.hcl` |
+
+Run all suites with `./scripts/run-tests.sh`.
 
 ## Troubleshooting
 
@@ -637,23 +607,6 @@ run "test_with_mock_network" {
 }
 ```
 
-## Recent Improvements
-
-**January 2026**: Completed comprehensive test fixes for all GitLab Runner implementations:
-- ✅ Fixed Azure VMSS module tests (5/5 passing) with mock provider support
-- ✅ Fixed AWS GitLab Runner integration tests (2/2 passing) 
-- ✅ Fixed Azure GitLab Runner integration tests (4/4 passing)
-- ✅ All tests now use mock providers for zero-cost, fast validation
-- ✅ Simplified test assertions to focus on configuration validation
-- ✅ All 26 CI/CD checks passing
-
-## Next Steps
-
-1. **Expand Coverage**: Add tests for GitHub Runner and Azure DevOps Agent configurations (follow GitLab Runner patterns)
-2. **E2E Testing**: Consider adding end-to-end tests with real cloud resources (optional)
-3. **Performance Tests**: Add tests for runner performance and scaling behavior
-4. **Chaos Testing**: Test failure scenarios (spot termination, network issues)
-
 ## Resources
 
 - [Terraform Test Documentation](https://developer.hashicorp.com/terraform/language/tests)
@@ -661,7 +614,3 @@ run "test_with_mock_network" {
 - [GitHub Actions Workflow](../.github/workflows/terraform-validation.yml) - CI/CD setup
 - [AWS Provider Testing](https://registry.terraform.io/providers/hashicorp/aws/latest/docs)
 - [Azure Provider Testing](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs)
-
----
-
-**Remember**: Tests are code too. Keep them maintainable, readable, and focused. Good tests give you confidence to make changes quickly and safely.

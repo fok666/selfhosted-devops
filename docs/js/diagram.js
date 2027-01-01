@@ -630,7 +630,7 @@ export function generateArchitectureSvg(inputConfig, options = {}) {
   const targetMeta = DEPLOYMENT_TARGETS[cfg.infra.deploymentTarget];
   const baseLabel = BASE_IMAGES[cfg.baseImage]?.id || cfg.baseImage;
 
-  const title = `Self-Hosted DevOps Environment Architecture — ${spec.runnerMeta.shortName} on ${targetMeta.name}`;
+  const title = `Self-Hosted DevOps Environment Architecture - ${spec.runnerMeta.shortName} on ${targetMeta.name}`;
   const subtitle = `Image: ${truncate(spec.imgInfo.ref, 56)}  ·  Arch: ${cfg.platforms.join(', ')}  ·  ${cfg.nonRoot ? 'Non-Root' : 'Root'} / ${cfg.ephemeral ? 'Ephemeral' : 'Persistent'}`;
 
   return renderIsometricDiagramSvg({
@@ -692,7 +692,7 @@ export function generateReferenceArchitectureSvg(options = {}) {
 
   return renderIsometricDiagramSvg({
     t,
-    title: 'Self-Hosted DevOps — Environment Reference Architecture',
+    title: 'Self-Hosted DevOps - Environment Reference Architecture',
     subtitle: 'Isometric Multi-Cloud & Kubernetes Runner Platform  ·  Zero Inbound Exposure  ·  Scale-to-Zero  ·  Ephemeral Execution',
     headerBadges: ['GH / GL / AZDO', 'AWS · AZURE · K8S · DOCKER', 'ZERO-TRUST'],
     ciBox: {
@@ -945,7 +945,7 @@ function renderIsometricDiagramSvg(d) {
   ${renderTabHeader(236, 540, 'BASE · INFRASTRUCTURE FOUNDATION', t.baseTagBg, t.baseTagText)}
   ${basePillarsSvg}
 
-  <!-- TIER 1: LAYER 2 — RUNNER EXECUTION & RUNTIME (Floating 3D Isometric Deck) -->
+  <!-- TIER 1: LAYER 2 - RUNNER EXECUTION & RUNTIME (Floating 3D Isometric Deck) -->
   ${isoSlab({
     cx,
     cy: 452,
@@ -985,7 +985,7 @@ function renderIsometricDiagramSvg(d) {
   <!-- Network Perimeter Callout Pill on Front-Bottom of Layer 2 -->
   ${renderBadge(428, 500, d.netTitle, t.plaqueBg, t.netBorder, t.arrowMain, 8.4)}
 
-  <!-- TIER 2: LAYER 1 — ORCHESTRATION, AUTOSCALING & EGRESS EDGE (Floating 3D Deck) -->
+  <!-- TIER 2: LAYER 1 - ORCHESTRATION, AUTOSCALING & EGRESS EDGE (Floating 3D Deck) -->
   ${isoSlab({
     cx,
     cy: 278,

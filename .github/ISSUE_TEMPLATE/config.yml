@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: GitHub Discussions
+    url: https://github.com/fok666/selfhosted-devops/discussions
+    about: Ask questions, share setups, or discuss architecture ideas.
+  - name: Interactive Stack Builder
+    url: https://fok666.github.io/selfhosted-devops/
+    about: Generate runner Dockerfiles, Terraform tfvars, and Kubernetes manifests in your browser.
+  - name: Report a Security Vulnerability
+    url: https://github.com/fok666/selfhosted-devops/security/advisories/new
+    about: Privately report a security issue instead of opening a public issue.

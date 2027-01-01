@@ -12,7 +12,7 @@ Production-ready, scale-to-zero Kubernetes deployments for **GitHub Actions**, *
 
 ## Quick Rollout
 
-### 1. GitHub Actions (ARC — Scale-to-Zero)
+### 1. GitHub Actions (ARC, Scale-to-Zero)
 
 ```bash
 # Install ARC controller once per cluster
@@ -33,7 +33,7 @@ helm upgrade --install prod-github-runner \
   oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set
 ```
 
-### 2. GitLab Runner (Official Helm Chart — Kubernetes Executor)
+### 2. GitLab Runner (Official Helm Chart, Kubernetes Executor)
 
 ```bash
 helm repo add gitlab https://charts.gitlab.io && helm repo update
@@ -49,7 +49,7 @@ helm upgrade --install prod-gitlab-runner gitlab/gitlab-runner \
   -f kubernetes/gitlab-runner/values-helm.yaml
 ```
 
-### 3. Azure DevOps Agent (KEDA `ScaledJob` — Scale-to-Zero)
+### 3. Azure DevOps Agent (KEDA `ScaledJob`, Scale-to-Zero)
 
 ```bash
 # Install KEDA once per cluster
