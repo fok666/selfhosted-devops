@@ -30,6 +30,7 @@ export function validateConfig(inputConfig) {
       remediation: 'Use valid Debian/Ubuntu package names (lowercase alphanumeric, +, ., -) separated by spaces.',
       fixAction: 'clearInvalidApt',
       fixLabel: 'Remove invalid tokens',
+      controlTarget: { step: 'Step 5', label: 'Extra APT Packages', elementId: 'extra-apt-input' },
       refUrl: 'https://docs.docker.com/build/building/best-practices/#apt-get'
     });
   }
@@ -44,6 +45,7 @@ export function validateConfig(inputConfig) {
       remediation: 'Enable "Run as non-root user (runner)" to enforce least privilege (CIS Docker Benchmark 4.1).',
       fixAction: 'enableNonRoot',
       fixLabel: 'Enable non-root',
+      controlTarget: { step: 'Step 5', label: 'Run as non-root user', elementId: 'non-root-checkbox' },
       refUrl: 'https://cheatsheetseries.owasp.org/cheatsheets/Docker_Security_Cheat_Sheet.html#rule-2-set-a-user'
     });
   }
@@ -58,6 +60,7 @@ export function validateConfig(inputConfig) {
       remediation: 'Enable "Hardened private network" and route outbound runner traffic through a NAT Gateway or VPC Endpoints.',
       fixAction: 'enablePrivateNetwork',
       fixLabel: 'Harden network',
+      controlTarget: { step: 'Step 6', label: 'Hardened private network', elementId: 'infra-private-checkbox' },
       refUrl: 'https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html'
     });
   }
@@ -72,6 +75,7 @@ export function validateConfig(inputConfig) {
       remediation: 'Enable "Ephemeral / single-job mode" for clean per-job isolation on autoscaling pools.',
       fixAction: 'enableEphemeral',
       fixLabel: 'Enable ephemeral',
+      controlTarget: { step: 'Step 5', label: 'Ephemeral / single-job mode', elementId: 'ephemeral-checkbox' },
       refUrl: 'https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners/autoscaling-with-self-hosted-runners#using-ephemeral-runners-for-autoscaling'
     });
   }
@@ -84,6 +88,7 @@ export function validateConfig(inputConfig) {
       title: 'Docker CLI with /var/run/docker.sock exposure risk',
       errorMode: 'Mounting the host Docker socket grants root-equivalent host access; any pipeline job can escape the container (e.g. `docker run -v /:/host`).',
       remediation: 'Run only on isolated ephemeral VMs, or replace Docker CLI with rootless Podman & Buildah.',
+      controlTarget: { step: 'Step 4', label: 'Docker CLI', componentId: 'docker-cli' },
       refUrl: 'https://docs.docker.com/engine/security/#docker-daemon-attack-surface'
     });
   }
@@ -98,6 +103,7 @@ export function validateConfig(inputConfig) {
       remediation: 'Enable "Pin tool versions via Dockerfile ARGs" for deterministic, auditable builds.',
       fixAction: 'enablePinVersions',
       fixLabel: 'Pin versions',
+      controlTarget: { step: 'Step 5', label: 'Pin tool versions', elementId: 'pin-versions-checkbox' },
       refUrl: 'https://slsa.dev/spec/v1.0/threats-overview'
     });
   }
@@ -112,6 +118,7 @@ export function validateConfig(inputConfig) {
       remediation: 'Use a versioned tag (e.g. `custom-iac-v1`) or digest pin in production Terraform.',
       fixAction: 'fixLatestTag',
       fixLabel: 'Use versioned tag',
+      controlTarget: { step: 'Step 5', label: 'Image Tag', elementId: 'image-tag-input' },
       refUrl: 'https://kubernetes.io/docs/concepts/configuration/overview/#container-images'
     });
   }
@@ -131,6 +138,7 @@ export function validateConfig(inputConfig) {
       remediation: 'Enable ephemeral mode so interrupted jobs cleanly re-queue on a fresh replacement runner.',
       fixAction: 'enableEphemeral',
       fixLabel: 'Enable ephemeral',
+      controlTarget: { step: 'Step 5', label: 'Ephemeral / single-job mode', elementId: 'ephemeral-checkbox' },
       refUrl: 'https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-best-practices.html'
     });
   }
@@ -149,6 +157,7 @@ export function validateConfig(inputConfig) {
       remediation: 'Enable "Centralized logging" to stream logs to CloudWatch Logs or Azure Log Analytics.',
       fixAction: 'enableLogging',
       fixLabel: 'Enable logging',
+      controlTarget: { step: 'Step 6', label: 'Centralized logging', elementId: 'infra-logging-checkbox' },
       refUrl: 'https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/sec_detect_investigate_events_app_service_logging.html'
     });
   }
@@ -163,6 +172,7 @@ export function validateConfig(inputConfig) {
       remediation: 'Enable "Distributed build cache" (S3 / Azure Blob) to retain caches across scale-to-zero cycles.',
       fixAction: 'enableCache',
       fixLabel: 'Enable cache',
+      controlTarget: { step: 'Step 6', label: 'Distributed build cache', elementId: 'infra-cache-checkbox' },
       refUrl: 'https://docs.gitlab.com/runner/configuration/autoscale/#distributed-runners-caching'
     });
   }
@@ -177,6 +187,7 @@ export function validateConfig(inputConfig) {
       remediation: 'Use "Kubernetes / Rootless" container mode (or Kaniko/Buildah), or isolate DinD pods onto dedicated tainted CI nodes.',
       fixAction: 'setK8sModeKubernetes',
       fixLabel: 'Switch to K8s/Rootless mode',
+      controlTarget: { step: 'Step 6', label: 'Container / Executor Mode', elementId: 'k8s-mode-select' },
       refUrl: 'https://kubernetes.io/docs/concepts/security/pod-security-standards/'
     });
   }
@@ -191,6 +202,7 @@ export function validateConfig(inputConfig) {
       remediation: 'Enable "Ephemeral / single-job mode" so every KEDA-spawned agent pod exits cleanly after one job.',
       fixAction: 'enableEphemeral',
       fixLabel: 'Enable ephemeral',
+      controlTarget: { step: 'Step 5', label: 'Ephemeral / single-job mode', elementId: 'ephemeral-checkbox' },
       refUrl: 'https://keda.sh/docs/latest/scalers/azure-pipelines/'
     });
   }
@@ -205,6 +217,7 @@ export function validateConfig(inputConfig) {
       remediation: 'Switch container mode to "Kubernetes / Rootless" (or use Podman/Buildah/Kaniko) instead of Docker CLI in `none` mode.',
       fixAction: 'setK8sModeKubernetes',
       fixLabel: 'Switch to K8s/Rootless mode',
+      controlTarget: { step: 'Step 6', label: 'Container / Executor Mode', elementId: 'k8s-mode-select' },
       refUrl: 'https://kubernetes.io/docs/concepts/security/pod-security-standards/'
     });
   }
@@ -219,6 +232,7 @@ export function validateConfig(inputConfig) {
       remediation: 'Switch Image Source to "Prebuilt Ecosystem (fok666/*)" (ready-to-run multi-arch GHCR/Docker Hub) or "Custom Built Dockerfile".',
       fixAction: 'useFok666Source',
       fixLabel: 'Use fok666/* prebuilt',
+      controlTarget: { step: 'Step 2', label: 'Image Source', elementId: 'image-source-grid' },
       refUrl: 'https://learn.microsoft.com/en-us/azure/devops/pipelines/agents/docker'
     });
   }
@@ -233,6 +247,7 @@ export function validateConfig(inputConfig) {
       remediation: 'Add `kubectl` alongside `kubelogin` so AKS authentication works end-to-end.',
       fixAction: 'addKubectl',
       fixLabel: 'Add kubectl',
+      controlTarget: { step: 'Step 4', label: 'kubectl', componentId: 'kubectl' },
       refUrl: 'https://learn.microsoft.com/en-us/azure/aks/managed-aad'
     });
   }
@@ -245,6 +260,7 @@ export function validateConfig(inputConfig) {
       title: 'Single-host ephemeral container requires persistent restart & renewable auth',
       errorMode: 'In ephemeral mode, the container exits after completing 1 job. Docker Compose `restart: unless-stopped` (or the `systemd` unit) will relaunch it, but short-lived 1-hour GitHub registration tokens will fail on relaunch.',
       remediation: 'Use a long-lived runner auth token (GitLab `glrt-*`, AzDO PAT) or GitHub App/ARC on Kubernetes for ephemeral pools.',
+      controlTarget: { step: 'Step 5', label: 'Ephemeral / single-job mode', elementId: 'ephemeral-checkbox' },
       refUrl: 'https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners/autoscaling-with-self-hosted-runners'
     });
   }
@@ -257,6 +273,7 @@ export function validateConfig(inputConfig) {
       title: 'Non-root runner with Docker socket needs host docker GID',
       errorMode: 'When mounting `/var/run/docker.sock` into a non-root container (`USER runner`), Docker commands fail with "permission denied" unless the host docker group GID is passed via `--group-add`.',
       remediation: 'Pass `--group-add $(stat -c \'%g\' /var/run/docker.sock)` (or use the sibling repo `run.sh` launcher, which auto-detects `DOCKER_GID`).',
+      controlTarget: { step: 'Step 4', label: 'Docker CLI', componentId: 'docker-cli' },
       refUrl: 'https://docs.docker.com/engine/security/rootless/'
     });
   }
@@ -269,6 +286,7 @@ export function validateConfig(inputConfig) {
       title: `Large estimated image size (~${(sizeMb / 1000).toFixed(1)} GB)`,
       errorMode: 'Images over ~1.8 GB add 45–90s+ pull latency on fresh Spot/autoscaled VMs and can exhaust 64 GB OS disks during concurrent Docker builds.',
       remediation: 'Split into workload-specific runner pools (e.g. `k8s`, `iac`, `devsecops`) or bump disk size to >= 128 GB.',
+      controlTarget: { step: 'Step 4', label: 'Toolchain Components', elementId: 'components-container' },
       refUrl: 'https://docs.docker.com/build/building/best-practices/#dont-install-unnecessary-packages'
     });
   }
@@ -284,6 +302,7 @@ export function validateConfig(inputConfig) {
       title: `ARM64 build & provider check (${armHeavyTools.join(', ')})`,
       errorMode: 'Cross-building Ruby native gems or large SDKs under QEMU emulation can be slow or time out, and some legacy Terraform providers omit linux_arm64 binaries.',
       remediation: 'Use native ARM64 builders (or the generated CI pipeline with Buildx caching) and verify provider ARM64 support.',
+      controlTarget: { step: 'Step 3', label: 'Target Platforms', elementId: 'platform-list' },
       refUrl: 'https://docs.docker.com/build/building/multi-platform/'
     });
   }
@@ -295,7 +314,10 @@ export function validateConfig(inputConfig) {
       severity: 'info',
       title: 'Multi-arch manifest requires registry push',
       errorMode: 'Docker Buildx cannot load multi-platform manifests into the local Docker daemon (`--load` fails for >1 platform); local-only builds will error unless pushed to a registry.',
-      remediation: 'Push to GHCR/ECR/ACR with `docker buildx build --push` or commit the generated CI Pipeline.',
+      remediation: 'Select a single platform under Step 3 -> Target Platforms for local builds, or push to GHCR/ECR/ACR with `docker buildx build --push` / the generated CI Pipeline.',
+      fixAction: 'useSinglePlatform',
+      fixLabel: 'Use single platform (amd64)',
+      controlTarget: { step: 'Step 3', label: 'Target Platforms', elementId: 'platform-list' },
       refUrl: 'https://docs.docker.com/build/building/multi-platform/'
     });
   }
@@ -311,6 +333,7 @@ export function validateConfig(inputConfig) {
       remediation: 'Add Trivy (or use the DevSecOps preset) to enable automated security gates.',
       fixAction: 'addTrivy',
       fixLabel: 'Add Trivy',
+      controlTarget: { step: 'Step 4', label: 'Trivy', componentId: 'trivy' },
       refUrl: 'https://trivy.dev/latest/tutorials/integrations/github-actions/'
     });
   }

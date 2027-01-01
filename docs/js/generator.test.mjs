@@ -617,6 +617,82 @@ test('validateConfig blocks incompatible combinations (K8S-003, COMPAT-005..008)
   assert.ok(ids3.includes('COMPAT-008'), 'Expected COMPAT-008 info for non-root docker-cli socket GID');
 });
 
+test('every validator finding includes a valid controlTarget linked to docs/index.html and COMPAT-004 has a quick fix', () => {
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const scenarios = [
+    {
+      runner: 'github-runner',
+      imageSource: 'custom',
+      platforms: ['linux/amd64', 'linux/arm64'],
+      components: ['docker-cli', 'kubelogin', 'azure-cli'],
+      imageTag: 'latest',
+      nonRoot: false,
+      ephemeral: false,
+      pinVersions: false,
+      extraAptPackages: 'bad;pkg',
+      infra: {
+        deploymentTarget: 'aws',
+        tier: 'production',
+        scaleToZero: true,
+        useSpot: true,
+        privateNetwork: false,
+        distributedCache: false,
+        centralizedLogging: false
+      }
+    },
+    {
+      runner: 'azure-devops-agent',
+      imageSource: 'vendor',
+      ephemeral: false,
+      components: ['docker-cli'],
+      infra: { deploymentTarget: 'aws-eks', k8s: { containerMode: 'none' } }
+    },
+    {
+      runner: 'azure-devops-agent',
+      ephemeral: false,
+      infra: { deploymentTarget: 'kubernetes', k8s: { containerMode: 'dind' } }
+    },
+    {
+      runner: 'github-runner',
+      nonRoot: true,
+      ephemeral: true,
+      components: ['docker-cli'],
+      infra: { deploymentTarget: 'docker' }
+    }
+  ];
+
+  let sawCompat004 = false;
+  for (const cfg of scenarios) {
+    const report = validateConfig(cfg);
+    for (const f of report.findings) {
+      assert.ok(f.controlTarget, `Finding ${f.id} must include controlTarget`);
+      assert.ok(f.controlTarget.step && f.controlTarget.label, `Finding ${f.id} controlTarget needs step and label`);
+      assert.ok(
+        f.controlTarget.elementId || f.controlTarget.componentId,
+        `Finding ${f.id} controlTarget needs elementId or componentId`
+      );
+      if (f.controlTarget.elementId) {
+        assert.ok(
+          html.includes(`id="${f.controlTarget.elementId}"`),
+          `Finding ${f.id} references missing DOM id="${f.controlTarget.elementId}" in docs/index.html`
+        );
+      }
+      if (f.controlTarget.componentId) {
+        assert.ok(
+          catalog.COMPONENTS[f.controlTarget.componentId],
+          `Finding ${f.id} references unknown componentId="${f.controlTarget.componentId}"`
+        );
+      }
+      if (f.id === 'COMPAT-004') {
+        sawCompat004 = true;
+        assert.equal(f.fixAction, 'useSinglePlatform');
+        assert.equal(f.controlTarget.elementId, 'platform-list');
+      }
+    }
+  }
+  assert.ok(sawCompat004, 'Expected COMPAT-004 to be exercised');
+});
+
 
 test('generateTerraformStack emits only variables declared in each root variables.tf', () => {
   const combos = [

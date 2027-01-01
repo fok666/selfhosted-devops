@@ -648,12 +648,14 @@ function renderComponents() {
       const checked = state.components.includes(comp.id);
       const label = document.createElement('label');
       label.className = `component-item${checked ? ' checked' : ''}`;
+      label.dataset.componentId = comp.id;
       label.innerHTML = `
         <input type="checkbox" ${checked ? 'checked' : ''} />
         <div class="component-meta">
           <div class="component-top">
             <span class="component-name">${comp.name}</span>
             <span class="component-top-right">
+              <span class="control-badge-slot" data-badge-slot="component:${comp.id}"></span>
               <span class="size-pill">+${comp.sizeMb} MB</span>
               ${renderBpTrigger('component', comp.id, comp.name)}
             </span>
@@ -851,12 +853,149 @@ function applyVerificationFix(action) {
     state.activePreset = detectPreset(state.components);
     renderPresets();
     renderComponents();
+  } else if (action === 'useSinglePlatform') {
+    state.platforms = ['linux/amd64'];
+    renderPlatformsAndBase();
   }
   renderOutputs();
   showToast('Applied recommended fix');
 }
 
+const SEVERITY_RANK = { error: 3, warning: 2, info: 1 };
+let lastVerificationReport = null;
+
+function resolveControlTarget(controlTarget) {
+  if (!controlTarget) return null;
+  if (controlTarget.componentId) {
+    const compEl = document.querySelector(`.component-item[data-component-id="${controlTarget.componentId}"]`);
+    if (!compEl) return null;
+    return {
+      container: compEl,
+      focusEl: compEl.querySelector('input'),
+      badgeSlot: compEl.querySelector(`[data-badge-slot="component:${controlTarget.componentId}"]`)
+    };
+  }
+  if (controlTarget.elementId) {
+    const el = $(controlTarget.elementId);
+    if (!el) return null;
+    const toggleItem = el.closest('.toggle-item');
+    if (toggleItem) {
+      return {
+        container: toggleItem,
+        focusEl: el,
+        badgeSlot: toggleItem.querySelector('.toggle-top')
+      };
+    }
+    const fieldGroup = el.closest('.field-group');
+    if (fieldGroup) {
+      return {
+        container: fieldGroup,
+        focusEl: el.matches('input, select, textarea, button') ? el : el.querySelector('input, select, button'),
+        badgeSlot: fieldGroup.querySelector(`[data-badge-slot="${controlTarget.elementId}"]`)
+      };
+    }
+    const card = el.closest('.card');
+    return {
+      container: card || el,
+      focusEl: el.matches('input, select, textarea, button') ? el : el.querySelector('[tabindex], input, select, button'),
+      badgeSlot: document.querySelector(`[data-badge-slot="${controlTarget.elementId}"]`)
+    };
+  }
+  return null;
+}
+
+function flashElement(el, className, durationMs = 2400) {
+  if (!el) return;
+  el.classList.remove('control-locate-flash-error', 'control-locate-flash-warning', 'control-locate-flash-info', 'finding-flash');
+  // Force reflow so re-clicking restarts the animation
+  void el.offsetWidth;
+  el.classList.add(className);
+  clearTimeout(el._flashTimer);
+  el._flashTimer = setTimeout(() => el.classList.remove(className), durationMs);
+}
+
+function focusVerificationFinding(findingId) {
+  const details = $('verify-details');
+  if (details) details.open = true;
+  const item = document.querySelector(`.verify-item[data-finding-id="${findingId}"]`);
+  if (!item) return;
+  requestAnimationFrame(() => {
+    item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    flashElement(item, 'finding-flash', 2000);
+  });
+}
+
+function locateControlForFinding(finding) {
+  const ct = finding?.controlTarget;
+  if (!ct) return;
+  // If targeting a component hidden by search filter, clear the filter first
+  if (ct.componentId && !document.querySelector(`.component-item[data-component-id="${ct.componentId}"]`)) {
+    state.searchQuery = '';
+    $('component-search').value = '';
+    renderComponents();
+    if (lastVerificationReport) syncControlFindingBadges(lastVerificationReport);
+  }
+  const resolved = resolveControlTarget(ct);
+  if (!resolved || !resolved.container) {
+    showToast(`See ${ct.step}: ${ct.label}`);
+    return;
+  }
+  resolved.container.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  flashElement(resolved.container, `control-locate-flash-${finding.severity}`, 2600);
+  if (resolved.focusEl && typeof resolved.focusEl.focus === 'function') {
+    resolved.focusEl.focus({ preventScroll: true });
+  }
+}
+
+function syncControlFindingBadges(report) {
+  document.querySelectorAll('.control-finding-badge').forEach((el) => el.remove());
+  document.querySelectorAll('.has-finding-error, .has-finding-warning, .has-finding-info').forEach((el) => {
+    el.classList.remove('has-finding-error', 'has-finding-warning', 'has-finding-info');
+  });
+
+  if (!report || !Array.isArray(report.findings)) return;
+
+  const containerSeverity = new Map();
+  for (const finding of report.findings) {
+    const resolved = resolveControlTarget(finding.controlTarget);
+    if (!resolved) continue;
+
+    const prevRank = SEVERITY_RANK[containerSeverity.get(resolved.container)] || 0;
+    if ((SEVERITY_RANK[finding.severity] || 0) > prevRank) {
+      containerSeverity.set(resolved.container, finding.severity);
+    }
+
+    if (resolved.badgeSlot) {
+      const badge = document.createElement('button');
+      badge.type = 'button';
+      badge.className = `control-finding-badge control-finding-badge-${finding.severity}`;
+      badge.textContent = finding.id;
+      badge.title = `${finding.id}: ${finding.title} — click to inspect in Verification panel`;
+      badge.setAttribute('aria-label', `Inspect ${finding.id}: ${finding.title}`);
+      badge.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        focusVerificationFinding(finding.id);
+      });
+      // Insert before .bp-info-btn if inside .toggle-top so info icon stays rightmost
+      const infoBtn = resolved.badgeSlot.classList.contains('toggle-top')
+        ? resolved.badgeSlot.querySelector('.bp-info-btn')
+        : null;
+      if (infoBtn) {
+        resolved.badgeSlot.insertBefore(badge, infoBtn);
+      } else {
+        resolved.badgeSlot.appendChild(badge);
+      }
+    }
+  }
+
+  for (const [container, severity] of containerSeverity.entries()) {
+    container.classList.add(`has-finding-${severity}`);
+  }
+}
+
 function renderVerification(report) {
+  lastVerificationReport = report;
   const pill = $('verify-status-pill');
   const countsEl = $('verify-counts');
   const listEl = $('verify-list');
@@ -879,12 +1018,17 @@ function renderVerification(report) {
   listEl.innerHTML = '';
   if (report.findings.length === 0) {
     listEl.innerHTML = '<p class="verify-pass-msg">All security, network, and operational checks passed with no error modes detected.</p>';
+    syncControlFindingBadges(report);
     return;
   }
 
   for (const finding of report.findings) {
     const item = document.createElement('div');
     item.className = `verify-item verify-item-${finding.severity}`;
+    item.dataset.findingId = finding.id;
+    const locateMarkup = finding.controlTarget
+      ? `<button type="button" class="btn btn-ghost btn-sm verify-locate-btn" data-locate-finding="${escapeHtml(finding.id)}" title="Scroll to and highlight ${escapeHtml(finding.controlTarget.step)}: ${escapeHtml(finding.controlTarget.label)}">⌖ ${escapeHtml(finding.controlTarget.step)} · ${escapeHtml(finding.controlTarget.label)}</button>`
+      : '';
     item.innerHTML = `
       <div class="verify-item-head">
         <span>
@@ -896,6 +1040,7 @@ function renderVerification(report) {
       <p class="verify-item-remediation"><strong>Fix:</strong> ${escapeHtml(finding.remediation)}</p>
       <div class="verify-item-actions">
         ${finding.fixAction ? `<button type="button" class="btn btn-secondary btn-sm" data-fix-action="${escapeHtml(finding.fixAction)}">${escapeHtml(finding.fixLabel || 'Apply fix')}</button>` : ''}
+        ${locateMarkup}
         <a class="bp-tooltip-link" href="${escapeHtml(finding.refUrl)}" target="_blank" rel="noopener noreferrer">Docs ↗</a>
       </div>
     `;
@@ -903,8 +1048,14 @@ function renderVerification(report) {
     if (fixBtn) {
       fixBtn.addEventListener('click', () => applyVerificationFix(fixBtn.dataset.fixAction));
     }
+    const locateBtn = item.querySelector('[data-locate-finding]');
+    if (locateBtn) {
+      locateBtn.addEventListener('click', () => locateControlForFinding(finding));
+    }
     listEl.appendChild(item);
   }
+
+  syncControlFindingBadges(report);
 }
 
 function renderOutputs() {
@@ -1068,6 +1219,7 @@ function bindEvents() {
   $('component-search').addEventListener('input', (e) => {
     state.searchQuery = e.target.value;
     renderComponents();
+    if (lastVerificationReport) syncControlFindingBadges(lastVerificationReport);
   });
 
   // Clear all components
@@ -1408,6 +1560,13 @@ function bindEvents() {
   });
 }
 
+function syncStickyTopOffset() {
+  const topbar = document.querySelector('.topbar');
+  if (!topbar) return;
+  const h = Math.ceil(topbar.getBoundingClientRect().height);
+  document.documentElement.style.setProperty('--sticky-top', `${h + 12}px`);
+}
+
 function init() {
   loadStateFromUrl();
   $('image-tag-input').value = state.imageTag;
@@ -1432,6 +1591,8 @@ function init() {
   renderOutputs();
   bindEvents();
   initTooltips();
+  syncStickyTopOffset();
+  window.addEventListener('resize', syncStickyTopOffset, { passive: true });
 }
 
 init();
