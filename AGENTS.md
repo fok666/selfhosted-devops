@@ -1,4 +1,4 @@
-# AGENTS.md — AI Coding Agent Guide for `selfhosted-devops`
+# AGENTS.md: AI Coding Agent Guide for `selfhosted-devops`
 
 This repository provides production-grade infrastructure, Kubernetes manifests, and an interactive Stack Builder for deploying self-hosted CI/CD runners (**GitHub Actions**, **GitLab Runner**, and **Azure DevOps Agents**) across **AWS ASG**, **Azure VMSS**, **Kubernetes (ARC / Helm / KEDA)**, and **Docker Compose**.
 

@@ -1,4 +1,4 @@
-# Self-Hosted DevOps — AI Discovery Index (llms.txt)
+# Self-Hosted DevOps: AI Discovery Index (llms.txt)
 
 > Interactive Stack Builder & IaC repository for deploying self-hosted GitHub Actions, GitLab Runner, and Azure DevOps Agents across AWS ASG, Azure VMSS, Kubernetes (ARC / Helm / KEDA), and Docker Compose.
 

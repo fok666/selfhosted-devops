@@ -1,4 +1,4 @@
-# GitHub Actions Runner Controller (ARC) — Dynamic Scale-to-Zero Helm Values
+# GitHub Actions Runner Controller (ARC) - Dynamic Scale-to-Zero Helm Values
 # Chart: oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set
 # Docs:  https://github.com/actions/actions-runner-controller
 

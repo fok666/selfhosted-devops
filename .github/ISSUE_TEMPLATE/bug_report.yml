@@ -1,0 +1,72 @@
+name: Bug Report
+description: Report a bug in Terraform configs, Kubernetes manifests, scripts, or the Stack Builder.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please strip any tokens, PATs, or account IDs from logs before submitting.
+        For runner Docker image issues, please file in the corresponding sibling repo
+        (`github-selfhosted-runner`, `gitlab-selfhosted-runner`, or `azure-devops-agent`).
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      options:
+        - AWS Terraform (ASG / EC2 / EKS)
+        - Azure Terraform (VMSS / AKS)
+        - Kubernetes Manifests (ARC / Helm / KEDA)
+        - Single-Host (Docker Compose / systemd)
+        - Interactive Stack Builder (docs/)
+        - Scripts / CI
+        - Documentation
+    validations:
+      required: true
+
+  - type: dropdown
+    id: runner
+    attributes:
+      label: Runner Platform
+      options:
+        - GitHub Actions Runner
+        - GitLab Runner
+        - Azure DevOps Agent
+        - All / Not Applicable
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear description of the bug and what you expected to happen.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to Reproduce
+      description: Commands, configuration snippet (without secrets), or Stack Builder URL.
+      placeholder: |
+        1. cd aws/github-runner
+        2. terraform init && terraform plan
+        3. See error...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs or Error Output
+      description: Paste sanitized error output (redact tokens and account IDs).
+      render: shell
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment Versions
+      description: Terraform, Helm, kubectl, OS, or browser version (as applicable).
+      placeholder: "Terraform 1.11.0, AWS provider 5.x, macOS 15"

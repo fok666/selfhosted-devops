@@ -11,11 +11,11 @@ Production-grade Terraform infrastructure for autoscaling, ephemeral CI/CD runne
 
 ## Supported Platforms & Ecosystem
 
-| Platform | Sibling Image Repository | Azure VMSS | AWS ASG | Kubernetes (Scale-to-Zero) | Standard Vendor Image |
-|----------|--------------------------|------------|---------|----------------------------|-----------------------|
-| **GitHub Actions** | [`fok666/github-selfhosted-runner`](https://github.com/fok666/github-selfhosted-runner) | ✅ | ✅ | ✅ (ARC `gha-runner-scale-set`) | `ghcr.io/actions/actions-runner:latest` |
-| **GitLab Runner** | [`fok666/gitlab-selfhosted-runner`](https://github.com/fok666/gitlab-selfhosted-runner) | ✅ | ✅ | ✅ (Official Helm K8s Executor) | `gitlab/gitlab-runner:alpine` |
-| **Azure DevOps Agent** | [`fok666/azure-devops-agent`](https://github.com/fok666/azure-devops-agent) | ✅ | ✅ | ✅ (KEDA `ScaledJob`) | Official MS Agent Pattern |
+| Platform | Sibling Image Repository | Azure VMSS / AKS | AWS ASG / EC2 / EKS | Kubernetes (Scale-to-Zero) | Standard Vendor Image |
+|----------|--------------------------|------------------|---------------------|----------------------------|-----------------------|
+| **GitHub Actions** | [`fok666/github-selfhosted-runner`](https://github.com/fok666/github-selfhosted-runner) | Yes | Yes | ARC (`gha-runner-scale-set`) | `ghcr.io/actions/actions-runner:latest` |
+| **GitLab Runner** | [`fok666/gitlab-selfhosted-runner`](https://github.com/fok666/gitlab-selfhosted-runner) | Yes | Yes | Official Helm K8s Executor | `gitlab/gitlab-runner:alpine` |
+| **Azure DevOps Agent** | [`fok666/azure-devops-agent`](https://github.com/fok666/azure-devops-agent) | Yes | Yes | KEDA `ScaledJob` | Official MS Agent Pattern |
 
 > **AI-Safe Adoption:** This repository ships with [`AGENTS.md`](AGENTS.md), [`docs/llms.txt`](docs/llms.txt), and [`docs/stack-spec.schema.json`](docs/stack-spec.schema.json) so coding assistants can inspect, generate, and validate stacks safely without leaking secrets or bypassing `terraform plan` / `--dry-run`.
 
@@ -32,7 +32,7 @@ Production-grade Terraform infrastructure for autoscaling, ephemeral CI/CD runne
 - **Enhanced Security** - IMDSv2, encrypted disks, least privilege
 - **Multi-Cloud** - Consistent Azure and AWS configuration
 - **Multi-Architecture** - AMD64 and ARM64 support
-- **Interactive DevSecOps Stack Builder** - [https://fok666.github.io/selfhosted-devops/](https://fok666.github.io/selfhosted-devops/) — generate custom runner Dockerfiles, `terraform.tfvars`, CI/CD pipelines, and `.zip` bundles with live option verification and best-practice tooltips
+- **Interactive DevSecOps Stack Builder** - [https://fok666.github.io/selfhosted-devops/](https://fok666.github.io/selfhosted-devops/) to generate custom runner Dockerfiles, `terraform.tfvars`, CI/CD pipelines, and `.zip` bundles with live option verification
 
 See [ARCHITECTURE.md](ARCHITECTURE.md), [DOCKER_IMAGES.md](DOCKER_IMAGES.md), and [SECURITY.md](SECURITY.md) for details.
 
@@ -41,36 +41,42 @@ See [ARCHITECTURE.md](ARCHITECTURE.md), [DOCKER_IMAGES.md](DOCKER_IMAGES.md), an
 
 ```
 .
-├── azure/                       # Azure VMSS implementations
+├── azure/                      # Azure Terraform implementations
 │   ├── gitlab-runner/          # GitLab Runner on Azure VMSS
 │   ├── github-runner/          # GitHub Runner on Azure VMSS
-│   └── azure-devops-agent/     # Azure DevOps Agent on Azure VMSS
-├── aws/                        # AWS ASG implementations
+│   ├── azure-devops-agent/     # Azure DevOps Agent on Azure VMSS
+│   └── aks/                    # AKS cluster for Kubernetes runners
+├── aws/                        # AWS Terraform implementations
 │   ├── gitlab-runner/          # GitLab Runner on AWS ASG
 │   ├── github-runner/          # GitHub Runner on AWS ASG
-│   └── azure-devops-agent/     # Azure DevOps Agent on AWS ASG
+│   ├── azure-devops-agent/     # Azure DevOps Agent on AWS ASG
+│   ├── ec2-single/             # Single EC2 runner host
+│   └── eks/                    # EKS cluster for Kubernetes runners
 ├── kubernetes/                 # Kubernetes scale-to-zero manifests
 │   ├── github-runner/          # Official ARC gha-runner-scale-set values
 │   ├── gitlab-runner/          # Official GitLab Runner Helm chart values
 │   └── azure-devops-agent/     # KEDA ScaledJob (azure-pipelines scaler)
+├── single-host/                # Docker Compose + systemd single-host rollout
 ├── modules/                    # Shared Terraform modules
-│   ├── azure-vmss/            # Azure VMSS module
-│   └── aws-asg/               # AWS Auto Scaling Group module
+│   ├── azure-vmss/             # Azure VMSS module
+│   └── aws-asg/                # AWS Auto Scaling Group module
 ├── examples/                   # Preset configurations
-│   ├── minimal/               # Testing, learning ($5-20/mo)
-│   ├── development/           # Small teams ($40-80/mo)
-│   ├── production/            # Business-critical ($150-300/mo)
-│   └── high-performance/      # Enterprise ($500-1000/mo)
+│   ├── minimal/                # Testing, learning ($5-20/mo)
+│   ├── development/            # Small teams ($40-80/mo)
+│   ├── production/             # Business-critical ($150-300/mo)
+│   └── high-performance/       # Enterprise ($500-1000/mo)
 ├── scripts/                    # Helper scripts
-│   ├── quick-deploy.sh        # Interactive deployment
+│   ├── quick-deploy.sh         # Interactive deployment
 │   ├── validate-prerequisites.sh  # Prerequisites checker
-│   └── run-tests.sh           # Test runner
+│   └── run-tests.sh            # Test runner
+├── CONTRIBUTING.md             # Contribution guide and local checks
+├── CODE_OF_CONDUCT.md          # Community code of conduct
 ├── AGENTS.md                   # Safe AI agent instructions & guardrails
 └── docs/                       # Documentation & GitHub Pages Stack Builder
-    ├── index.html             # Interactive Stack Builder UI
-    ├── llms.txt               # AI discovery index
-    ├── stack-spec.schema.json # Machine-readable Stack Blueprint schema
-    └── TERRAFORM_TESTING.md   # Test framework guide
+    ├── index.html              # Interactive Stack Builder UI
+    ├── llms.txt                # AI discovery index
+    ├── stack-spec.schema.json  # Machine-readable Stack Blueprint schema
+    └── TERRAFORM_TESTING.md    # Test framework guide
 ```
 
 ## Quick Start
@@ -192,6 +198,10 @@ terraform init -backend=false && terraform test
 ```
 
 See [docs/TERRAFORM_TESTING.md](docs/TERRAFORM_TESTING.md) and [TESTING_GUIDE.md](TESTING_GUIDE.md) for details.
+
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, verification commands, and pull request guidelines. All participants are expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## References
 

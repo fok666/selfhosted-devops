@@ -70,7 +70,7 @@ log_analytics_workspace_id  = "/subscriptions/..."
 
 # AWS
 # cache_s3_bucket_name      = "my-runner-cache"
-# cloudwatch_log_group_name = "/aws/runners/gitlab"
+# log_group_name            = "/aws/runners/gitlab"  # cloudwatch_log_group_name for AzDO
 ```
 
 See `examples/` for complete configurations.
@@ -237,6 +237,7 @@ terraform destroy
 - **Security hardening:** See [SECURITY.md](SECURITY.md)
 - **Testing:** See [TESTING_GUIDE.md](TESTING_GUIDE.md)
 - **Architecture details:** See [ARCHITECTURE.md](ARCHITECTURE.md)
+- **Contributing:** See [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## Support
 

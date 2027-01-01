@@ -32,7 +32,7 @@ The diagram below illustrates the complete **Self-Hosted DevOps** environment us
 
 | Zone | Elements | Key Interfaces & Guardrails |
 | --- | --- | --- |
-| **User Touch Points** | **Developers**, **Platform Engineers**, **Operator Interface**, **Governance & Policy** | Developers trigger jobs via Git/HTTPS (`443`). Platform engineers provision via Terraform, Helm, or Compose using the Stack Builder (`stack-spec.json`). Operators troubleshoot exclusively through **AWS SSM Session Manager**, **Azure Bastion**, or RBAC-scoped `kubectl` — **no SSH / port 22**. |
+| **User Touch Points** | **Developers**, **Platform Engineers**, **Operator Interface**, **Governance & Policy** | Developers trigger jobs via Git/HTTPS (`443`). Platform engineers provision via Terraform, Helm, or Compose using the Stack Builder (`stack-spec.json`). Operators troubleshoot exclusively through **AWS SSM Session Manager**, **Azure Bastion**, or RBAC-scoped `kubectl` (no SSH / port 22). |
 | **External Interfaces** | **CI/CD Control Planes** (GitHub Actions, GitLab CI, Azure DevOps) & **Sibling Image Registries** (`ghcr.io/fok666/*`, Docker Hub, Vendor) | All communication from the environment is **outbound-only HTTPS 443** (long-polling / job dispatch and TLS OCI image pulls). Supply chain pipelines scan with Trivy, attach Syft SBOMs, and sign images with Cosign. |
 | **Perimeters** | **Deployment Environment Perimeter** → **Network & Isolation Perimeter** (Private VPC / VNet / K8s Namespace) → **Controlled Egress Edge** | Strict deny-all inbound security groups / NSGs / NetworkPolicies. No public IPs on AWS runners (egress via NAT Gateway). |
 | **Layer 1: Orchestration & Autoscaling** | **AWS ASG**, **Azure VMSS Flexible**, **Kubernetes** (ARC / GitLab Helm / KEDA), or **Docker Compose** | Dynamic **scale-to-zero (`min=0`)** driven by CPU target tracking or queue events, paired with Spot eviction monitors and graceful drain hooks. |
@@ -110,9 +110,9 @@ graph TB
 
             subgraph "Compute"
                 VMSS[Virtual Machine Scale Set]
-                VM1[Ubuntu 24.04 LTS<br/>+ Docker + Runner]
-                VM2[Ubuntu 24.04 LTS<br/>+ Docker + Runner]
-                VMN[Ubuntu 24.04 LTS<br/>+ Docker + Runner]
+                VM1[Ubuntu 26.04 LTS<br/>+ Docker + Runner]
+                VM2[Ubuntu 26.04 LTS<br/>+ Docker + Runner]
+                VMN[Ubuntu 26.04 LTS<br/>+ Docker + Runner]
             end
 
             subgraph "Storage"
@@ -217,9 +217,9 @@ graph TB
 
             subgraph "Private Subnet (10.0.2.0/24)"
                 SG[Security Group]
-                EC2_1[EC2 Instance<br/>Ubuntu 24.04 LTS<br/>Docker + Runner]
-                EC2_2[EC2 Instance<br/>Ubuntu 24.04 LTS<br/>Docker + Runner]
-                EC2_N[EC2 Instance<br/>Ubuntu 24.04 LTS<br/>Docker + Runner]
+                EC2_1[EC2 Instance<br/>Ubuntu 26.04 LTS<br/>Docker + Runner]
+                EC2_2[EC2 Instance<br/>Ubuntu 26.04 LTS<br/>Docker + Runner]
+                EC2_N[EC2 Instance<br/>Ubuntu 26.04 LTS<br/>Docker + Runner]
             end
         end
 
@@ -305,7 +305,7 @@ graph TB
 
 #### Launch Template
 - **Instance Type**: t3.medium (default, 2 vCPU, 4GB RAM)
-- **AMI**: Ubuntu 24.04 LTS (latest)
+- **AMI**: Ubuntu 26.04 LTS (latest)
 - **User Data**: Runner installation and configuration script
 - **Spot Configuration**: Max price, interruption behavior
 - **IMDSv2**: Required (security best practice)
@@ -558,7 +558,7 @@ stateDiagram-v2
 ```mermaid
 graph TB
     subgraph "Runner Instance (VM/EC2)"
-        subgraph "Host OS (Ubuntu 24.04)"
+        subgraph "Host OS (Ubuntu 26.04)"
             DOCKER[Docker Engine]
             MONITOR[Monitoring Script]
             METADATA[Metadata Service Client]
@@ -1020,9 +1020,3 @@ graph TB
 - Check [SECURITY.md](SECURITY.md) for security best practices
 - See [TESTING_GUIDE.md](TESTING_GUIDE.md) for validation procedures
 - Read [TERRAFORM_TESTING.md](docs/TERRAFORM_TESTING.md) for automated tests
-
----
-
-**Last Updated**: January 2026
-**Version**: 1.1
-**Maintained By**: Infrastructure Team

@@ -428,7 +428,7 @@ export function generateDockerfile(inputConfig) {
       return [
         '# syntax=docker/dockerfile:1',
         '# =============================================================================',
-        `# Prebuilt Ecosystem Image — No Custom Build Required!`,
+        `# Prebuilt Ecosystem Image - No Custom Build Required!`,
         `# Source Repo: ${runnerMeta.siblingRepo.url}`,
         `# Image Ref:   ${imgInfo.baseRef}`,
         `# Profile:     ${cfg.fok666Profile} (multi-arch: linux/amd64, linux/arm64)`,
@@ -495,7 +495,7 @@ export function generateDockerfile(inputConfig) {
       return [
         '# syntax=docker/dockerfile:1',
         '# =============================================================================',
-        `# Official Vendor Image — No Custom Build Required!`,
+        `# Official Vendor Image - No Custom Build Required!`,
         `# Vendor:      ${runnerMeta.vendorImage.label}`,
         `# Image Ref:   ${runnerMeta.vendorImage.ref}`,
         `# Docs:        ${runnerMeta.vendorImage.docsUrl}`,
@@ -687,7 +687,7 @@ export function generateCommands(inputConfig) {
   const multiArch = cfg.platforms.length > 1;
 
   const buildCmd = !imgInfo.needsBuild
-    ? `# Prebuilt multi-arch image — no local build required!\ndocker pull ${effectiveRef}`
+    ? `# Prebuilt multi-arch image - no local build required!\ndocker pull ${effectiveRef}`
     : multiArch
       ? `docker buildx build \\\n  --platform ${cfg.platforms.join(',')} \\\n  -t ${registryRef} \\\n  --push .`
       : `docker build \\\n  --platform ${cfg.platforms[0]} \\\n  -t ${localRef} .`;
@@ -805,7 +805,7 @@ export function generateTerraformStack(inputConfig) {
         : 'https://dev.azure.com/<your-org>';
     const singleLines = [
       '# =============================================================================',
-      `# Self-Hosted DevOps Terraform Variables (AWS Single EC2 — ${RUNNERS[cfg.runner].name})`,
+      `# Self-Hosted DevOps Terraform Variables (AWS Single EC2 - ${RUNNERS[cfg.runner].name})`,
       `# Target Dir: ${directory}/terraform.tfvars`,
       '# =============================================================================',
       '',
@@ -858,7 +858,7 @@ export function generateTerraformStack(inputConfig) {
     const minReplicas = scaleToZero ? 0 : k8s.minReplicas;
     const clusterLines = [
       '# =============================================================================',
-      `# Self-Hosted DevOps Terraform Variables (${isEks ? 'AWS EKS' : 'Azure AKS'} — ${RUNNERS[cfg.runner].name})`,
+      `# Self-Hosted DevOps Terraform Variables (${isEks ? 'AWS EKS' : 'Azure AKS'} - ${RUNNERS[cfg.runner].name})`,
       `# Target Dir: ${directory}/terraform.tfvars`,
       '# =============================================================================',
       '',
@@ -911,7 +911,7 @@ export function generateTerraformStack(inputConfig) {
 
   const lines = [
     '# =============================================================================',
-    `# Self-Hosted DevOps Terraform Variables (${cloud.toUpperCase()} — ${RUNNERS[cfg.runner].name})`,
+    `# Self-Hosted DevOps Terraform Variables (${cloud.toUpperCase()} - ${RUNNERS[cfg.runner].name})`,
     `# Sizing Tier: ${tierMeta.name} | Scale-to-Zero: ${scaleToZero} | Est. Cost: ~$${cost.low}-${cost.high}/mo (${cost.spotLabel})`,
     `# Target Dir:  ${directory}/terraform.tfvars`,
     '# =============================================================================',
@@ -919,7 +919,7 @@ export function generateTerraformStack(inputConfig) {
     `project_name = "${projectName}"`
   ];
 
-  // Runner-specific required credentials (placeholders — never commit real tokens!)
+  // Runner-specific required credentials (placeholders - never commit real tokens!)
   if (cfg.runner === 'github-runner') {
     lines.push(
       'github_url    = "https://github.com/<your-org-or-repo>"',
@@ -1338,11 +1338,11 @@ export function generateKubernetesStack(inputConfig) {
       ? `containerMode:\n  type: "dind"`
       : k8s.containerMode === 'kubernetes'
         ? `containerMode:\n  type: "kubernetes"\n  kubernetesModeWorkVolumeClaim:\n    accessModes: ["ReadWriteOnce"]\n    storageClassName: "standard"\n    resources:\n      requests:\n        storage: 10Gi`
-        : `# Standard pod mode (no DinD sidecar — compatible with Restricted Pod Security Standards)`;
+        : `# Standard pod mode (no DinD sidecar - compatible with Restricted Pod Security Standards)`;
 
     const runnerImage = imgInfo.ref;
     const manifest = `# =============================================================================
-# GitHub Actions Runner Controller (ARC) — Scale-to-Zero Helm Values
+# GitHub Actions Runner Controller (ARC) - Scale-to-Zero Helm Values
 # Runner Image: ${runnerImage}
 # Scaling:      ${minRep}..${maxRep} pods (scale-to-zero=${scaleToZero})
 # Docs:         https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners-with-actions-runner-controller
@@ -1412,7 +1412,7 @@ helm upgrade --install ${projectName} \\
     const jobImage = imgInfo.ref;
     const privileged = k8s.containerMode === 'dind';
     const manifest = `# =============================================================================
-# GitLab Runner Official Helm Chart — Kubernetes Executor (Dynamic 0..N Pods)
+# GitLab Runner Official Helm Chart - Kubernetes Executor (Dynamic 0..N Pods)
 # Job Image:    ${jobImage}
 # Concurrency:  max ${maxRep} parallel job pods (inherently scales to 0 idle job pods)
 # Docs:         https://docs.gitlab.com/runner/install/kubernetes.html
@@ -1488,7 +1488,7 @@ helm upgrade --install ${projectName} gitlab/gitlab-runner \\
   const agentImage = imgInfo.ref;
   const privileged = k8s.containerMode === 'dind';
   const manifest = `# =============================================================================
-# Azure DevOps Self-Hosted Agent — KEDA ScaledJob (Dynamic Scale-to-Zero)
+# Azure DevOps Self-Hosted Agent - KEDA ScaledJob (Dynamic Scale-to-Zero)
 # Agent Image:  ${agentImage}
 # Scaling:      ${minRep}..${maxRep} ephemeral (--once) pods driven by pool queue depth
 # Docs:         https://keda.sh/docs/latest/scalers/azure-pipelines/
@@ -1602,7 +1602,7 @@ export function generateDockerComposeStack(inputConfig) {
     .join('\n');
 
   const composeYaml = `# =============================================================================
-# Self-Hosted DevOps — Docker Compose Single-Host / Local Rollout
+# Self-Hosted DevOps - Docker Compose Single-Host / Local Rollout
 # Runner: ${runnerMeta.name}
 # Image:  ${imgInfo.ref}
 # =============================================================================
@@ -1749,7 +1749,7 @@ export function generateStackBundleFiles(inputConfig, verificationReport = null)
   if (target === 'kubernetes') {
     const k8sStack = generateKubernetesStack(cfg);
     deployFile = { name: k8sStack.primaryFilename, content: k8sStack.primaryManifest };
-    deploySummary = `Kubernetes — ${k8sStack.methodLabel} (${k8sStack.scaleSummary})`;
+    deploySummary = `Kubernetes - ${k8sStack.methodLabel} (${k8sStack.scaleSummary})`;
     deploySteps = k8sStack.deployCmd;
   } else if (target === 'docker') {
     const dockerStack = generateDockerComposeStack(cfg);
@@ -1767,7 +1767,7 @@ export function generateStackBundleFiles(inputConfig, verificationReport = null)
   if (verificationReport && Array.isArray(verificationReport.findings)) {
     const rows = verificationReport.findings.length
       ? verificationReport.findings
-          .map((f) => `- **[${f.severity.toUpperCase()} / ${f.id}] ${f.title}** — *Error mode:* ${f.errorMode} *Fix:* ${f.remediation}`)
+          .map((f) => `- **[${f.severity.toUpperCase()} / ${f.id}] ${f.title}** - *Error mode:* ${f.errorMode} *Fix:* ${f.remediation}`)
           .join('\n')
       : '- All security, network, and operational checks passed with no error modes detected.';
     verifySection = `\n## Verification & Error-Mode Audit\n\n${rows}\n`;
@@ -1788,11 +1788,11 @@ Generated by the [Self-Hosted DevOps Stack Builder](https://${REPO_OWNER}.github
 ${verifySection}
 ## Included Files
 
-1. \`Dockerfile\` — ${imgInfo.needsBuild ? 'BuildKit runner image' : 'Prebuilt image reference / extension template'}
-2. \`${deployFile.name}\` — Ready-to-use deployment configuration
-3. \`${ci.filename}\` — Automated ${ci.platformLabel} build, Trivy CVE scan, Syft SBOM & Cosign signing pipeline
-4. \`${blueprint.filename}\` — Machine-readable Stack Blueprint JSON for AI-safe adoption and auditing
-5. \`environment-architecture.svg\` — Environment architecture diagram (base, perimeters, layers, touch points, adjacent components)
+1. \`Dockerfile\` - ${imgInfo.needsBuild ? 'BuildKit runner image' : 'Prebuilt image reference / extension template'}
+2. \`${deployFile.name}\` - Ready-to-use deployment configuration
+3. \`${ci.filename}\` - Automated ${ci.platformLabel} build, Trivy CVE scan, Syft SBOM & Cosign signing pipeline
+4. \`${blueprint.filename}\` - Machine-readable Stack Blueprint JSON for AI-safe adoption and auditing
+5. \`environment-architecture.svg\` - Environment architecture diagram (base, perimeters, layers, touch points, adjacent components)
 
 ## Quick Start
 
