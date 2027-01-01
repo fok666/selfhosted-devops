@@ -6,6 +6,8 @@ on:
     paths-ignore:
       - '**.md'
       - 'docs/**'
+      - 'bin/**'
+      - 'package.json'
       - 'LICENSE'
       - '.gitignore'
   pull_request:
@@ -13,6 +15,8 @@ on:
     paths-ignore:
       - '**.md'
       - 'docs/**'
+      - 'bin/**'
+      - 'package.json'
       - 'LICENSE'
       - '.gitignore'
 
@@ -24,8 +28,8 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  terraform-validation:
-    name: Validate Terraform Configurations
+  terraform-check:
+    name: Terraform Check (${{ matrix.terraform-dir }})
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -71,94 +75,32 @@ jobs:
         run: terraform validate -no-color
         working-directory: ${{ matrix.terraform-dir }}
 
-      - name: Comment PR (if applicable)
-        if: >-
-          github.event_name == 'pull_request' &&
-          github.event.pull_request.head.repo.full_name == github.repository &&
-          (steps.fmt.outcome == 'failure' || steps.validate.outcome == 'failure')
-        uses: actions/github-script@v9
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          script: |
-            const output = `#### Terraform Validation Results for \`${{ matrix.terraform-dir }}\`
-
-            #### Format Check 🖌 \`${{ steps.fmt.outcome }}\`
-            #### Initialization ⚙️ \`${{ steps.init.outcome }}\`
-            #### Validation 🤖 \`${{ steps.validate.outcome }}\`
-
-            *Pusher: @${{ github.actor }}, Action: \`${{ github.event_name }}\`*`;
-
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: output
-            })
-
-  terraform-test:
-    name: Run Terraform Tests
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write
-
-    strategy:
-      matrix:
-        include:
-          # Module tests
-          - test-dir: modules/aws-asg
-            name: AWS ASG Module
-          - test-dir: modules/azure-vmss
-            name: Azure VMSS Module
-          # Integration tests
-          - test-dir: aws/gitlab-runner
-            name: AWS GitLab Runner
-          - test-dir: aws/github-runner
-            name: AWS GitHub Runner
-          - test-dir: aws/azure-devops-agent
-            name: AWS Azure DevOps Agent
-          - test-dir: aws/ec2-single
-            name: AWS EC2 Single Host
-          - test-dir: aws/eks
-            name: AWS EKS Cluster
-          - test-dir: azure/gitlab-runner
-            name: Azure GitLab Runner
-          - test-dir: azure/github-runner
-            name: Azure GitHub Runner
-          - test-dir: azure/azure-devops-agent
-            name: Azure Azure DevOps Agent
-          - test-dir: azure/aks
-            name: Azure AKS Cluster
-      fail-fast: false
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v4
-        with:
-          terraform_version: ~1.17.0
-
-      - name: Terraform Init
-        run: terraform init -backend=false
-        working-directory: ${{ matrix.test-dir }}
-
       - name: Run Terraform Tests
         id: test
         run: |
-          echo "Running tests for ${{ matrix.name }}..."
           if [ -d "tests" ]; then
             terraform test -verbose
-            echo "test_status=passed" >> $GITHUB_OUTPUT
+            echo "test_status=passed" >> "$GITHUB_OUTPUT"
           else
-            echo "⚠️  No tests found in ${{ matrix.test-dir }}/tests"
-            echo "test_status=skipped" >> $GITHUB_OUTPUT
+            echo "No tests found in ${{ matrix.terraform-dir }}/tests"
+            echo "test_status=skipped" >> "$GITHUB_OUTPUT"
           fi
-        working-directory: ${{ matrix.test-dir }}
-        continue-on-error: false
+        working-directory: ${{ matrix.terraform-dir }}
 
-      - name: Comment Test Results on PR
+      - name: Setup TFLint
+        uses: terraform-linters/setup-tflint@v6
+        with:
+          tflint_version: latest
+
+      - name: Run TFLint
+        id: lint
+        run: |
+          tflint --init
+          tflint --format compact
+        working-directory: ${{ matrix.terraform-dir }}
+        continue-on-error: true
+
+      - name: Comment PR on failure
         if: >-
           failure() &&
           github.event_name == 'pull_request' &&
@@ -167,21 +109,12 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
-            const output = `#### Terraform Test Results for \`${{ matrix.name }}\`
+            const output = `#### Terraform Check Results for \`${{ matrix.terraform-dir }}\`
 
-            **Status:** ${{ steps.test.outputs.test_status == 'passed' && '✅ Passed' || '⚠️ Skipped' }}
-
-            <details>
-            <summary>Test Details</summary>
-
-            Tests validate:
-            - Variable validation and constraints
-            - Security defaults (IMDSv2, no SSH, encryption)
-            - Cost optimization (spot instances, scale-to-zero)
-            - Autoscaling configuration
-            - Network isolation
-
-            </details>
+            - Format Check: \`${{ steps.fmt.outcome }}\`
+            - Init: \`${{ steps.init.outcome }}\`
+            - Validate: \`${{ steps.validate.outcome }}\`
+            - Tests: \`${{ steps.test.outcome }}\`
 
             *Pusher: @${{ github.actor }}, Action: \`${{ github.event_name }}\`*`;
 
@@ -191,44 +124,6 @@ jobs:
               repo: context.repo.repo,
               body: output
             })
-
-  terraform-lint:
-    name: Lint Terraform with tflint
-    runs-on: ubuntu-latest
-
-    strategy:
-      matrix:
-        terraform-dir:
-          - aws/azure-devops-agent
-          - aws/ec2-single
-          - aws/eks
-          - aws/github-runner
-          - aws/gitlab-runner
-          - azure/aks
-          - azure/azure-devops-agent
-          - azure/github-runner
-          - azure/gitlab-runner
-          - modules/aws-asg
-          - modules/azure-vmss
-      fail-fast: false
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Setup TFLint
-        uses: terraform-linters/setup-tflint@v6
-        with:
-          tflint_version: latest
-
-      - name: Initialize TFLint
-        run: tflint --init
-        working-directory: ${{ matrix.terraform-dir }}
-
-      - name: Run TFLint
-        run: tflint --format compact
-        working-directory: ${{ matrix.terraform-dir }}
-        continue-on-error: true
 
   security-scan:
     name: Security Scan with Trivy
@@ -260,7 +155,7 @@ jobs:
   summary:
     name: Validation Summary
     runs-on: ubuntu-latest
-    needs: [terraform-validation, terraform-test, terraform-lint, security-scan]
+    needs: [terraform-check, security-scan]
     if: always()
 
     steps:
@@ -270,15 +165,10 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| Job | Status |" >> $GITHUB_STEP_SUMMARY
           echo "|-----|--------|" >> $GITHUB_STEP_SUMMARY
-          echo "| Terraform Validation | ${{ needs.terraform-validation.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Terraform Tests | ${{ needs.terraform-test.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Terraform Lint | ${{ needs.terraform-lint.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Terraform Check | ${{ needs.terraform-check.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Security Scan | ${{ needs.security-scan.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Note:** Documentation checks run in separate Documentation workflow" >> $GITHUB_STEP_SUMMARY
 
-          if [ "${{ needs.terraform-validation.result }}" != "success" ] || \
-             [ "${{ needs.terraform-test.result }}" != "success" ]; then
+          if [ "${{ needs.terraform-check.result }}" != "success" ]; then
             echo "❌ Terraform validation or tests failed"
             exit 1
           fi
