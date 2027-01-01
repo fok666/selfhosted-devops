@@ -93,13 +93,13 @@ write_files:
     content: |
       #!/bin/bash
       set -e
-      
+
       GITHUB_URL="${github_url}"
       GITHUB_TOKEN="${github_token}"
       RUNNER_LABELS="${runner_labels}"
       RUNNER_COUNT="${runner_count}"
       DOCKER_IMAGE="${runner_docker_image}"
-      
+
       # Production Features Configuration
       ENABLE_CACHE="${enable_distributed_cache}"
       CACHE_STORAGE_ACCOUNT="${cache_storage_account_name}"
@@ -108,7 +108,7 @@ write_files:
       CACHE_SHARED="${cache_shared}"
       ENABLE_MONITORING="${enable_runner_monitoring}"
       METRICS_PORT="${metrics_port}"
-      
+
       # Auto-detect runner count based on CPU count if runner_count is 0
       if [ "$RUNNER_COUNT" = "0" ]; then
         CPU_COUNT=$(nproc)
@@ -131,28 +131,28 @@ write_files:
         fi
         echo "Auto-detected $CPU_COUNT CPUs, will run $RUNNER_COUNT runners"
       fi
-      
+
       # Calculate CPU limit per runner
       CPU_COUNT=$(nproc)
       MAX_CPU=$((CPU_COUNT / RUNNER_COUNT))
       [ $MAX_CPU -lt 1 ] && MAX_CPU=1
-      
+
       echo "Starting $RUNNER_COUNT GitHub runner(s)..."
-      
+
       for R in $(seq 1 $RUNNER_COUNT); do
         RUNNER_NAME="runner-$(hostname)-$R"
         WORK_DIR="/mnt/runner$R/_work"
         CONTAINER_NAME="github-runner-$R"
-        
+
         mkdir -p "$WORK_DIR"
-        
+
         echo "Starting runner $R/$RUNNER_COUNT: $RUNNER_NAME"
-        
+
         if docker ps -a --format '{{.Names}}' | grep -q "^$${CONTAINER_NAME}$"; then
           echo "  Removing existing container: $CONTAINER_NAME"
           docker rm -f "$CONTAINER_NAME" > /dev/null 2>&1 || true
         fi
-        
+
         # Build docker run command safely using an array
         DOCKER_ARGS=(
           --privileged --tty --detach --cpus="$${MAX_CPU}"
@@ -162,7 +162,7 @@ write_files:
           -e RUNNER_LABELS="$RUNNER_LABELS"
           -e RUNNER_WORK_DIRECTORY="/_work"
         )
-        
+
         # Add cache configuration if enabled
         if [ "$ENABLE_CACHE" = "true" ]; then
           echo "  Enabling Azure Blob Storage cache"
@@ -170,14 +170,14 @@ write_files:
           DOCKER_ARGS+=(-e "ACTIONS_CACHE_URL=$${CACHE_URL}")
           DOCKER_ARGS+=(-e "ACTIONS_RUNTIME_TOKEN=$${CACHE_STORAGE_KEY}")
         fi
-        
+
         # Add monitoring configuration if enabled
         if [ "$ENABLE_MONITORING" = "true" ]; then
           RUNNER_METRICS_PORT=$((METRICS_PORT + R - 1))
           echo "  Enabling metrics on port $RUNNER_METRICS_PORT"
-          DOCKER_ARGS+=(-p "$RUNNER_METRICS_PORT:$METRICS_PORT")
+          DOCKER_ARGS+=(-p "127.0.0.1:$RUNNER_METRICS_PORT:$METRICS_PORT")
         fi
-        
+
         DOCKER_ARGS+=(
           -v /var/run/docker.sock:/var/run/docker.sock
           -v "$WORK_DIR":/_work
@@ -185,29 +185,29 @@ write_files:
           --name "$CONTAINER_NAME"
           "$DOCKER_IMAGE"
         )
-        
+
         # Execute docker run
         docker run "$${DOCKER_ARGS[@]}"
-        
+
         echo "  Container $CONTAINER_NAME started successfully"
       done
-      
+
       echo "All runners started successfully!"
-  
+
   - path: /opt/configure-logging.sh
     permissions: '0755'
     content: |
       #!/bin/bash
       set -e
-      
+
       ENABLE_LOGGING="${enable_centralized_logging}"
       WORKSPACE_ID="${log_analytics_workspace_id}"
-      
+
       if [ "$ENABLE_LOGGING" != "true" ]; then
         echo "Centralized logging is disabled"
         exit 0
       fi
-      
+
       echo "Centralized logging enabled (workspace: $WORKSPACE_ID)."
       echo "Logs are collected via the Azure Monitor Agent (AMA) VMSS extension."
       echo "Ensure a Data Collection Rule (DCR) is associated with this VMSS to collect:"
@@ -220,17 +220,17 @@ runcmd:
   # Start and enable Docker
   - systemctl start docker
   - systemctl enable docker
-  
+
   # Add admin user to docker group
   - usermod -aG docker azureuser
-  
+
   # Configure centralized logging if enabled
   - /opt/configure-logging.sh >> /var/log/logging-setup.log 2>&1
-  
+
   # Enable and start VMSS Spot eviction monitor (5s polling for 30s eviction window)
   - systemctl daemon-reload
   - systemctl enable --now vmss-monitor.service
-  
+
   # Start GitHub runners
   - sleep 10
   - /opt/run-github-runners.sh >> /var/log/github-runner-init.log 2>&1

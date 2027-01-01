@@ -45,3 +45,7 @@ Thumbs.db
 *.backup
 *.bak
 *.orig
+
+# Tooling / local caches
+.cachebro/
+*tokens*.json

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2154 # Variables below are interpolated by Terraform templatefile()
 set -euo pipefail
 
 apt-get update

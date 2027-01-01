@@ -158,17 +158,17 @@ for R in $(seq 1 $RUNNER_COUNT); do
   CONFIG_DIR="/mnt/gitlab-runner$R/config"
   DATA_DIR="/mnt/gitlab-runner$R/data"
   CONTAINER_NAME="gitlab-runner-$R"
-  
+
   mkdir -p "$CONFIG_DIR"
   mkdir -p "$DATA_DIR"
-  
+
   echo "Starting runner $R/$RUNNER_COUNT: $RUNNER_NAME"
-  
+
   if docker ps -a --format '{{.Names}}' | grep -q "^$${CONTAINER_NAME}$"; then
     echo "  Removing existing container: $CONTAINER_NAME"
     docker rm -f "$CONTAINER_NAME" > /dev/null 2>&1 || true
   fi
-  
+
   # Build docker run command safely using an array
   DOCKER_ARGS=(
     --privileged --tty --detach --cpus="$MAX_CPU"
@@ -182,15 +182,15 @@ for R in $(seq 1 $RUNNER_COUNT); do
     -e RUNNER_LOCKED="false"
     -e RUNNER_ACCESS_LEVEL="not_protected"
   )
-  
+
   # Add monitoring configuration if enabled
   if [ "$ENABLE_MONITORING" = "true" ]; then
     RUNNER_METRICS_PORT=$((METRICS_PORT + R - 1))
     echo "  Enabling Prometheus metrics on port $RUNNER_METRICS_PORT"
-    DOCKER_ARGS+=(-p "$RUNNER_METRICS_PORT:$METRICS_PORT")
+    DOCKER_ARGS+=(-p "127.0.0.1:$RUNNER_METRICS_PORT:$METRICS_PORT")
     DOCKER_ARGS+=(-e "RUNNER_LISTEN_ADDRESS=:$METRICS_PORT")
   fi
-  
+
   DOCKER_ARGS+=(
     -v "$CONFIG_DIR":/etc/gitlab-runner
     -v "$DATA_DIR":/runner
@@ -199,20 +199,20 @@ for R in $(seq 1 $RUNNER_COUNT); do
     --name "$CONTAINER_NAME"
     "$DOCKER_IMAGE"
   )
-  
+
   # Execute docker run
   docker run "$${DOCKER_ARGS[@]}"
-  
+
   echo "  Container $CONTAINER_NAME started successfully"
-  
+
   # Configure distributed cache if enabled
   if [ "$ENABLE_CACHE" = "true" ]; then
     echo "  Configuring S3 distributed cache..."
-    
+
     # Wait for config.toml to be created
     sleep 5
     CONFIG_FILE="$CONFIG_DIR/config.toml"
-    
+
     # Determine cache path based on sharing preference
     if [ "$CACHE_SHARED" = "true" ]; then
       CACHE_PATH="gitlab-runner"
@@ -221,15 +221,15 @@ for R in $(seq 1 $RUNNER_COUNT); do
       CACHE_PATH="gitlab-runner-$R"
       echo "    Using isolated cache for this runner"
     fi
-    
+
     # Use AWS region from variable or default to us-east-1
     CACHE_REGION="$${CACHE_S3_REGION:-us-east-1}"
-    
+
     # Add cache configuration to config.toml under [[runners]]
     if [ -f "$CONFIG_FILE" ]; then
       # Backup original config
       cp "$CONFIG_FILE" "$CONFIG_FILE.bak"
-      
+
       # Append cache configuration under the [[runners]] table
       cat >> "$CONFIG_FILE" << CACHEEOF
 
@@ -242,9 +242,9 @@ for R in $(seq 1 $RUNNER_COUNT); do
       BucketName = "$CACHE_S3_BUCKET"
       BucketLocation = "$CACHE_REGION"
 CACHEEOF
-      
+
       echo "    Cache configured: s3://$CACHE_S3_BUCKET/$CACHE_PATH"
-      
+
       # Restart runner to apply cache configuration
       docker restart "$CONTAINER_NAME" > /dev/null 2>&1
       echo "    Runner restarted with cache configuration"
@@ -266,13 +266,13 @@ sleep 10
 ENABLE_LOGGING="${enable_centralized_logging}"
 if [ "$ENABLE_LOGGING" = "true" ]; then
   echo "Configuring CloudWatch Logs..."
-  
+
   # Install CloudWatch agent (architecture-aware for amd64/arm64)
   DEB_ARCH=$(dpkg --print-architecture)
   wget -q "https://s3.amazonaws.com/amazoncloudwatch-agent/ubuntu/$DEB_ARCH/latest/amazon-cloudwatch-agent.deb"
   dpkg -i -E ./amazon-cloudwatch-agent.deb
   rm amazon-cloudwatch-agent.deb
-  
+
   # Create CloudWatch agent configuration
   cat > /opt/aws/amazon-cloudwatch-agent/etc/config.json << 'CWEOF'
 {
@@ -298,14 +298,14 @@ if [ "$ENABLE_LOGGING" = "true" ]; then
   }
 }
 CWEOF
-  
+
   # Start CloudWatch agent
   /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
     -a fetch-config \
     -m ec2 \
     -s \
     -c file:/opt/aws/amazon-cloudwatch-agent/etc/config.json
-  
+
   echo "CloudWatch Logs configured successfully"
 fi
 

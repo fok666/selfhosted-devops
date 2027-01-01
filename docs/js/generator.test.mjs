@@ -612,3 +612,92 @@ test('validateConfig blocks incompatible combinations (K8S-003, COMPAT-005..008)
   assert.ok(ids3.includes('COMPAT-007'), 'Expected COMPAT-007 info for single-host ephemeral mode');
   assert.ok(ids3.includes('COMPAT-008'), 'Expected COMPAT-008 info for non-root docker-cli socket GID');
 });
+
+
+test('generateTerraformStack emits only variables declared in each root variables.tf', () => {
+  const combos = [
+    { runner: 'github-runner', target: 'aws' },
+    { runner: 'gitlab-runner', target: 'aws' },
+    { runner: 'azure-devops-agent', target: 'aws' },
+    { runner: 'github-runner', target: 'azure' },
+    { runner: 'gitlab-runner', target: 'azure' },
+    { runner: 'azure-devops-agent', target: 'azure' },
+    { runner: 'github-runner', target: 'aws-ec2' },
+    { runner: 'gitlab-runner', target: 'aws-ec2' },
+    { runner: 'azure-devops-agent', target: 'aws-ec2' },
+    { runner: 'github-runner', target: 'aws-eks' },
+    { runner: 'gitlab-runner', target: 'aws-eks' },
+    { runner: 'azure-devops-agent', target: 'aws-eks' },
+    { runner: 'github-runner', target: 'azure-aks' },
+    { runner: 'gitlab-runner', target: 'azure-aks' },
+    { runner: 'azure-devops-agent', target: 'azure-aks' }
+  ];
+
+  for (const { runner, target } of combos) {
+    const stack = generateTerraformStack({
+      runner,
+      infra: {
+        deploymentTarget: target,
+        tier: 'production',
+        useSpot: true,
+        privateNetwork: true,
+        distributedCache: true,
+        centralizedLogging: true,
+        runnerMonitoring: true
+      }
+    });
+
+    const varsPath = new URL(`../../${stack.directory}/variables.tf`, import.meta.url);
+    const varsContent = fs.readFileSync(varsPath, 'utf8');
+    const declaredVars = new Set(
+      [...varsContent.matchAll(/^variable\s+"([^"]+)"/gm)].map((m) => m[1])
+    );
+
+    const emittedKeys = [...stack.tfvars.matchAll(/^([a-zA-Z_][a-zA-Z0-9_]*)\s*=/gm)].map((m) => m[1]);
+    assert.ok(emittedKeys.length > 0, `Expected tfvars keys for ${stack.directory}`);
+
+    for (const key of emittedKeys) {
+      assert.ok(
+        declaredVars.has(key),
+        `Emitted tfvars key "${key}" is not declared in ${stack.directory}/variables.tf`
+      );
+    }
+  }
+});
+
+test('estimateMonthlyCost differentiates deployment targets, NAT Gateway, and EKS control plane', () => {
+  const dockerCost = estimateMonthlyCost({ infra: { deploymentTarget: 'docker' } });
+  assert.equal(dockerCost.low, 0);
+  assert.equal(dockerCost.high, 0);
+
+  const ec2Cost = estimateMonthlyCost({
+    infra: { deploymentTarget: 'aws-ec2', tier: 'production', useSpot: true, privateNetwork: false }
+  });
+  const asgCost = estimateMonthlyCost({
+    infra: { deploymentTarget: 'aws', tier: 'production', useSpot: true, privateNetwork: false }
+  });
+  assert.ok(ec2Cost.low < asgCost.low, 'Single EC2 host should cost less than multi-node ASG');
+
+  const asgPrivateCost = estimateMonthlyCost({
+    infra: { deploymentTarget: 'aws', tier: 'production', useSpot: true, privateNetwork: true }
+  });
+  assert.ok(asgPrivateCost.low > asgCost.low, 'Private AWS ASG should include NAT Gateway cost');
+
+  const eksCost = estimateMonthlyCost({
+    infra: { deploymentTarget: 'aws-eks', tier: 'production', useSpot: true, privateNetwork: false, scaleToZero: false }
+  });
+  const aksCost = estimateMonthlyCost({
+    infra: { deploymentTarget: 'azure-aks', tier: 'production', useSpot: true, privateNetwork: false, scaleToZero: false }
+  });
+  assert.ok(eksCost.low >= 73, 'EKS cost must include $73/mo control plane fee');
+  assert.ok(aksCost.low > 0, 'AKS cost must be positive');
+});
+
+test('highlightCode supports json language without altering textContent', () => {
+  const sample = JSON.stringify({ schemaVersion: '1.0.0', enabled: true, count: 3, tag: '<your-org>' }, null, 2);
+  const html = highlightCode(sample, 'json');
+  assert.match(html, /class="hl-key"/);
+  assert.match(html, /class="hl-bool"/);
+  assert.match(html, /class="hl-number"/);
+  assert.match(html, /class="hl-placeholder"/);
+});

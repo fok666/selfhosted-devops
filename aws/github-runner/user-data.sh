@@ -157,16 +157,16 @@ for R in $(seq 1 $RUNNER_COUNT); do
   RUNNER_NAME="runner-$(hostname)-$R"
   WORK_DIR="/mnt/runner$R/_work"
   CONTAINER_NAME="github-runner-$R"
-  
+
   mkdir -p "$WORK_DIR"
-  
+
   echo "Starting runner $R/$RUNNER_COUNT: $RUNNER_NAME"
-  
+
   if docker ps -a --format '{{.Names}}' | grep -q "^$${CONTAINER_NAME}$"; then
     echo "  Removing existing container: $CONTAINER_NAME"
     docker rm -f "$CONTAINER_NAME" > /dev/null 2>&1 || true
   fi
-  
+
   # Build docker run command safely using an array
   DOCKER_ARGS=(
     --privileged --tty --detach --cpus="$${MAX_CPU}"
@@ -176,20 +176,20 @@ for R in $(seq 1 $RUNNER_COUNT); do
     -e RUNNER_LABELS="$RUNNER_LABELS"
     -e RUNNER_WORK_DIRECTORY="/_work"
   )
-  
+
   # Add cache configuration if enabled
   if [ "$ENABLE_CACHE" = "true" ]; then
     echo "  Enabling S3 cache"
     DOCKER_ARGS+=(-e "ACTIONS_CACHE_URL=https://s3.$${CACHE_S3_REGION}.amazonaws.com/$${CACHE_S3_BUCKET}")
   fi
-  
+
   # Add monitoring configuration if enabled
   if [ "$ENABLE_MONITORING" = "true" ]; then
     RUNNER_METRICS_PORT=$((METRICS_PORT + R - 1))
     echo "  Enabling metrics on port $RUNNER_METRICS_PORT"
-    DOCKER_ARGS+=(-p "$RUNNER_METRICS_PORT:$METRICS_PORT")
+    DOCKER_ARGS+=(-p "127.0.0.1:$RUNNER_METRICS_PORT:$METRICS_PORT")
   fi
-  
+
   DOCKER_ARGS+=(
     -v /var/run/docker.sock:/var/run/docker.sock
     -v "$WORK_DIR":/_work
@@ -197,10 +197,10 @@ for R in $(seq 1 $RUNNER_COUNT); do
     --name "$CONTAINER_NAME"
     "$DOCKER_IMAGE"
   )
-  
+
   # Execute docker run
   docker run "$${DOCKER_ARGS[@]}"
-  
+
   echo "  Container $CONTAINER_NAME started successfully"
 done
 
@@ -213,13 +213,13 @@ chmod 700 /opt/run-github-runners.sh
 ENABLE_LOGGING="${enable_centralized_logging}"
 if [ "$ENABLE_LOGGING" = "true" ]; then
   echo "Configuring CloudWatch Logs..."
-  
+
   # Install CloudWatch agent (architecture-aware for amd64/arm64)
   DEB_ARCH=$(dpkg --print-architecture)
   wget -q "https://s3.amazonaws.com/amazoncloudwatch-agent/ubuntu/$DEB_ARCH/latest/amazon-cloudwatch-agent.deb"
   dpkg -i -E ./amazon-cloudwatch-agent.deb
   rm amazon-cloudwatch-agent.deb
-  
+
   # Create CloudWatch agent configuration
   cat > /opt/aws/amazon-cloudwatch-agent/etc/config.json << 'CWEOF'
 {
@@ -245,14 +245,14 @@ if [ "$ENABLE_LOGGING" = "true" ]; then
   }
 }
 CWEOF
-  
+
   # Start CloudWatch agent
   /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
     -a fetch-config \
     -m ec2 \
     -s \
     -c file:/opt/aws/amazon-cloudwatch-agent/etc/config.json
-  
+
   echo "CloudWatch Logs configured successfully"
 fi
 

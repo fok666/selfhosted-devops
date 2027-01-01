@@ -105,6 +105,18 @@ else
     failed_tests+=("AWS Azure DevOps Agent")
 fi
 
+if run_tests "aws/ec2-single" "AWS EC2 Single Host"; then
+    passed_tests+=("AWS EC2 Single Host")
+else
+    failed_tests+=("AWS EC2 Single Host")
+fi
+
+if run_tests "aws/eks" "AWS EKS Cluster"; then
+    passed_tests+=("AWS EKS Cluster")
+else
+    failed_tests+=("AWS EKS Cluster")
+fi
+
 # Test Azure configurations
 echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 echo -e "${BLUE}AZURE INTEGRATION TESTS${NC}"
@@ -127,6 +139,12 @@ if run_tests "azure/azure-devops-agent" "Azure Azure DevOps Agent"; then
     passed_tests+=("Azure Azure DevOps Agent")
 else
     failed_tests+=("Azure Azure DevOps Agent")
+fi
+
+if run_tests "azure/aks" "Azure AKS Cluster"; then
+    passed_tests+=("Azure AKS Cluster")
+else
+    failed_tests+=("Azure AKS Cluster")
 fi
 
 # Summary

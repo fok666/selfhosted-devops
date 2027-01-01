@@ -723,18 +723,47 @@ export function generateCommands(inputConfig) {
 }
 
 /**
- * Estimate monthly infrastructure cost based on cloud, tier, Spot, ARM64, and add-ons.
+ * Estimate monthly infrastructure cost based on deployment target, cloud, tier,
+ * Spot, ARM64, private networking, scale-to-zero, and add-ons.
  */
 export function estimateMonthlyCost(inputConfig) {
   const cfg = normalizeConfig(inputConfig);
-  const { cloud, tier, useSpot, distributedCache, centralizedLogging, runnerMonitoring } = cfg.infra;
+  const {
+    deploymentTarget,
+    cloud,
+    tier,
+    useSpot,
+    privateNetwork,
+    scaleToZero,
+    distributedCache,
+    centralizedLogging,
+    runnerMonitoring
+  } = cfg.infra;
   const tierMeta = SIZING_TIERS[tier];
   const cloudMeta = CLOUD_PROVIDERS[cloud];
   const armOnly = cfg.platforms.length === 1 && cfg.platforms[0] === 'linux/arm64';
   const arch = armOnly ? 'arm64' : 'amd64';
   const instanceType = cloudMeta.instanceMap[tier][arch];
 
+  if (deploymentTarget === 'docker') {
+    return {
+      low: 0,
+      high: 0,
+      instanceType: 'Existing host',
+      archLabel: armOnly ? 'ARM64 (Graviton/Ampere)' : 'AMD64 (x86-64)',
+      spotLabel: 'Self-managed host ($0 cloud infra)'
+    };
+  }
+
   let [low, high] = tierMeta.baseMonthlyUsd[cloud];
+
+  // Single EC2 host runs 1 instance instead of an autoscaling multi-node pool
+  if (deploymentTarget === 'aws-ec2') {
+    const scaleFactor = Math.max(1, tierMeta.desired || 1);
+    low = Math.round(low / scaleFactor);
+    high = Math.round(high / Math.max(1, Math.min(scaleFactor + 1, tierMeta.max || 1)));
+  }
+
   if (useSpot) {
     low = Math.round(low * 0.4);
     high = Math.round(high * 0.45);
@@ -742,6 +771,24 @@ export function estimateMonthlyCost(inputConfig) {
   if (armOnly) {
     low = Math.round(low * 0.78);
     high = Math.round(high * 0.8);
+  }
+
+  // Scale-to-zero reduces idle compute spend on Kubernetes / minimal pools
+  if (scaleToZero && (deploymentTarget === 'kubernetes' || deploymentTarget === 'aws-eks' || deploymentTarget === 'azure-aks')) {
+    low = Math.round(low * 0.25);
+    high = Math.round(high * 0.65);
+  }
+
+  // Managed Kubernetes control plane
+  if (deploymentTarget === 'aws-eks') {
+    low += 73;
+    high += 73;
+  }
+
+  // AWS NAT Gateway for private subnets (~$32/mo baseline)
+  if (privateNetwork && (deploymentTarget === 'aws' || deploymentTarget === 'aws-eks')) {
+    low += 32;
+    high += 45;
   }
 
   // Add-on estimates

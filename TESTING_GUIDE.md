@@ -51,7 +51,7 @@ terraform test
 #### Deploy Test Environment
 
 ```bash
-cd azure/gitlab-runner  # or aws/gitlab-runner
+cd azure/gitlab-runner  # For aws/gitlab-runner, use min_size / max_size instead of min_instances / max_instances
 
 # Minimal test configuration
 cat > terraform.tfvars << EOF
