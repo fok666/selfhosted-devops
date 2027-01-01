@@ -191,7 +191,7 @@ for A in $(seq 1 "$AGENT_COUNT"); do
   if [ "$${#MONITORING_DOCKER_ARGS[@]}" -gt 0 ]; then
     DOCKER_ARGS+=("$${MONITORING_DOCKER_ARGS[@]}")
     AGENT_METRICS_PORT=$((METRICS_PORT + A - 1))
-    DOCKER_ARGS+=(-p "$AGENT_METRICS_PORT:$METRICS_PORT")
+    DOCKER_ARGS+=(-p "127.0.0.1:$AGENT_METRICS_PORT:$METRICS_PORT")
     echo "  Exposing metrics on host port $AGENT_METRICS_PORT"
   fi
   

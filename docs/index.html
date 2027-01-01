@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Self-Hosted DevOps - Custom Runner Image Builder</title>
-  <meta name="description" content="Stitch together your own self-hosted GitHub Actions, GitLab Runner, or Azure DevOps Agent Docker image." />
+  <title>Self-Hosted DevOps - Stack Builder</title>
+  <meta name="description" content="Compose self-hosted GitHub Actions, GitLab Runner, or Azure DevOps Agent container images and cloud/Kubernetes deployment stacks." />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -13,8 +13,8 @@
       <div class="brand">
         <div class="brand-logo" aria-hidden="true">SD</div>
         <div>
-          <h1>Self-Hosted DevOps Image Builder</h1>
-          <p class="subtitle">Stitch a custom CI/CD runner Dockerfile to build and run on your own infrastructure</p>
+          <h1>Self-Hosted DevOps Stack Builder</h1>
+          <p class="subtitle">Compose custom CI/CD runner images, Terraform stacks, Kubernetes scale-to-zero manifests, and CI pipelines</p>
         </div>
       </div>
       <div class="topbar-actions">
@@ -361,12 +361,12 @@
     <aside class="output-column" aria-label="Generated Outputs">
       <div class="output-card">
         <div class="tabs" role="tablist">
-          <button id="tab-btn-dockerfile" class="tab active" role="tab" aria-selected="true" aria-controls="tab-dockerfile" data-tab="dockerfile" type="button">Dockerfile</button>
-          <button id="tab-btn-architecture" class="tab" role="tab" aria-selected="false" aria-controls="tab-architecture" data-tab="architecture" type="button">Architecture</button>
-          <button id="tab-btn-commands" class="tab" role="tab" aria-selected="false" aria-controls="tab-commands" data-tab="commands" type="button">Build &amp; Run</button>
-          <button id="tab-btn-terraform" class="tab" role="tab" aria-selected="false" aria-controls="tab-terraform" data-tab="terraform" type="button">Deploy Stack</button>
-          <button id="tab-btn-ci" class="tab" role="tab" aria-selected="false" aria-controls="tab-ci" data-tab="ci" type="button">CI Pipeline</button>
-          <button id="tab-btn-blueprint" class="tab" role="tab" aria-selected="false" aria-controls="tab-blueprint" data-tab="blueprint" type="button">AI Blueprint</button>
+          <button id="tab-btn-dockerfile" class="tab active" role="tab" aria-selected="true" tabindex="0" aria-controls="tab-dockerfile" data-tab="dockerfile" type="button">Dockerfile</button>
+          <button id="tab-btn-architecture" class="tab" role="tab" aria-selected="false" tabindex="-1" aria-controls="tab-architecture" data-tab="architecture" type="button">Architecture</button>
+          <button id="tab-btn-commands" class="tab" role="tab" aria-selected="false" tabindex="-1" aria-controls="tab-commands" data-tab="commands" type="button">Build &amp; Run</button>
+          <button id="tab-btn-terraform" class="tab" role="tab" aria-selected="false" tabindex="-1" aria-controls="tab-terraform" data-tab="terraform" type="button">Deploy Stack</button>
+          <button id="tab-btn-ci" class="tab" role="tab" aria-selected="false" tabindex="-1" aria-controls="tab-ci" data-tab="ci" type="button">CI Pipeline</button>
+          <button id="tab-btn-blueprint" class="tab" role="tab" aria-selected="false" tabindex="-1" aria-controls="tab-blueprint" data-tab="blueprint" type="button">AI Blueprint</button>
         </div>
 
         <!-- TAB 1: DOCKERFILE -->
@@ -392,7 +392,7 @@
               <button id="download-diagram-btn" class="btn btn-primary btn-sm" type="button">Download SVG</button>
             </div>
           </div>
-          <div id="architecture-diagram-container" class="diagram-viewport" title="Click Expand for full-resolution view"></div>
+          <div id="architecture-diagram-container" class="diagram-viewport" role="button" tabindex="0" aria-label="Open full-size environment architecture diagram" title="Click or press Enter for full-resolution view"></div>
           <p class="diagram-note">
             Live environment diagram showing your <strong>infrastructure base</strong>, <strong>network &amp; trust perimeters</strong>, <strong>orchestration &amp; execution layers</strong>, <strong>user touch points</strong>, and <strong>adjacent services</strong>.
             Also included in <a href="https://github.com/fok666/selfhosted-devops/blob/main/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer">ARCHITECTURE.md ↗</a> and the downloadable <code>.zip</code> stack bundle.
@@ -400,7 +400,7 @@
         </div>
 
         <!-- TAB 2: BUILD & RUN -->
-        <div id="tab-commands" class="tab-panel" role="tabpanel">
+        <div id="tab-commands" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-commands">
           <div class="command-section">
             <div class="command-header">
               <h3>Build Locally</h3>

@@ -66,8 +66,8 @@ enable_distributed_cache = true
 cache_s3_bucket_name     = "my-runner-cache"
 
 # Optional
-cache_shared             = true     # Share cache between all runners
-cache_s3_region          = "us-east-1"
+cache_shared             = true          # Share cache between all runners
+cache_s3_bucket_region   = "us-east-1"   # GitHub / GitLab AWS roots (use cache_s3_region in aws/azure-devops-agent)
 ```
 
 **Setup Steps:**
@@ -173,7 +173,7 @@ GitLabRunner_CL
 ```hcl
 # Required
 enable_centralized_logging = true
-cloudwatch_log_group_name  = "/aws/runners/gitlab"
+log_group_name             = "/aws/runners/gitlab"  # GitHub / GitLab AWS roots (use cloudwatch_log_group_name in aws/azure-devops-agent)
 
 # Optional
 log_retention_days = 30  # 1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1827, 3653
@@ -437,158 +437,13 @@ groups:
 
 ---
 
-## Webhook-Based Scaling (GitHub Actions)
+## Event-Driven Scale-to-Zero (Kubernetes)
 
-Scales runners directly in response to GitHub `workflow_job` webhook events, cutting scale-out latency from 5-10 minutes (CPU-based) to under 1 minute and enabling reliable scale-to-zero.
+AWS ASG and Azure VMSS modules scale on VM CPU utilization, which is best suited for warm runner pools (`min >= 1`). For true event-driven scale-to-zero (scaling from `0` to `N` pods in seconds when CI jobs are queued), use the Kubernetes templates in [kubernetes/README.md](kubernetes/README.md) with `aws/eks`, `azure/aks`, or any existing cluster:
 
-### How It Works
-
-```mermaid
-graph LR
-    A[GitHub] -->|workflow_job webhook| B[Webhook Handler]
-    B -->|job queued| C[Scale Out ASG/VMSS]
-    B -->|job completed| D[Scale In ASG/VMSS]
-    C -->|new instance| E[Runner registers]
-    E -->|ready| A
-```
-
-### Configuration
-
-```hcl
-# GitHub runner only
-enable_webhook_scaling = true
-webhook_secret         = "your-secret-key-here"  # Generate with: openssl rand -hex 32
-webhook_port           = 8080
-```
-
-### Setup Steps
-
-#### 1. Deploy Infrastructure with Webhook Support
-
-```bash
-cd azure/github-runner  # or aws/github-runner
-
-# Add to terraform.tfvars
-cat >> terraform.tfvars << EOF
-enable_webhook_scaling = true
-webhook_secret         = "$(openssl rand -hex 32)"
-EOF
-
-terraform apply
-```
-
-#### 2. Configure GitHub Webhook
-
-**Repository Webhook:**
-
-1. Go to Repository → Settings → Webhooks → Add webhook
-2. Payload URL: `https://your-webhook-endpoint/webhook`
-3. Content type: `application/json`
-4. Secret: (use the webhook_secret from terraform.tfvars)
-5. Events: Select "Workflow jobs"
-6. Active: ✅ Checked
-
-**Organization Webhook:**
-
-1. Go to Organization → Settings → Webhooks → Add webhook
-2. Same configuration as repository webhook
-3. Events: Select "Workflow jobs"
-
-#### 3. Test Webhook
-
-Trigger a workflow and check:
-
-```bash
-# View webhook deliveries in GitHub
-# Repository → Settings → Webhooks → Recent Deliveries
-
-# Check webhook handler logs (Azure)
-az monitor log-analytics query \
-  --workspace your-workspace-id \
-  --analytics-query "WebhookHandler_CL | order by TimeGenerated desc | take 50"
-
-# Check webhook handler logs (AWS)
-aws logs tail /aws/runners/webhook --follow
-```
-
-### Required IAM Permissions
-
-#### Azure
-
-The webhook handler needs permissions to scale the VMSS:
-
-```json
-{
-  "permissions": [
-    {
-      "actions": [
-        "Microsoft.Compute/virtualMachineScaleSets/read",
-        "Microsoft.Compute/virtualMachineScaleSets/write"
-      ],
-      "notActions": [],
-      "dataActions": [],
-      "notDataActions": []
-    }
-  ]
-}
-```
-
-Apply via:
-```bash
-az role assignment create \
-  --assignee <webhook-identity> \
-  --role "Virtual Machine Contributor" \
-  --scope "/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Compute/virtualMachineScaleSets/{vmss}"
-```
-
-#### AWS
-
-The webhook handler Lambda needs:
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Effect": "Allow",
-      "Action": [
-        "autoscaling:DescribeAutoScalingGroups",
-        "autoscaling:SetDesiredCapacity",
-        "autoscaling:UpdateAutoScalingGroup"
-      ],
-      "Resource": "arn:aws:autoscaling:*:*:autoScalingGroup:*:autoScalingGroupName/github-runner-*"
-    }
-  ]
-}
-```
-
-### Scaling Logic
-
-**Scale Out (Job Queued):**
-```
-desired_capacity = current_running_jobs + queued_jobs + standby_count
-desired_capacity = min(desired_capacity, max_instances)
-```
-
-**Scale In (Job Completed):**
-```
-if idle_runners > standby_count:
-    desired_capacity = current_capacity - 1
-    desired_capacity = max(desired_capacity, min_instances)
-```
-
-### Cost Impact
-
-**Minimal** - Webhook handler uses:
-- **Azure**: Azure Functions Consumption Plan (~$0.20/month for 1M requests)
-- **AWS**: Lambda Free Tier covers most usage (~$0.20/month for 1M requests)
-
-### Performance Impact
-
-**Webhook Scaling:**
-- Scale-out latency: ~30-60 seconds (vs 5-10 minutes with CPU-based)
-- More predictable scaling behavior
-- Better resource utilization
+- **GitHub Actions**: Official Actions Runner Controller (ARC) via [kubernetes/github-runner/values-arc.yaml](kubernetes/github-runner/values-arc.yaml) (`minRunners: 0`)
+- **GitLab Runner**: Official Helm chart with Kubernetes executor via [kubernetes/gitlab-runner/values-helm.yaml](kubernetes/gitlab-runner/values-helm.yaml)
+- **Azure DevOps Agent**: KEDA `ScaledJob` via [kubernetes/azure-devops-agent/keda-scaledjob.yaml](kubernetes/azure-devops-agent/keda-scaledjob.yaml) (`minReplicaCount: 0`, ephemeral `--once`)
 
 ---
 
@@ -733,33 +588,6 @@ aws ec2 describe-security-groups --group-ids sg-xxx
 curl http://prometheus:9090/targets
 ```
 
-### Webhook Issues
-
-**Problem:** Webhook not triggering scaling
-
-**Solutions:**
-```bash
-# Check webhook deliveries in GitHub
-# Repository → Settings → Webhooks → Recent Deliveries
-
-# View webhook handler logs
-# Azure
-az monitor log-analytics query --workspace <id> --analytics-query "WebhookHandler_CL | take 20"
-
-# AWS
-aws logs tail /aws/runners/webhook --follow
-
-# Verify webhook secret matches
-echo -n "webhook-payload" | openssl dgst -sha256 -hmac "your-secret"
-
-# Check IAM permissions
-# Azure
-az role assignment list --assignee <webhook-identity>
-
-# AWS
-aws iam get-role-policy --role-name webhook-handler --policy-name webhook-policy
-```
-
 ---
 
 ## Cost Summary
@@ -772,7 +600,6 @@ Typical monthly costs for production deployment (10 runners, 20 jobs/day each):
 | **Distributed Caching** | $5-15 | $6-18 | 200-500 GB cache |
 | **Centralized Logging** | $10-30 | $5-15 | 10-30 GB/month logs |
 | **Runner Monitoring** | $0 | $0 | Included in infrastructure |
-| **Webhook Scaling** | $0.20 | $0.20 | Functions/Lambda |
 | **Total** | **$165-345** | **$161-333** | |
 
 **Cost Optimization Tips:**

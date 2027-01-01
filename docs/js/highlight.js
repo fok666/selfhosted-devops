@@ -165,13 +165,38 @@ function highlightYaml(code) {
     .join('\n');
 }
 
+function highlightJson(code) {
+  return String(code)
+    .split('\n')
+    .map((rawLine) => {
+      const escaped = escapeHtml(rawLine);
+      return escaped.replace(
+        /("([^"\\]|\\.)*"(?=\s*:))|("([^"\\]|\\.)*")|\b(true|false|null)\b|(-?\b\d+(?:\.\d+)?\b)/g,
+        (tok, key, _k, str, _s, bool, num) => {
+          if (key) return wrap('key', tok);
+          if (str) {
+            if (tok.includes('&lt;REPLACE') || tok.includes('&lt;your-')) {
+              return wrap('placeholder', tok);
+            }
+            return wrap('string', tok);
+          }
+          if (bool) return wrap('bool', tok);
+          if (num) return wrap('number', tok);
+          return tok;
+        }
+      );
+    })
+    .join('\n');
+}
+
 /**
- * Highlight code for a supported language ('dockerfile' | 'bash' | 'hcl' | 'yaml').
+ * Highlight code for a supported language ('dockerfile' | 'bash' | 'hcl' | 'yaml' | 'json').
  * Returns safe HTML string suitable for `element.innerHTML`.
  */
 export function highlightCode(code, language = 'bash') {
   if (language === 'dockerfile') return highlightDockerfile(code);
   if (language === 'hcl') return highlightHcl(code);
   if (language === 'yaml') return highlightYaml(code);
+  if (language === 'json') return highlightJson(code);
   return highlightBash(code);
 }

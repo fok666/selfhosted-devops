@@ -187,7 +187,7 @@ for R in $(seq 1 $RUNNER_COUNT); do
   if [ "$ENABLE_MONITORING" = "true" ]; then
     RUNNER_METRICS_PORT=$((METRICS_PORT + R - 1))
     echo "  Enabling metrics on port $RUNNER_METRICS_PORT"
-    DOCKER_ARGS+=(-p "$RUNNER_METRICS_PORT:$METRICS_PORT")
+    DOCKER_ARGS+=(-p "127.0.0.1:$RUNNER_METRICS_PORT:$METRICS_PORT")
   fi
   
   DOCKER_ARGS+=(

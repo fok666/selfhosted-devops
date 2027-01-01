@@ -188,7 +188,7 @@ resource "aws_instance" "runner" {
   metadata_options {
     http_endpoint               = "enabled"
     http_tokens                 = var.enable_imdsv2 ? "required" : "optional"
-    http_put_response_hop_limit = 2
+    http_put_response_hop_limit = 1
   }
 
   root_block_device {

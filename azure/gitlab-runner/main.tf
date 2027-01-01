@@ -85,22 +85,23 @@ resource "terraform_data" "validate_architecture" {
 module "gitlab_runner_vmss" {
   source = "../../modules/azure-vmss"
 
-  resource_group_name = azurerm_resource_group.runner.name
-  location            = azurerm_resource_group.runner.location
-  vmss_name           = local.runner_name
-  vm_sku              = var.vm_sku
-  use_spot_instances  = var.use_spot_instances
-  spot_max_price      = var.spot_max_price
-  min_instances       = var.min_instances
-  max_instances       = var.max_instances
-  default_instances   = var.default_instances
-  zones               = var.zones
-  ssh_public_key      = tls_private_key.runner.public_key_openssh
-  custom_data         = local.cloud_init
-  docker_image        = var.docker_image
-  subnet_id           = local.subnet_id
-  os_disk_size_gb     = var.os_disk_size_gb
-  os_disk_type        = var.os_disk_type
+  resource_group_name    = azurerm_resource_group.runner.name
+  location               = azurerm_resource_group.runner.location
+  vmss_name              = local.runner_name
+  vm_sku                 = var.vm_sku
+  use_spot_instances     = var.use_spot_instances
+  spot_max_price         = var.spot_max_price
+  min_instances          = var.min_instances
+  max_instances          = var.max_instances
+  default_instances      = var.default_instances
+  zones                  = var.zones
+  ssh_public_key         = tls_private_key.runner.public_key_openssh
+  custom_data            = local.cloud_init
+  docker_image           = var.docker_image
+  subnet_id              = local.subnet_id
+  os_disk_size_gb        = var.os_disk_size_gb
+  os_disk_type           = var.os_disk_type
+  disk_encryption_set_id = var.disk_encryption_set_id
 
   source_image_reference     = local.effective_source_image_reference
   enable_azure_monitor_agent = var.enable_centralized_logging

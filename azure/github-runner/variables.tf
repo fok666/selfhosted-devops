@@ -723,3 +723,9 @@ variable "metrics_port" {
     error_message = "metrics_port must be between 1024 and 65535"
   }
 }
+
+variable "disk_encryption_set_id" {
+  description = "Optional Azure Disk Encryption Set ID for Customer-Managed Key (CMK) OS disk encryption"
+  type        = string
+  default     = null
+}

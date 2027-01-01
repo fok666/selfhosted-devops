@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   test:
-    name: Test Image Builder
+    name: Test Stack Builder
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -35,11 +35,13 @@ jobs:
 
       - name: Syntax check & unit tests
         run: |
-          node --check docs/js/catalog.js docs/js/generator.js docs/js/highlight.js docs/js/validator.js docs/js/zip.js docs/js/app.js
+          node --check \
+            docs/js/catalog.js docs/js/diagram.js docs/js/generator.js \
+            docs/js/highlight.js docs/js/validator.js docs/js/zip.js docs/js/app.js
           node --test docs/js/generator.test.mjs
 
   deploy:
-    name: Deploy Image Builder to GitHub Pages
+    name: Deploy Stack Builder to GitHub Pages
     needs: test
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest

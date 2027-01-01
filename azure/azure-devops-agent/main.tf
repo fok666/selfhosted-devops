@@ -117,8 +117,9 @@ module "agent_vmss" {
   spot_max_price     = var.spot_max_price
   zones              = var.zones
 
-  os_disk_size_gb = var.os_disk_size_gb
-  os_disk_type    = var.os_disk_type
+  os_disk_size_gb        = var.os_disk_size_gb
+  os_disk_type           = var.os_disk_type
+  disk_encryption_set_id = var.disk_encryption_set_id
 
   source_image_reference     = local.effective_source_image_reference
   enable_azure_monitor_agent = var.enable_centralized_logging

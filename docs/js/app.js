@@ -134,9 +134,15 @@ function loadStateFromUrl() {
   }
   if (params.has('target') && DEPLOYMENT_TARGETS[params.get('target')]) {
     state.infra.deploymentTarget = params.get('target');
-    if (CLOUD_PROVIDERS[state.infra.deploymentTarget]) {
-      state.infra.cloud = state.infra.deploymentTarget;
-      state.infra.region = CLOUD_PROVIDERS[state.infra.cloud].defaultRegion;
+    const inferredCloud =
+      state.infra.deploymentTarget === 'azure' || state.infra.deploymentTarget === 'azure-aks'
+        ? 'azure'
+        : (state.infra.deploymentTarget === 'aws' || state.infra.deploymentTarget === 'aws-ec2' || state.infra.deploymentTarget === 'aws-eks'
+          ? 'aws'
+          : null);
+    if (inferredCloud && CLOUD_PROVIDERS[inferredCloud]) {
+      state.infra.cloud = inferredCloud;
+      state.infra.region = CLOUD_PROVIDERS[inferredCloud].defaultRegion;
     }
   }
   if (params.has('s2z')) state.infra.scaleToZero = params.get('s2z') !== '0';
@@ -179,17 +185,17 @@ function buildShareUrl() {
   url.searchParams.set('platforms', cfg.platforms.join(','));
   url.searchParams.set('components', cfg.components.join(','));
   url.searchParams.set('tag', cfg.imageTag);
-  if (cfg.ephemeral) url.searchParams.set('ephemeral', '1');
+  url.searchParams.set('ephemeral', cfg.ephemeral ? '1' : '0');
   if (!cfg.nonRoot) url.searchParams.set('nonRoot', '0');
   if (cfg.pinVersions) url.searchParams.set('pin', '1');
   if (cfg.extraAptPackages.length) url.searchParams.set('apt', cfg.extraAptPackages.join(' '));
   url.searchParams.set('target', cfg.infra.deploymentTarget);
-  if (cfg.infra.deploymentTarget === 'aws' || cfg.infra.deploymentTarget === 'azure') {
+  if (['aws', 'azure', 'aws-ec2', 'aws-eks', 'azure-aks'].includes(cfg.infra.deploymentTarget)) {
     url.searchParams.set('cloud', cfg.infra.cloud);
     url.searchParams.set('region', cfg.infra.region);
     url.searchParams.set('tier', cfg.infra.tier);
   }
-  if (cfg.infra.deploymentTarget === 'kubernetes') {
+  if (['kubernetes', 'aws-eks', 'azure-aks'].includes(cfg.infra.deploymentTarget)) {
     url.searchParams.set('k8sNs', cfg.infra.k8s.namespace);
     url.searchParams.set('k8sMode', cfg.infra.k8s.containerMode);
     url.searchParams.set('k8sMax', String(cfg.infra.k8s.maxReplicas));
@@ -1024,7 +1030,7 @@ function renderOutputs() {
   $('ci-output').innerHTML = highlightCode(ci.content, 'yaml');
 
   // Tab 5: AI Blueprint
-  $('blueprint-output').innerHTML = highlightCode(blueprint.json, 'yaml');
+  $('blueprint-output').innerHTML = highlightCode(blueprint.json, 'json');
 }
 
 async function copyText(text, label = 'Copied to clipboard') {
@@ -1226,17 +1232,37 @@ function bindEvents() {
     copyText(shareUrl, 'Shareable recipe link copied!');
   });
 
-  // Tabs
-  document.querySelectorAll('.tab').forEach((tabBtn) => {
-    tabBtn.addEventListener('click', () => {
-      const target = tabBtn.dataset.tab;
-      document.querySelectorAll('.tab').forEach((t) => {
-        t.classList.toggle('active', t === tabBtn);
-        t.setAttribute('aria-selected', String(t === tabBtn));
-      });
-      document.querySelectorAll('.tab-panel').forEach((panel) => {
-        panel.classList.toggle('active', panel.id === `tab-${target}`);
-      });
+  // Tabs (click + WAI-ARIA arrow/Home/End keyboard navigation)
+  const tabs = Array.from(document.querySelectorAll('.tab'));
+  const activateTab = (tabBtn, moveFocus = false) => {
+    const target = tabBtn.dataset.tab;
+    tabs.forEach((t) => {
+      const active = t === tabBtn;
+      t.classList.toggle('active', active);
+      t.setAttribute('aria-selected', String(active));
+      t.setAttribute('tabindex', active ? '0' : '-1');
+    });
+    document.querySelectorAll('.tab-panel').forEach((panel) => {
+      panel.classList.toggle('active', panel.id === `tab-${target}`);
+    });
+    if (moveFocus) tabBtn.focus();
+  };
+  tabs.forEach((tabBtn, idx) => {
+    tabBtn.addEventListener('click', () => activateTab(tabBtn));
+    tabBtn.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        activateTab(tabs[(idx + 1) % tabs.length], true);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        activateTab(tabs[(idx - 1 + tabs.length) % tabs.length], true);
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        activateTab(tabs[0], true);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        activateTab(tabs[tabs.length - 1], true);
+      }
     });
   });
 
@@ -1251,31 +1277,59 @@ function bindEvents() {
   });
 
   // Architecture Diagram actions
+  let lastDiagramTrigger = null;
   const toggleDiagramTheme = () => {
     state.diagramTheme = state.diagramTheme === 'light' ? 'dark' : 'light';
     renderOutputs();
   };
   const openDiagramModal = () => {
+    lastDiagramTrigger = document.activeElement;
     const modal = $('diagram-modal');
     const modalBody = $('diagram-modal-body');
     modalBody.innerHTML = renderOutputs._lastDiagramSvg || '';
     modal.classList.remove('hidden');
+    $('diagram-modal-close-btn').focus();
   };
   const closeDiagramModal = () => {
     $('diagram-modal').classList.add('hidden');
+    if (lastDiagramTrigger && typeof lastDiagramTrigger.focus === 'function') {
+      lastDiagramTrigger.focus();
+      lastDiagramTrigger = null;
+    }
   };
 
   $('diagram-theme-btn').addEventListener('click', toggleDiagramTheme);
   $('diagram-modal-theme-btn').addEventListener('click', toggleDiagramTheme);
   $('diagram-expand-btn').addEventListener('click', openDiagramModal);
   $('architecture-diagram-container').addEventListener('click', openDiagramModal);
+  $('architecture-diagram-container').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openDiagramModal();
+    }
+  });
   $('diagram-modal-close-btn').addEventListener('click', closeDiagramModal);
   $('diagram-modal').addEventListener('click', (e) => {
     if (e.target === $('diagram-modal')) closeDiagramModal();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !$('diagram-modal').classList.contains('hidden')) {
+    const modal = $('diagram-modal');
+    if (modal.classList.contains('hidden')) return;
+    if (e.key === 'Escape') {
       closeDiagramModal();
+    } else if (e.key === 'Tab') {
+      const focusable = Array.from(modal.querySelectorAll('button, [href], [tabindex]:not([tabindex="-1"])'))
+        .filter((el) => !el.disabled);
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     }
   });
   $('copy-diagram-btn').addEventListener('click', () => {

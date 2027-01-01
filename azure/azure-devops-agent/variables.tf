@@ -695,3 +695,9 @@ variable "docker_image" {
   type        = string
   default     = "fok666/azuredevops:latest"
 }
+
+variable "disk_encryption_set_id" {
+  description = "Optional Azure Disk Encryption Set ID for Customer-Managed Key (CMK) OS disk encryption"
+  type        = string
+  default     = null
+}

@@ -162,8 +162,11 @@ jobs:
       matrix:
         terraform-dir:
           - aws/azure-devops-agent
+          - aws/ec2-single
+          - aws/eks
           - aws/github-runner
           - aws/gitlab-runner
+          - azure/aks
           - azure/azure-devops-agent
           - azure/github-runner
           - azure/gitlab-runner

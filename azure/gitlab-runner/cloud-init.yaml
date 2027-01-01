@@ -189,7 +189,7 @@ write_files:
         if [ "$ENABLE_MONITORING" = "true" ]; then
           RUNNER_METRICS_PORT=$((METRICS_PORT + R - 1))
           echo "  Enabling Prometheus metrics on port $${RUNNER_METRICS_PORT}..."
-          DOCKER_ARGS+=(-p "$${RUNNER_METRICS_PORT}:9252")
+          DOCKER_ARGS+=(-p "127.0.0.1:$${RUNNER_METRICS_PORT}:9252")
         fi
         
         # Add volume mounts and finish

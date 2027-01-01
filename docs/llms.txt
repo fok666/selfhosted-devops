@@ -28,12 +28,15 @@
 ## Deployment Methods & Scale-to-Zero
 
 - AWS EC2 Auto Scaling Groups (Terraform): `aws/{github-runner,gitlab-runner,azure-devops-agent}` (Spot, IMDSv2, `min_size = 0`)
+- AWS Single EC2 Host (Terraform): `aws/ec2-single` (single Spot or On-Demand host with Docker Compose)
+- AWS EKS Cluster (Terraform): `aws/eks` (managed Kubernetes with IRSA and ARC / Helm / KEDA values)
 - Azure VM Scale Sets (Terraform): `azure/{github-runner,gitlab-runner,azure-devops-agent}` (Spot, Managed Identity, `min_instances = 0`)
+- Azure AKS Cluster (Terraform): `azure/aks` (managed Kubernetes with Workload Identity and ARC / Helm / KEDA values)
 - Kubernetes Scale-to-Zero:
   - GitHub Actions: Official Actions Runner Controller (ARC) `gha-runner-scale-set` (`minRunners: 0`)
   - GitLab Runner: Official `gitlab/gitlab-runner` Helm chart with Kubernetes executor (`0..N` job pods)
   - Azure DevOps Agent: KEDA `ScaledJob` (`azure-pipelines` scaler, `minReplicaCount: 0`, ephemeral `--once`)
-- Docker Compose / Single Host: `docker-compose.yml` + sibling repo `run.sh` / `stop.sh` / spot monitor scripts
+- Docker Compose / Single Host: `single-host/docker-compose.yml`, `single-host/systemd/selfhosted-runner.service`, plus sibling repo `run.sh` / `stop.sh` / spot monitor scripts
 
 ## Safe AI Adoption Rules
 
