@@ -1,0 +1,14 @@
+# Azure AKS Runners Example (pre-create Kubernetes Secret out-of-band; never commit tokens)
+project_name            = "prod-aks"
+location                = "East US"
+aks_cluster_name        = "my-aks-cluster"
+aks_resource_group_name = "my-aks-rg"
+aks_oidc_issuer_url     = "https://eastus.oic.prod-aks.azure.com/00000000-0000-0000-0000-000000000000/11111111-1111-1111-1111-111111111111/"
+runner_platform         = "azure-devops-agent" # github-runner | gitlab-runner | azure-devops-agent
+runner_url              = "https://dev.azure.com/<your-org>"
+kubernetes_namespace    = "ci-runners"
+kubernetes_secret_name  = "azdo-agent-secret"
+architecture            = "amd64"
+container_mode          = "kubernetes"
+min_runners             = 0
+max_runners             = 10

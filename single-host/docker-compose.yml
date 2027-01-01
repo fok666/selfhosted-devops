@@ -1,0 +1,118 @@
+# =============================================================================
+# Single-Host Self-Hosted CI/CD Runner Stack (Docker Compose)
+# =============================================================================
+# Usage:
+#   cp .env.example .env  # Fill in your runner URL and token (never commit .env!)
+#   docker compose --profile github-runner up -d
+#   docker compose --profile gitlab-runner up -d
+#   docker compose --profile azure-devops-agent up -d
+#
+# Optional isolated Docker-in-Docker sidecar (avoids host /var/run/docker.sock):
+#   docker compose --profile github-runner --profile dind up -d
+# =============================================================================
+
+services:
+  github-runner:
+    profiles: ["github-runner"]
+    image: ${GITHUB_RUNNER_IMAGE:-ghcr.io/fok666/github-selfhosted-runner:latest-iac}
+    container_name: ${GITHUB_RUNNER_NAME:-github-runner-1}
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      GITHUB_URL: ${GITHUB_URL:?Set GITHUB_URL in .env}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:?Set GITHUB_TOKEN in .env}
+      RUNNER_NAME: ${GITHUB_RUNNER_NAME:-single-host-github-runner}
+      RUNNER_LABELS: ${RUNNER_LABELS:-self-hosted,linux,single-host}
+      RUNNER_WORK_DIRECTORY: /_work
+      DOCKER_HOST: ${DOCKER_HOST:-}
+    volumes:
+      - ${DOCKER_SOCK_PATH:-/var/run/docker.sock}:/var/run/docker.sock
+      - github-runner-work:/_work
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          cpus: "${RUNNER_CPUS:-2.0}"
+          memory: ${RUNNER_MEMORY:-4G}
+
+  gitlab-runner:
+    profiles: ["gitlab-runner"]
+    image: ${GITLAB_RUNNER_IMAGE:-ghcr.io/fok666/gitlab-selfhosted-runner:latest-iac}
+    container_name: ${GITLAB_RUNNER_NAME:-gitlab-runner-1}
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      GITLAB_URL: ${GITLAB_URL:-https://gitlab.com}
+      GITLAB_TOKEN: ${GITLAB_TOKEN:?Set GITLAB_TOKEN in .env}
+      RUNNER_NAME: ${GITLAB_RUNNER_NAME:-single-host-gitlab-runner}
+      RUNNER_TAGS: ${RUNNER_TAGS:-self-hosted,linux,single-host}
+      RUNNER_EXECUTOR: ${RUNNER_EXECUTOR:-docker}
+      DOCKER_HOST: ${DOCKER_HOST:-}
+    volumes:
+      - ${DOCKER_SOCK_PATH:-/var/run/docker.sock}:/var/run/docker.sock
+      - gitlab-runner-config:/etc/gitlab-runner
+      - gitlab-runner-builds:/builds
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          cpus: "${RUNNER_CPUS:-2.0}"
+          memory: ${RUNNER_MEMORY:-4G}
+
+  azure-devops-agent:
+    profiles: ["azure-devops-agent"]
+    image: ${AZDO_AGENT_IMAGE:-ghcr.io/fok666/azure-devops-agent:latest-iac}
+    container_name: ${AZP_AGENT_NAME:-azdo-agent-1}
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      AZP_URL: ${AZP_URL:?Set AZP_URL in .env}
+      AZP_TOKEN: ${AZP_TOKEN:?Set AZP_TOKEN in .env}
+      AZP_POOL: ${AZP_POOL:-Default}
+      AZP_AGENT_NAME: ${AZP_AGENT_NAME:-single-host-azdo-agent}
+      AZP_WORK: /_work
+      DOCKER_HOST: ${DOCKER_HOST:-}
+    volumes:
+      - ${DOCKER_SOCK_PATH:-/var/run/docker.sock}:/var/run/docker.sock
+      - azdo-agent-work:/_work
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          cpus: "${RUNNER_CPUS:-2.0}"
+          memory: ${RUNNER_MEMORY:-4G}
+
+  dind:
+    profiles: ["dind"]
+    image: docker:27-dind
+    container_name: runner-dind
+    privileged: true
+    restart: unless-stopped
+    environment:
+      DOCKER_TLS_CERTDIR: ""
+    volumes:
+      - dind-storage:/var/lib/docker
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
+
+volumes:
+  github-runner-work:
+  gitlab-runner-config:
+  gitlab-runner-builds:
+  azdo-agent-work:
+  dind-storage:

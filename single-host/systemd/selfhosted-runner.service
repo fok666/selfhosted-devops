@@ -1,0 +1,20 @@
+[Unit]
+Description=Self-Hosted CI/CD Runner (Docker Compose)
+Documentation=https://github.com/fok666/selfhosted-devops
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/selfhosted-runner
+# Set RUNNER_PROFILE in /opt/selfhosted-runner/.env (github-runner | gitlab-runner | azure-devops-agent)
+EnvironmentFile=/opt/selfhosted-runner/.env
+ExecStart=/usr/bin/docker compose --profile ${RUNNER_PROFILE} up -d --remove-orphans
+ExecStop=/usr/bin/docker compose --profile ${RUNNER_PROFILE} down --timeout 60
+TimeoutStartSec=300
+TimeoutStopSec=90
+
+[Install]
+WantedBy=multi-user.target

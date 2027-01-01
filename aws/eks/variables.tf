@@ -1,0 +1,144 @@
+variable "project_name" {
+  description = "Project name prefix"
+  type        = string
+  default     = "eks-runners"
+}
+
+variable "aws_region" {
+  description = "AWS region of the EKS cluster"
+  type        = string
+  default     = "us-east-1"
+}
+
+variable "eks_cluster_name" {
+  description = "Existing Amazon EKS cluster name"
+  type        = string
+}
+
+variable "create_irsa_role" {
+  description = "Create a least-privilege IAM Role for Service Accounts (IRSA) for runner pods"
+  type        = bool
+  default     = true
+}
+
+variable "eks_oidc_provider_arn" {
+  description = "ARN of the EKS OIDC provider (required when create_irsa_role = true)"
+  type        = string
+  default     = ""
+}
+
+variable "eks_oidc_provider_url" {
+  description = "Issuer URL of the EKS OIDC provider (required when create_irsa_role = true)"
+  type        = string
+  default     = ""
+}
+
+variable "runner_platform" {
+  description = "CI/CD runner platform: github-runner, gitlab-runner, or azure-devops-agent"
+  type        = string
+  default     = "github-runner"
+
+  validation {
+    condition     = contains(["github-runner", "gitlab-runner", "azure-devops-agent"], var.runner_platform)
+    error_message = "runner_platform must be one of: github-runner, gitlab-runner, azure-devops-agent."
+  }
+}
+
+variable "runner_url" {
+  description = "CI/CD platform URL (GitHub repo/org URL, GitLab URL, or Azure DevOps org URL)"
+  type        = string
+}
+
+variable "kubernetes_namespace" {
+  description = "Target Kubernetes namespace for runner pods"
+  type        = string
+  default     = "ci-runners"
+}
+
+variable "kubernetes_secret_name" {
+  description = "Name of pre-created Kubernetes Secret holding runner credentials (never commit secrets in Terraform)"
+  type        = string
+  default     = "ci-runner-secret"
+}
+
+variable "azp_pool" {
+  description = "Azure DevOps agent pool name (only used when runner_platform = azure-devops-agent)"
+  type        = string
+  default     = "Default"
+}
+
+variable "docker_image" {
+  description = "Runner container image (defaults to ghcr.io/fok666/<platform>:latest-k8s)"
+  type        = string
+  default     = ""
+}
+
+variable "architecture" {
+  description = "Target EKS node architecture nodeSelector (amd64 or arm64)"
+  type        = string
+  default     = "amd64"
+
+  validation {
+    condition     = contains(["amd64", "arm64"], var.architecture)
+    error_message = "architecture must be either 'amd64' or 'arm64'."
+  }
+}
+
+variable "container_mode" {
+  description = "Container build mode inside EKS: kubernetes (rootless/native), none (IaC/deploy only), or dind (requires allow_privileged_dind = true)"
+  type        = string
+  default     = "kubernetes"
+
+  validation {
+    condition     = contains(["kubernetes", "dind", "none"], var.container_mode)
+    error_message = "container_mode must be one of: kubernetes, dind, none."
+  }
+}
+
+variable "allow_privileged_dind" {
+  description = "Explicit opt-in acknowledgement when container_mode = 'dind' (isolate onto tainted CI nodes)"
+  type        = bool
+  default     = false
+}
+
+variable "storage_class_name" {
+  description = "EKS StorageClass used for ARC kubernetes container mode work volumes"
+  type        = string
+  default     = "gp3"
+}
+
+variable "min_runners" {
+  description = "Minimum runner replicas (0 enables scale-to-zero)"
+  type        = number
+  default     = 0
+}
+
+variable "max_runners" {
+  description = "Maximum parallel runner pods"
+  type        = number
+  default     = 10
+}
+
+variable "cache_s3_bucket_name" {
+  description = "Optional S3 bucket name for distributed build caching via IRSA"
+  type        = string
+  default     = ""
+}
+
+variable "enable_runner_monitoring" {
+  description = "Expose Prometheus metrics endpoint (GitLab Runner Helm chart)"
+  type        = bool
+  default     = true
+}
+
+variable "enable_helm_deploy" {
+  description = "Deploy Helm releases directly via Terraform (set false to export rendered YAML for ArgoCD/Flux GitOps)"
+  type        = bool
+  default     = true
+}
+
+variable "tags" {
+  description = "Additional AWS tags"
+  type        = map(string)
+  default     = {}
+}
