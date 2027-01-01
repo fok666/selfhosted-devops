@@ -1,0 +1,14 @@
+# Example Azure Storage remote state backend configuration
+# Usage:
+#   Add `backend "azurerm" {}` inside the `terraform {}` block, then run:
+#   terraform init -backend-config=../../examples/backends/azure-azurerm.backend.hcl
+#
+# Prerequisites:
+#   - Storage account with soft-delete, versioning, and private blob container
+#   - RBAC role "Storage Blob Data Contributor" assigned to your Azure identity
+
+resource_group_name  = "<REPLACE_WITH_TFSTATE_RG>"
+storage_account_name = "<REPLACE_WITH_TFSTATE_STORAGE_ACCOUNT>"
+container_name       = "tfstate"
+key                  = "selfhosted-devops/azure-github-runner/terraform.tfstate"
+use_azuread_auth     = true

@@ -8,6 +8,24 @@ output "service_account_name" {
   value       = local.service_account_name
 }
 
+output "service_account_yaml" {
+  description = "Ready-to-apply Kubernetes ServiceAccount manifest annotated for AKS Workload Identity (apply before ARC / KEDA pods)"
+  value = yamlencode({
+    apiVersion = "v1"
+    kind       = "ServiceAccount"
+    metadata = {
+      name      = local.service_account_name
+      namespace = var.kubernetes_namespace
+      labels = var.create_workload_identity ? {
+        "azure.workload.identity/use" = "true"
+      } : {}
+      annotations = var.create_workload_identity ? {
+        "azure.workload.identity/client-id" = azurerm_user_assigned_identity.runner[0].client_id
+      } : {}
+    }
+  })
+}
+
 output "rendered_yaml" {
   description = "Rendered Helm values (GitHub ARC / GitLab Runner) or KEDA ScaledJob manifest (Azure DevOps) for GitOps or manual rollout"
   value = (

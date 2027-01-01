@@ -10,7 +10,29 @@ Validate: `bash scripts/validate-prerequisites.sh`
 
 ## Deployment Options
 
-### 1. Interactive
+### 0. Interactive Stack Builder & CLI (Recommended)
+
+Generate a verified, tailored stack (`Dockerfile`, `terraform.tfvars` / Kubernetes / Docker Compose, CI pipeline, architecture SVG, and `stack-spec.json`):
+
+- **Web UI**: [https://fok666.github.io/selfhosted-devops/](https://fok666.github.io/selfhosted-devops/) (supports one-click `.zip` download, shareable URLs, and **Import Spec**)
+- **Zero-Dependency CLI**:
+  ```bash
+  node bin/selfhosted-devops.mjs init --runner github-runner --target kubernetes --out stack-spec.json
+  node bin/selfhosted-devops.mjs validate --spec stack-spec.json
+  node bin/selfhosted-devops.mjs generate --spec stack-spec.json --out ./my-stack
+  ```
+
+| Target | Directory | Best For |
+| --- | --- | --- |
+| AWS ASG | `aws/{github-runner,gitlab-runner,azure-devops-agent}` | Warm Spot VM pools on AWS |
+| AWS Single EC2 | `aws/ec2-single` | Simple single-host Docker runner on AWS |
+| AWS EKS | `aws/eks` | Event-driven scale-to-zero on EKS (IRSA + ARC/Helm/KEDA) |
+| Azure VMSS | `azure/{github-runner,gitlab-runner,azure-devops-agent}` | Warm Spot VM pools on Azure |
+| Azure AKS | `azure/aks` | Event-driven scale-to-zero on AKS (Workload Identity + ARC/Helm/KEDA) |
+| Kubernetes (BYO Cluster) | `kubernetes/` | Existing K8s clusters (ARC, GitLab Helm, KEDA `ScaledJob`) |
+| Single Host / Docker Compose | `single-host/` | Local/VPS Docker Compose + systemd runner host |
+
+### 1. Interactive Script (ASG / VMSS)
 
 ```bash
 ./scripts/quick-deploy.sh
@@ -21,9 +43,11 @@ Validate: `bash scripts/validate-prerequisites.sh`
 ```bash
 cd azure/gitlab-runner  # or aws/gitlab-runner
 cp ../../examples/production/azure-gitlab.tfvars terraform.tfvars
-# Edit: project_name, gitlab_url, gitlab_token
-terraform init && terraform apply
+# Edit: project_name, gitlab_url, gitlab_token (or set runner_token_secret_arn / key_vault_secret_id)
+terraform init && terraform plan && terraform apply
 ```
+
+For team/production remote state locking, see [examples/backends/aws-s3.backend.hcl.example](examples/backends/aws-s3.backend.hcl.example) and [examples/backends/azure-azurerm.backend.hcl.example](examples/backends/azure-azurerm.backend.hcl.example).
 
 Presets: `minimal`, `development`, `production`, `high-performance` in `examples/`
 
