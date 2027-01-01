@@ -690,8 +690,9 @@ function renderComponents() {
 
 function renderInfraControls() {
   const target = state.infra.deploymentTarget;
-  const isCloudVm = target === 'aws' || target === 'azure';
-  const isK8s = target === 'kubernetes';
+  const isCloudVm = target === 'aws' || target === 'azure' || target === 'aws-ec2';
+  const isK8s = target === 'kubernetes' || target === 'aws-eks' || target === 'azure-aks';
+  const isCloudCluster = target === 'aws-eks' || target === 'azure-aks';
   const isDocker = target === 'docker';
 
   const cloudGrid = $('cloud-grid');
@@ -713,13 +714,14 @@ function renderInfraControls() {
     `;
     const selectTarget = () => {
       state.infra.deploymentTarget = dt.id;
-      if (dt.id === 'aws' || dt.id === 'azure') {
-        if (state.infra.cloud !== dt.id) {
-          state.infra.cloud = dt.id;
-          state.infra.region = CLOUD_PROVIDERS[dt.id].defaultRegion;
-        }
+      const nextCloud = dt.id === 'azure' || dt.id === 'azure-aks'
+        ? 'azure'
+        : (dt.id === 'aws' || dt.id === 'aws-ec2' || dt.id === 'aws-eks' ? 'aws' : null);
+      if (nextCloud && state.infra.cloud !== nextCloud) {
+        state.infra.cloud = nextCloud;
+        state.infra.region = CLOUD_PROVIDERS[nextCloud].defaultRegion;
       }
-      if (dt.id === 'kubernetes') {
+      if (dt.id === 'kubernetes' || dt.id === 'aws-eks' || dt.id === 'azure-aks') {
         state.infra.scaleToZero = true;
         $('infra-scale-to-zero-checkbox').checked = true;
       }
@@ -741,10 +743,10 @@ function renderInfraControls() {
   }
 
   // Toggle contextual sections
-  $('cloud-region-wrap').classList.toggle('hidden', !isCloudVm);
+  $('cloud-region-wrap').classList.toggle('hidden', !(isCloudVm || isCloudCluster));
   $('tier-wrap').classList.toggle('hidden', !isCloudVm);
   $('k8s-options-panel').classList.toggle('hidden', !isK8s);
-  $('toggle-scale-to-zero').classList.toggle('hidden', isDocker);
+  $('toggle-scale-to-zero').classList.toggle('hidden', isDocker || target === 'aws-ec2');
   document.querySelectorAll('.cloud-only-toggle').forEach((el) => el.classList.toggle('hidden', !isCloudVm));
   document.querySelectorAll('.non-docker-toggle').forEach((el) => el.classList.toggle('hidden', isDocker));
 
@@ -834,6 +836,14 @@ function applyVerificationFix(action) {
   } else if (action === 'setK8sModeKubernetes') {
     state.infra.k8s.containerMode = 'kubernetes';
     renderInfraControls();
+  } else if (action === 'useFok666Source') {
+    state.imageSource = 'fok666';
+    renderImageSources();
+  } else if (action === 'addKubectl') {
+    state.components = resolveComponents([...state.components, 'kubectl']);
+    state.activePreset = detectPreset(state.components);
+    renderPresets();
+    renderComponents();
   }
   renderOutputs();
   showToast('Applied recommended fix');

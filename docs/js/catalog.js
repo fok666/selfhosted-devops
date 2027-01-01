@@ -1183,8 +1183,36 @@ export const DEPLOYMENT_TARGETS = {
     shortName: 'AWS ASG',
     badge: 'AWS',
     method: 'Terraform',
-    desc: 'Spot-optimized EC2 Auto Scaling Groups with IMDSv2, encrypted gp3, and S3/CloudWatch add-ons.',
+    desc: 'Spot-optimized EC2 Auto Scaling Groups with IMDSv2, encrypted gp3, NAT Gateway, and S3/CloudWatch add-ons.',
     bestPractice: CLOUD_PROVIDERS.aws.bestPractice
+  },
+  'aws-ec2': {
+    id: 'aws-ec2',
+    name: 'AWS (Single EC2 Host)',
+    shortName: 'AWS EC2',
+    badge: 'EC2',
+    method: 'Terraform',
+    desc: 'Fixed-cost single EC2 instance (Graviton ARM64 or x86-64) with IMDSv2, SSM Session Manager, and optional Spot.',
+    bestPractice: {
+      standard: 'AWS Well-Architected Least Privilege',
+      summary: 'Uses a single hardened EC2 host with IMDSv2 enforced, encrypted gp3 root disk, no SSH, and SSM Session Manager for low-overhead teams.',
+      refLabel: 'AWS Docs — EC2 Security Best Practices',
+      refUrl: 'https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-security.html'
+    }
+  },
+  'aws-eks': {
+    id: 'aws-eks',
+    name: 'AWS EKS (IRSA + Helm / KEDA)',
+    shortName: 'AWS EKS',
+    badge: 'EKS',
+    method: 'Terraform + Helm',
+    desc: 'Terraform-managed IRSA IAM role + GitHub ARC, GitLab Helm, or Azure DevOps KEDA ScaledJob on Amazon EKS.',
+    bestPractice: {
+      standard: 'AWS EKS Best Practices — IRSA & Scale-to-Zero',
+      summary: 'Uses IAM Roles for Service Accounts (IRSA) instead of static AWS keys, schedules ephemeral pods by architecture, and blocks unacknowledged privileged DinD.',
+      refLabel: 'AWS Docs — EKS Best Practices for Security',
+      refUrl: 'https://aws.github.io/aws-eks-best-practices/security/docs/iam/'
+    }
   },
   azure: {
     id: 'azure',
@@ -1195,13 +1223,27 @@ export const DEPLOYMENT_TARGETS = {
     desc: 'Multi-zone Azure VMSS with Spot eviction handling, Managed Identity, and Blob/Log Analytics add-ons.',
     bestPractice: CLOUD_PROVIDERS.azure.bestPractice
   },
+  'azure-aks': {
+    id: 'azure-aks',
+    name: 'Azure AKS (Workload Identity + Helm)',
+    shortName: 'Azure AKS',
+    badge: 'AKS',
+    method: 'Terraform + Helm',
+    desc: 'Terraform-managed Workload Identity + GitHub ARC, GitLab Helm, or Azure DevOps KEDA ScaledJob on Azure AKS.',
+    bestPractice: {
+      standard: 'Azure AKS Security Baseline — Workload Identity',
+      summary: 'Federates runner ServiceAccounts to User-Assigned Managed Identities via OIDC (no static secrets) with scale-to-zero ephemeral pods.',
+      refLabel: 'Microsoft Learn — AKS Workload Identity',
+      refUrl: 'https://learn.microsoft.com/en-us/azure/aks/workload-identity-overview'
+    }
+  },
   kubernetes: {
     id: 'kubernetes',
     name: 'Kubernetes (ARC / Helm / KEDA)',
     shortName: 'Kubernetes',
     badge: 'K8S',
     method: 'Helm / KEDA',
-    desc: 'Cloud-native dynamic scale-to-zero runners using GitHub ARC, GitLab Helm Chart, or Azure DevOps KEDA ScaledJob.',
+    desc: 'Cloud-agnostic dynamic scale-to-zero runners using GitHub ARC, GitLab Helm Chart, or Azure DevOps KEDA ScaledJob.',
     bestPractice: {
       standard: 'CNCF Kubernetes Ephemeral CI/CD',
       summary: 'Runs each CI job in an isolated ephemeral pod with namespace RBAC, network policies, and automatic scale-to-zero when idle.',
@@ -1211,11 +1253,11 @@ export const DEPLOYMENT_TARGETS = {
   },
   docker: {
     id: 'docker',
-    name: 'Docker Host / Compose',
-    shortName: 'Docker Compose',
-    badge: 'DOCKER',
-    method: 'Compose / Script',
-    desc: 'Single-host VM or local rollout via docker-compose.yml or sibling repo run.sh & spot monitors.',
+    name: 'Single Host (Docker Compose + systemd)',
+    shortName: 'Single Host',
+    badge: 'HOST',
+    method: 'Compose / systemd',
+    desc: 'Single-host Linux VM, bare-metal, or local rollout via docker-compose.yml, systemd unit, or sibling run.sh.',
     bestPractice: {
       standard: 'CIS Docker Benchmark / Host Isolation',
       summary: 'Provides fast local testing and single-VM rollout with resource limits, log rotation, and graceful SIGTERM deregistration.',

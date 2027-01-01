@@ -153,19 +153,25 @@ export function normalizeConfig(input = {}) {
   );
 
   const rawInfra = input.infra && typeof input.infra === 'object' ? input.infra : {};
-  const cloud = CLOUD_PROVIDERS[rawInfra.cloud] ? rawInfra.cloud : 'aws';
   const deploymentTarget = DEPLOYMENT_TARGETS[rawInfra.deploymentTarget]
     ? rawInfra.deploymentTarget
-    : cloud;
+    : (CLOUD_PROVIDERS[rawInfra.cloud] ? rawInfra.cloud : 'aws');
+  const inferredCloud = deploymentTarget === 'azure' || deploymentTarget === 'azure-aks'
+    ? 'azure'
+    : (deploymentTarget === 'aws' || deploymentTarget === 'aws-ec2' || deploymentTarget === 'aws-eks'
+      ? 'aws'
+      : (CLOUD_PROVIDERS[rawInfra.cloud] ? rawInfra.cloud : 'aws'));
+  const cloud = inferredCloud;
   const cloudMeta = CLOUD_PROVIDERS[cloud];
   const validRegions = cloudMeta.regions.map((r) => r.id);
   const region = validRegions.includes(rawInfra.region) ? rawInfra.region : cloudMeta.defaultRegion;
   const tier = SIZING_TIERS[rawInfra.tier] ? rawInfra.tier : 'production';
   const rawProj = String(rawInfra.projectName || '').trim().replace(/[^a-zA-Z0-9-]/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
   const projectName = rawProj || `${tier}-${runner}`;
+  const isK8sLike = deploymentTarget === 'kubernetes' || deploymentTarget === 'aws-eks' || deploymentTarget === 'azure-aks';
   const scaleToZero = rawInfra.scaleToZero !== undefined
     ? Boolean(rawInfra.scaleToZero)
-    : (deploymentTarget === 'kubernetes' || tier === 'minimal');
+    : (isK8sLike || tier === 'minimal');
 
   const rawK8s = rawInfra.k8s && typeof rawInfra.k8s === 'object' ? rawInfra.k8s : {};
   const rawNs = String(rawK8s.namespace || 'ci-runners').trim().toLowerCase();
@@ -691,7 +697,9 @@ export function generateCommands(inputConfig) {
     .join('\n');
 
   const dockerSock = (cfg.components.includes('docker-cli') || (cfg.imageSource === 'fok666' && cfg.fok666Profile !== 'minimal'))
-    ? '  -v /var/run/docker.sock:/var/run/docker.sock \\\n'
+    ? (cfg.nonRoot
+      ? '  -v /var/run/docker.sock:/var/run/docker.sock \\\n  --group-add "$(stat -c \'%g\' /var/run/docker.sock)" \\\n'
+      : '  -v /var/run/docker.sock:/var/run/docker.sock \\\n')
     : '';
 
   const runCmd = [
@@ -766,6 +774,7 @@ export function estimateMonthlyCost(inputConfig) {
 export function generateTerraformStack(inputConfig) {
   const cfg = normalizeConfig(inputConfig);
   const {
+    deploymentTarget,
     cloud,
     region,
     tier,
@@ -775,13 +784,129 @@ export function generateTerraformStack(inputConfig) {
     privateNetwork,
     distributedCache,
     centralizedLogging,
-    runnerMonitoring
+    runnerMonitoring,
+    k8s
   } = cfg.infra;
   const tierMeta = SIZING_TIERS[tier];
   const minCount = scaleToZero ? 0 : tierMeta.min;
   const cost = estimateMonthlyCost(cfg);
   const imgInfo = resolveImageReference(cfg);
   const imageRef = imgInfo.ref;
+  const armOnly = cfg.platforms.length === 1 && cfg.platforms[0] === 'linux/arm64';
+  const arch = armOnly ? 'arm64' : 'amd64';
+
+  // Single EC2 Host target (aws/ec2-single)
+  if (deploymentTarget === 'aws-ec2') {
+    const directory = 'aws/ec2-single';
+    const urlExample = cfg.runner === 'github-runner'
+      ? 'https://github.com/<your-org-or-repo>'
+      : cfg.runner === 'gitlab-runner'
+        ? 'https://gitlab.com'
+        : 'https://dev.azure.com/<your-org>';
+    const singleLines = [
+      '# =============================================================================',
+      `# Self-Hosted DevOps Terraform Variables (AWS Single EC2 — ${RUNNERS[cfg.runner].name})`,
+      `# Target Dir: ${directory}/terraform.tfvars`,
+      '# =============================================================================',
+      '',
+      `project_name    = "${projectName}"`,
+      `aws_region      = "${region}"`,
+      `runner_platform = "${cfg.runner}"`,
+      `runner_url      = "${urlExample}"`,
+      'runner_token    = "<REPLACE_WITH_TOKEN>" # Prefer TF_VAR_runner_token or Secrets Manager',
+      `runner_labels   = "self-hosted,linux,aws,ec2-single,${tier}"`,
+      ...(cfg.runner === 'azure-devops-agent' ? ['azp_pool        = "Default"'] : []),
+      'runner_count    = 1',
+      `ephemeral       = ${cfg.ephemeral}`,
+      `docker_image    = "${imageRef}"`,
+      '',
+      '# Compute & Hardening',
+      `architecture                = "${arch}"`,
+      `instance_type               = "${cost.instanceType}"`,
+      `use_spot_instances          = ${useSpot}`,
+      `root_volume_size            = ${tierMeta.diskGb}`,
+      'root_volume_type            = "gp3"',
+      'enable_ssh_access           = false',
+      `enable_imdsv2               = ${privateNetwork}`,
+      `associate_public_ip_address = ${!privateNetwork}`,
+      `enable_centralized_logging  = ${centralizedLogging}`,
+      ...(distributedCache ? [`cache_s3_bucket_name        = "${projectName}-cache"`] : []),
+      ''
+    ];
+    return {
+      directory,
+      tfvars: singleLines.join('\n'),
+      deployCmd: `# 1. Save terraform.tfvars into ${directory}/\ncd ${directory}\n\n# 2. Validate & preview plan\nterraform init\nterraform plan -out=tfplan\n\n# 3. Apply when ready\nterraform apply tfplan`,
+      cost
+    };
+  }
+
+  // AWS EKS or Azure AKS target (aws/eks or azure/aks)
+  if (deploymentTarget === 'aws-eks' || deploymentTarget === 'azure-aks') {
+    const isEks = deploymentTarget === 'aws-eks';
+    const directory = isEks ? 'aws/eks' : 'azure/aks';
+    const urlExample = cfg.runner === 'github-runner'
+      ? 'https://github.com/<your-org-or-repo>'
+      : cfg.runner === 'gitlab-runner'
+        ? 'https://gitlab.com'
+        : 'https://dev.azure.com/<your-org>';
+    const secretName = cfg.runner === 'github-runner'
+      ? 'arc-github-secret'
+      : cfg.runner === 'gitlab-runner'
+        ? 'gitlab-runner-secret'
+        : 'azdo-agent-secret';
+    const minReplicas = scaleToZero ? 0 : k8s.minReplicas;
+    const clusterLines = [
+      '# =============================================================================',
+      `# Self-Hosted DevOps Terraform Variables (${isEks ? 'AWS EKS' : 'Azure AKS'} — ${RUNNERS[cfg.runner].name})`,
+      `# Target Dir: ${directory}/terraform.tfvars`,
+      '# =============================================================================',
+      '',
+      `project_name           = "${projectName}"`,
+      ...(isEks
+        ? [
+            `aws_region             = "${region}"`,
+            `eks_cluster_name       = "<YOUR_EKS_CLUSTER_NAME>"`,
+            'create_irsa_role       = true',
+            `eks_oidc_provider_arn  = "arn:aws:iam::<ACCOUNT_ID>:oidc-provider/oidc.eks.${region}.amazonaws.com/id/<OIDC_ID>"`,
+            `eks_oidc_provider_url  = "https://oidc.eks.${region}.amazonaws.com/id/<OIDC_ID>"`
+          ]
+        : [
+            `location                 = "${region}"`,
+            'aks_cluster_name         = "<YOUR_AKS_CLUSTER_NAME>"',
+            'aks_resource_group_name  = "<YOUR_AKS_RESOURCE_GROUP>"',
+            'create_workload_identity = true',
+            'aks_oidc_issuer_url      = "<YOUR_AKS_OIDC_ISSUER_URL>"'
+          ]),
+      '',
+      '# Runner & Kubernetes Configuration',
+      `runner_platform        = "${cfg.runner}"`,
+      `runner_url             = "${urlExample}"`,
+      `kubernetes_namespace   = "${k8s.namespace}"`,
+      `kubernetes_secret_name = "${secretName}"`,
+      ...(cfg.runner === 'azure-devops-agent' ? ['azp_pool               = "Default"'] : []),
+      `docker_image           = "${imageRef}"`,
+      `architecture           = "${arch}"`,
+      `container_mode         = "${k8s.containerMode}"`,
+      `allow_privileged_dind  = ${k8s.containerMode === 'dind'}`,
+      `min_runners            = ${minReplicas}`,
+      `max_runners            = ${k8s.maxReplicas}`,
+      `enable_runner_monitoring = ${runnerMonitoring}`,
+      ...(distributedCache
+        ? [isEks
+            ? `cache_s3_bucket_name   = "${projectName}-cache"`
+            : 'cache_storage_account_id = "<YOUR_STORAGE_ACCOUNT_RESOURCE_ID>"']
+        : []),
+      ''
+    ];
+    return {
+      directory,
+      tfvars: clusterLines.join('\n'),
+      deployCmd: `# 1. Pre-create Kubernetes Secret '${secretName}' in namespace '${k8s.namespace}'\n# 2. Save terraform.tfvars into ${directory}/\ncd ${directory}\n\n# 3. Validate & preview plan\nterraform init\nterraform plan -out=tfplan\n\n# 4. Apply when ready\nterraform apply tfplan`,
+      cost
+    };
+  }
+
   const directory = `${cloud}/${cfg.runner}`;
 
   const lines = [
@@ -817,8 +942,6 @@ export function generateTerraformStack(inputConfig) {
 
   lines.push('');
 
-  const armOnly = cfg.platforms.length === 1 && cfg.platforms[0] === 'linux/arm64';
-  const arch = armOnly ? 'arm64' : 'amd64';
   const awsSpotPool = arch === 'arm64'
     ? [cost.instanceType, 't4g.medium', 'm6g.large'].filter((v, i, a) => a.indexOf(v) === i)
     : [cost.instanceType, 't3a.medium', 't3.medium'].filter((v, i, a) => a.indexOf(v) === i);
@@ -1556,8 +1679,9 @@ export function generateStackBlueprint(inputConfig, verificationReport = null) {
       target,
       scaleToZero: cfg.infra.scaleToZero,
       projectName: cfg.infra.projectName,
-      ...(target === 'kubernetes'
+      ...(target === 'kubernetes' || target === 'aws-eks' || target === 'azure-aks'
         ? {
+            ...(target !== 'kubernetes' ? { cloud: cfg.infra.cloud, region: cfg.infra.region } : {}),
             kubernetes: {
               namespace: cfg.infra.k8s.namespace,
               containerMode: cfg.infra.k8s.containerMode,
