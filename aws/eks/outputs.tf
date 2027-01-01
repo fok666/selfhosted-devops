@@ -8,6 +8,21 @@ output "service_account_name" {
   value       = local.service_account_name
 }
 
+output "service_account_yaml" {
+  description = "Ready-to-apply Kubernetes ServiceAccount manifest annotated for EKS IRSA (apply before ARC / KEDA pods)"
+  value = yamlencode({
+    apiVersion = "v1"
+    kind       = "ServiceAccount"
+    metadata = {
+      name      = local.service_account_name
+      namespace = var.kubernetes_namespace
+      annotations = var.create_irsa_role ? {
+        "eks.amazonaws.com/role-arn" = aws_iam_role.irsa[0].arn
+      } : {}
+    }
+  })
+}
+
 output "rendered_yaml" {
   description = "Rendered Helm values (GitHub ARC / GitLab Runner) or KEDA ScaledJob manifest (Azure DevOps) for GitOps or manual rollout"
   value = (

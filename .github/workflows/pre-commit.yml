@@ -43,7 +43,20 @@ jobs:
           --show-diff-on-failure
 
       - name: Run yamllint
-        run: yamllint .github/workflows azure/*/cloud-init.yaml
+        run: >-
+          yamllint
+          .github/workflows
+          azure/*/cloud-init.yaml
+          kubernetes
+          single-host/docker-compose.yml
+
+      - name: Validate Docker Compose syntax
+        run: >-
+          docker compose
+          -f single-host/docker-compose.yml
+          --env-file single-host/.env.example
+          --profile github --profile gitlab --profile azdo --profile dind
+          config --quiet
 
   shellcheck:
     name: Shellcheck
