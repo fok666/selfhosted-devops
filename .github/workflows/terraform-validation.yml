@@ -91,9 +91,12 @@ jobs:
         uses: terraform-linters/setup-tflint@v6
         with:
           tflint_version: latest
+          cache: true
 
       - name: Run TFLint
         id: lint
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           tflint --config="${GITHUB_WORKSPACE}/.tflint.hcl" --init
           tflint --config="${GITHUB_WORKSPACE}/.tflint.hcl" --format compact
