@@ -377,6 +377,17 @@ variable "zones" {
   default     = ["1", "2", "3"]
 }
 
+variable "architecture" {
+  description = "CPU architecture for VMSS instances and default Ubuntu image SKU (amd64 or arm64)"
+  type        = string
+  default     = "amd64"
+
+  validation {
+    condition     = contains(["amd64", "arm64"], var.architecture)
+    error_message = "architecture must be either 'amd64' or 'arm64'."
+  }
+}
+
 variable "source_image_reference" {
   description = <<-EOT
     Source image reference for VMs.

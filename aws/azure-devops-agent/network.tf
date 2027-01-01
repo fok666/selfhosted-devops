@@ -188,6 +188,79 @@ resource "aws_subnet" "agent" {
 }
 
 # =============================================================================
+# Optional NAT Gateway (for private agent subnets without public IPs)
+# =============================================================================
+
+resource "aws_subnet" "nat_public" {
+  count = var.create_nat_gateway && var.create_vpc && var.create_subnets ? 1 : 0
+
+  vpc_id                  = local.vpc_id
+  cidr_block              = cidrsubnet(var.vpc_cidr, 8, 250)
+  availability_zone       = try(data.aws_availability_zones.available.names[0], null)
+  map_public_ip_on_launch = true
+
+  tags = merge(
+    var.tags,
+    {
+      Name = "${var.project_name}-nat-public-subnet"
+    }
+  )
+}
+
+resource "aws_eip" "nat" {
+  count  = var.create_nat_gateway && var.create_vpc && var.create_subnets ? 1 : 0
+  domain = "vpc"
+
+  tags = merge(
+    var.tags,
+    {
+      Name = "${var.project_name}-nat-eip"
+    }
+  )
+}
+
+resource "aws_nat_gateway" "agent" {
+  count = var.create_nat_gateway && var.create_vpc && var.create_subnets ? 1 : 0
+
+  allocation_id = aws_eip.nat[0].id
+  subnet_id     = aws_subnet.nat_public[0].id
+
+  tags = merge(
+    var.tags,
+    {
+      Name = "${var.project_name}-nat-gw"
+    }
+  )
+
+  depends_on = [aws_internet_gateway.agent]
+}
+
+resource "aws_route_table" "nat_public" {
+  count = var.create_nat_gateway && var.create_vpc && var.create_subnets ? 1 : 0
+
+  vpc_id = local.vpc_id
+
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = local.internet_gateway_id
+  }
+
+  tags = merge(
+    var.tags,
+    {
+      Name = "${var.project_name}-nat-public-rt"
+    }
+  )
+}
+
+resource "aws_route_table_association" "nat_public" {
+  count = var.create_nat_gateway && var.create_vpc && var.create_subnets ? 1 : 0
+
+  subnet_id      = aws_subnet.nat_public[0].id
+  route_table_id = aws_route_table.nat_public[0].id
+}
+
+# =============================================================================
 # Route Table (created only if create_route_table = true)
 # =============================================================================
 
@@ -197,8 +270,9 @@ resource "aws_route_table" "agent" {
   vpc_id = local.vpc_id
 
   route {
-    cidr_block = "0.0.0.0/0"
-    gateway_id = local.internet_gateway_id
+    cidr_block     = "0.0.0.0/0"
+    gateway_id     = var.create_nat_gateway && var.create_vpc && var.create_subnets ? null : local.internet_gateway_id
+    nat_gateway_id = var.create_nat_gateway && var.create_vpc && var.create_subnets ? aws_nat_gateway.agent[0].id : null
   }
 
   tags = merge(

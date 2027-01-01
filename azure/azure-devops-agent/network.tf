@@ -73,7 +73,8 @@ resource "azurerm_network_security_group" "agent" {
       access                     = "Allow"
       protocol                   = var.nsg_outbound_protocol
       source_port_range          = "*"
-      destination_port_range     = var.nsg_outbound_destination_port_range
+      destination_port_range     = strcontains(var.nsg_outbound_destination_port_range, ",") ? null : var.nsg_outbound_destination_port_range
+      destination_port_ranges    = strcontains(var.nsg_outbound_destination_port_range, ",") ? [for p in split(",", var.nsg_outbound_destination_port_range) : trimspace(p)] : null
       source_address_prefix      = "*"
       destination_address_prefix = var.nsg_outbound_destination_address_prefix
     }

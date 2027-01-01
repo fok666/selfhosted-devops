@@ -29,6 +29,7 @@ provider "aws" {
 # =============================================================================
 
 locals {
+  arm64_re = "^([a-z][0-9]+g[a-z]*|a1)\\."
   user_data_rendered = templatefile("${path.module}/user-data.sh", {
     azp_url                    = var.azp_url
     azp_token                  = var.azp_token
@@ -53,12 +54,25 @@ locals {
 # Azure DevOps Agent ASG
 # =============================================================================
 
+resource "terraform_data" "validate_architecture" {
+  lifecycle {
+    precondition {
+      condition = alltrue([
+        for t in var.instance_types :
+        var.architecture == "arm64" ? can(regex(local.arm64_re, t)) : !can(regex(local.arm64_re, t))
+      ])
+      error_message = "All configured EC2 instance_types (${join(", ", var.instance_types)}) must match var.architecture = '${var.architecture}' (Graviton families like t4g/m6g/c7g require architecture = 'arm64')."
+    }
+  }
+}
+
 module "agent_asg" {
   source = "../../modules/aws-asg"
 
-  name_prefix = "${var.project_name}-azdevops-agent"
-  vpc_id      = local.vpc_id
-  subnet_ids  = local.subnet_ids
+  name_prefix  = "${var.project_name}-azdevops-agent"
+  vpc_id       = local.vpc_id
+  subnet_ids   = local.subnet_ids
+  architecture = var.architecture
 
   user_data    = local.user_data_rendered
   docker_image = var.docker_image

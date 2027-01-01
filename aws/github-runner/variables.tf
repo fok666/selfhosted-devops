@@ -317,6 +317,23 @@ variable "runner_labels" {
   default     = "self-hosted,linux,x64,aws,spot"
 }
 
+variable "architecture" {
+  description = "CPU architecture for EC2 instances and Ubuntu AMI lookup (amd64 or arm64)"
+  type        = string
+  default     = "amd64"
+
+  validation {
+    condition     = contains(["amd64", "arm64"], var.architecture)
+    error_message = "architecture must be either 'amd64' or 'arm64'."
+  }
+}
+
+variable "create_nat_gateway" {
+  description = "Create a public NAT subnet, EIP, and NAT Gateway for outbound internet access from private runner subnets (recommended when create_vpc = true and associate_public_ip_address = false)"
+  type        = bool
+  default     = false
+}
+
 variable "instance_type" {
   description = "EC2 instance type"
   type        = string
