@@ -12,6 +12,25 @@ repos:
       - id: check-merge-conflict
       - id: detect-private-key
 
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.37.1
+    hooks:
+      - id: yamllint
+        args: [-c, .yamllint, -f, parsable, --strict]
+        files: '^(\.github/workflows/|kubernetes/|azure/.*/cloud-init\.yaml)'
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+        args: [-no-color, -oneline, '-ignore', 'shellcheck reported issue in this script: SC[0-9]+:(info|style):']
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.10.0.1
+    hooks:
+      - id: shellcheck
+        args: [-f, gcc, -x]
+
   - repo: https://github.com/antonbabenko/pre-commit-terraform
     rev: v1.110.0
     hooks:

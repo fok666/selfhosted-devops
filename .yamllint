@@ -14,9 +14,10 @@ rules:
   # Disable trailing spaces check (common in embedded bash scripts)
   trailing-spaces: disable
   
-  # Allow flexible comment formatting
+  # Allow flexible comment formatting (including #cloud-config directive)
   comments:
     min-spaces-from-content: 1
+    require-starting-space: false
   
   # Document start is optional for cloud-init
   document-start: disable

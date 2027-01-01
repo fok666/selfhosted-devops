@@ -26,18 +26,22 @@ When assisting a developer with adopting or modifying this repository, **always 
 
 ## Programmatic Generation & Verification Commands
 
+> **Pre-Commit Verification Gate**: Before `git commit` or `git push`, always run `./scripts/lint.sh --changed` (or `./scripts/lint.sh` for full parity) and fix all reported issues locally. Do not push to GitHub Actions to discover syntax, YAML, shell, workflow, or Terraform formatting errors.
+
 All Stack Builder generators are pure ES modules under `docs/js/` with zero external runtime dependencies:
 
 ```bash
-# Syntax check & unit tests for the Stack Builder
-node --check docs/js/catalog.js docs/js/generator.js docs/js/highlight.js docs/js/validator.js docs/js/zip.js docs/js/app.js
-node --test docs/js/generator.test.mjs
+# Unified local lint gate (actionlint, yamllint, shellcheck, terraform fmt, tflint, node check/test)
+./scripts/lint.sh --changed
+
+# Full lint & auto-format pass
+./scripts/lint.sh --all --fix
+
+# Syntax check & unit tests for the Stack Builder & CLI
+npm run check && npm test
 
 # Terraform validation & native tests (no cloud credentials required)
 ./scripts/run-tests.sh
-
-# YAML linting (cloud-init & Kubernetes manifests)
-yamllint -c .yamllint kubernetes/ azure/*/cloud-init.yaml
 ```
 
 ## Deep-Linking the Interactive Stack Builder

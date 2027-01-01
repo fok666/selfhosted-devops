@@ -1,6 +1,8 @@
 name: Pre-commit Checks
 
 on:
+  push:
+    branches: [main, develop]
   pull_request:
     branches: [main, develop]
 
@@ -9,7 +11,7 @@ permissions:
 
 concurrency:
   group: pre-commit-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   pre-commit:
@@ -36,6 +38,7 @@ jobs:
         run: pip install pre-commit yamllint
 
       - name: Run pre-commit on changed files
+        if: github.event_name == 'pull_request'
         run: >-
           pre-commit run
           --from-ref "origin/${{ github.base_ref }}"
@@ -44,7 +47,7 @@ jobs:
 
       - name: Run yamllint
         run: >-
-          yamllint
+          yamllint -f parsable -c .yamllint --strict
           .github/workflows
           azure/*/cloud-init.yaml
           kubernetes
@@ -57,6 +60,21 @@ jobs:
           --env-file single-host/.env.example
           --profile github --profile gitlab --profile azdo --profile dind
           config --quiet
+
+  actionlint:
+    name: Lint GitHub Workflows
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install and run actionlint
+        run: |
+          ACTIONLINT_SCRIPT="https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash"
+          bash <(curl -fsSL "$ACTIONLINT_SCRIPT") 1.7.12 /usr/local/bin
+          actionlint -no-color -oneline \
+            -ignore 'shellcheck reported issue in this script: SC[0-9]+:(info|style):'
 
   shellcheck:
     name: Shellcheck
@@ -72,3 +90,21 @@ jobs:
           scandir: '.'
           severity: warning
           ignore_names: 'cloud-init.yaml'
+
+  stack-builder:
+    name: Stack Builder & CLI Checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Run syntax check and unit tests
+        run: |
+          npm run check
+          npm test

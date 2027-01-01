@@ -797,7 +797,7 @@ When working on this project:
 5. **Test thoroughly**: Use patterns from TESTING_GUIDE.md for validation
 6. **Update documentation**: Changes must be reflected in all relevant docs
 7. **Follow multi-cloud patterns**: Keep Azure and AWS implementations consistent
-8. **Validate thoroughly**: Run `terraform fmt` and `terraform validate` on all changes
+8. **Validate locally before pushing**: Always run `./scripts/lint.sh --changed` (covers `actionlint`, `yamllint`, `shellcheck`, `terraform fmt`, `tflint`, and `npm run check && npm test`) and `terraform validate` before committing or pushing — never use GitHub Actions as a first-pass linter
 9. **Think production-ready**: Every change should be production-grade, not a proof-of-concept
 10. **Create a Pull Request**: Propose all code changes via a pull request for review.
 
