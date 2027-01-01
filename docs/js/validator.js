@@ -17,7 +17,8 @@ export function validateConfig(inputConfig) {
   const findings = [];
   const sizeMb = estimateSizeMb(cfg);
   const target = cfg.infra.deploymentTarget;
-  const isCloudVm = target === 'aws' || target === 'azure';
+  const isCloudVm = target === 'aws' || target === 'azure' || target === 'aws-ec2';
+  const isK8sLike = target === 'kubernetes' || target === 'aws-eks' || target === 'azure-aks';
 
   // 1. Invalid extra APT package names rejected by sanitizer
   if (cfg.rejectedAptPackages.length > 0) {
@@ -48,7 +49,7 @@ export function validateConfig(inputConfig) {
   }
 
   // 3. AWS public IP / disabled IMDSv2 & VPC Flow Logs
-  if (target === 'aws' && !cfg.infra.privateNetwork) {
+  if ((target === 'aws' || target === 'aws-ec2') && !cfg.infra.privateNetwork) {
     findings.push({
       id: 'NET-001',
       severity: 'error',
@@ -166,8 +167,8 @@ export function validateConfig(inputConfig) {
     });
   }
 
-  // 10b. Kubernetes privileged DinD sidecar warning
-  if (target === 'kubernetes' && cfg.infra.k8s.containerMode === 'dind') {
+  // 10b. Kubernetes / EKS / AKS privileged DinD sidecar warning
+  if (isK8sLike && cfg.infra.k8s.containerMode === 'dind') {
     findings.push({
       id: 'K8S-001',
       severity: 'warning',
@@ -180,8 +181,8 @@ export function validateConfig(inputConfig) {
     });
   }
 
-  // 10c. Kubernetes KEDA Azure DevOps should use ephemeral single-job mode
-  if (target === 'kubernetes' && cfg.runner === 'azure-devops-agent' && !cfg.ephemeral) {
+  // 10c. Kubernetes / EKS / AKS KEDA Azure DevOps should use ephemeral single-job mode
+  if (isK8sLike && cfg.runner === 'azure-devops-agent' && !cfg.ephemeral) {
     findings.push({
       id: 'K8S-002',
       severity: 'warning',
@@ -191,6 +192,72 @@ export function validateConfig(inputConfig) {
       fixAction: 'enableEphemeral',
       fixLabel: 'Enable ephemeral',
       refUrl: 'https://keda.sh/docs/latest/scalers/azure-pipelines/'
+    });
+  }
+
+  // 10d. Incompatible: docker-cli selected on K8s/EKS/AKS with containerMode = 'none'
+  if (isK8sLike && cfg.infra.k8s.containerMode === 'none' && cfg.components.includes('docker-cli')) {
+    findings.push({
+      id: 'K8S-003',
+      severity: 'error',
+      title: 'Docker CLI has no daemon in Standard Pod (none) mode',
+      errorMode: 'Modern Kubernetes/EKS/AKS nodes run containerd without `/var/run/docker.sock`, and containerMode="none" disables sidecar/job-pod container builds. Any `docker build` or `docker run` step will fail with "Cannot connect to the Docker daemon".',
+      remediation: 'Switch container mode to "Kubernetes / Rootless" (or use Podman/Buildah/Kaniko) instead of Docker CLI in `none` mode.',
+      fixAction: 'setK8sModeKubernetes',
+      fixLabel: 'Switch to K8s/Rootless mode',
+      refUrl: 'https://kubernetes.io/docs/concepts/security/pod-security-standards/'
+    });
+  }
+
+  // 10e. Incompatible: Official vendor image source with Azure DevOps Agent
+  if (cfg.imageSource === 'vendor' && cfg.runner === 'azure-devops-agent') {
+    findings.push({
+      id: 'COMPAT-005',
+      severity: 'error',
+      title: 'Microsoft does not publish an official prebuilt Azure DevOps Agent image',
+      errorMode: 'Unlike GitHub Actions and GitLab Runner, Microsoft only publishes a reference Dockerfile for Azure Pipelines agents—referencing a vendor registry tag directly will fail with ImagePullBackOff.',
+      remediation: 'Switch Image Source to "Prebuilt Ecosystem (fok666/*)" (ready-to-run multi-arch GHCR/Docker Hub) or "Custom Built Dockerfile".',
+      fixAction: 'useFok666Source',
+      fixLabel: 'Use fok666/* prebuilt',
+      refUrl: 'https://learn.microsoft.com/en-us/azure/devops/pipelines/agents/docker'
+    });
+  }
+
+  // 10f. Missing companion tool: kubelogin without kubectl
+  if (cfg.components.includes('kubelogin') && !cfg.components.includes('kubectl')) {
+    findings.push({
+      id: 'COMPAT-006',
+      severity: 'warning',
+      title: 'kubelogin selected without kubectl',
+      errorMode: '`kubelogin` is an executive credential plugin invoked by `kubectl` for AKS Entra ID authentication; without `kubectl` in the image, cluster commands will fail.',
+      remediation: 'Add `kubectl` alongside `kubelogin` so AKS authentication works end-to-end.',
+      fixAction: 'addKubectl',
+      fixLabel: 'Add kubectl',
+      refUrl: 'https://learn.microsoft.com/en-us/azure/aks/managed-aad'
+    });
+  }
+
+  // 10g. Single-host Docker Compose + ephemeral mode caveat
+  if (target === 'docker' && cfg.ephemeral) {
+    findings.push({
+      id: 'COMPAT-007',
+      severity: 'info',
+      title: 'Single-host ephemeral container requires persistent restart & renewable auth',
+      errorMode: 'In ephemeral mode, the container exits after completing 1 job. Docker Compose `restart: unless-stopped` (or the `systemd` unit) will relaunch it, but short-lived 1-hour GitHub registration tokens will fail on relaunch.',
+      remediation: 'Use a long-lived runner auth token (GitLab `glrt-*`, AzDO PAT) or GitHub App/ARC on Kubernetes for ephemeral pools.',
+      refUrl: 'https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners/autoscaling-with-self-hosted-runners'
+    });
+  }
+
+  // 10h. Non-root container + docker-cli on host requires Docker socket GID mapping
+  if ((target === 'docker' || target === 'aws-ec2') && cfg.nonRoot && cfg.components.includes('docker-cli')) {
+    findings.push({
+      id: 'COMPAT-008',
+      severity: 'info',
+      title: 'Non-root runner with Docker socket needs host docker GID',
+      errorMode: 'When mounting `/var/run/docker.sock` into a non-root container (`USER runner`), Docker commands fail with "permission denied" unless the host docker group GID is passed via `--group-add`.',
+      remediation: 'Pass `--group-add $(stat -c \'%g\' /var/run/docker.sock)` (or use the sibling repo `run.sh` launcher, which auto-detects `DOCKER_GID`).',
+      refUrl: 'https://docs.docker.com/engine/security/rootless/'
     });
   }
 

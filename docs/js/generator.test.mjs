@@ -533,3 +533,82 @@ test('static reference SVG matches generator output and bundle includes architec
   assert.ok(diagFile, 'Stack bundle zip must include environment-architecture.svg');
   assert.match(diagFile.content, /GitLab Runner/);
 });
+
+test('all 7 composable deployment targets generate valid artifacts and architecture SVGs across all runners', () => {
+  const targets = [
+    { target: 'aws', expectSvg: /AWS CLOUD PERIMETER/ },
+    { target: 'aws-ec2', expectSvg: /AWS Single EC2 Host/ },
+    { target: 'aws-eks', expectSvg: /AWS EKS/ },
+    { target: 'azure', expectSvg: /AZURE CLOUD PERIMETER/ },
+    { target: 'azure-aks', expectSvg: /AZURE AKS/ },
+    { target: 'kubernetes', expectSvg: /KUBERNETES CLUSTER/ },
+    { target: 'docker', expectSvg: /DOCKER HOST PERIMETER/ }
+  ];
+  for (const runner of ['github-runner', 'gitlab-runner', 'azure-devops-agent']) {
+    for (const { target, expectSvg } of targets) {
+      const cfg = {
+        runner,
+        imageSource: 'fok666',
+        fok666Profile: 'iac',
+        platforms: ['linux/arm64'],
+        infra: {
+          deploymentTarget: target,
+          scaleToZero: true,
+          distributedCache: true,
+          runnerMonitoring: true
+        }
+      };
+      const files = generateStackBundleFiles(cfg);
+      assert.equal(files.length, 6, `${runner}@${target} bundle should contain 6 files`);
+      const svg = generateArchitectureSvg(cfg, { theme: 'light' });
+      assert.match(svg, expectSvg);
+      if (target === 'aws-ec2' || target === 'aws-eks' || target === 'azure-aks') {
+        const tf = generateTerraformStack(cfg);
+        assert.match(tf.tfvars, /architecture\s+=\s+"arm64"/);
+        assert.match(tf.tfvars, new RegExp(`runner_platform\\s+=\\s+"${runner}"`));
+        const varsUrl = new URL(`../../${tf.directory}/variables.tf`, import.meta.url);
+        const varsContent = fs.readFileSync(varsUrl, 'utf8');
+        const declared = new Set([...varsContent.matchAll(/^variable\s+"([^"]+)"/gm)].map((m) => m[1]));
+        const emitted = [...tf.tfvars.matchAll(/^([a-z0-9_]+)\s*=/gm)].map((m) => m[1]);
+        const undeclared = emitted.filter((v) => !declared.has(v));
+        assert.deepEqual(
+          undeclared,
+          [],
+          `${tf.directory} (${runner}) emitted undeclared Terraform variables: ${undeclared.join(', ')}`
+        );
+      }
+    }
+  }
+});
+
+test('validateConfig blocks incompatible combinations (K8S-003, COMPAT-005..008)', () => {
+  const k8sNoneDocker = validateConfig({
+    runner: 'github-runner',
+    components: ['docker-cli', 'kubelogin'],
+    infra: { deploymentTarget: 'aws-eks', k8s: { containerMode: 'none' } }
+  });
+  const ids1 = k8sNoneDocker.findings.map((f) => f.id);
+  assert.ok(ids1.includes('K8S-003'), 'Expected K8S-003 error for docker-cli in K8s/EKS none mode');
+  assert.ok(ids1.includes('COMPAT-006'), 'Expected COMPAT-006 warning for kubelogin without kubectl');
+
+  const vendorAzdo = validateConfig({
+    runner: 'azure-devops-agent',
+    imageSource: 'vendor',
+    infra: { deploymentTarget: 'azure-aks' }
+  });
+  assert.ok(
+    vendorAzdo.findings.some((f) => f.id === 'COMPAT-005' && f.severity === 'error'),
+    'Expected COMPAT-005 error for official vendor image with azure-devops-agent'
+  );
+
+  const singleHostEphemeral = validateConfig({
+    runner: 'github-runner',
+    nonRoot: true,
+    ephemeral: true,
+    components: ['docker-cli'],
+    infra: { deploymentTarget: 'docker' }
+  });
+  const ids3 = singleHostEphemeral.findings.map((f) => f.id);
+  assert.ok(ids3.includes('COMPAT-007'), 'Expected COMPAT-007 info for single-host ephemeral mode');
+  assert.ok(ids3.includes('COMPAT-008'), 'Expected COMPAT-008 info for non-root docker-cli socket GID');
+});

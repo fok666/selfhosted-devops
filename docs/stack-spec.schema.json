@@ -42,7 +42,7 @@
       "type": "object",
       "required": ["target", "scaleToZero", "projectName"],
       "properties": {
-        "target": { "type": "string", "enum": ["aws", "azure", "kubernetes", "docker"] },
+        "target": { "type": "string", "enum": ["aws", "aws-ec2", "aws-eks", "azure", "azure-aks", "kubernetes", "docker"] },
         "scaleToZero": { "type": "boolean" },
         "projectName": { "type": "string" },
         "cloud": { "type": "string", "enum": ["aws", "azure"] },

@@ -409,24 +409,27 @@ function buildTargetSpec(cfg) {
   };
   const ci = ciLabelMap[cfg.runner];
 
-  if (target === 'aws') {
+  if (target === 'aws' || target === 'aws-ec2') {
     const cost = estimateMonthlyCost(cfg);
+    const isSingle = target === 'aws-ec2';
     return {
       envTitle: `AWS CLOUD PERIMETER · ${cfg.infra.region.toUpperCase()}`,
       netTitle: cfg.infra.privateNetwork ? 'VPC 10.0.0.0/16 · PRIVATE SUBNET' : 'VPC 10.0.0.0/16 · RUNNER SUBNET',
       securityPill: cfg.infra.privateNetwork ? 'SSH DISABLED · DENY INBOUND' : 'SG RESTRICTED',
       edgeTitle: cfg.infra.privateNetwork ? 'NAT GATEWAY + IGW EGRESS' : 'INTERNET GATEWAY EGRESS',
       edgeDetail: 'Outbound HTTPS 443 Only · VPC Flow Logs',
-      layer1LeftTitle: 'AWS Auto Scaling Group (ASG)',
+      layer1LeftTitle: isSingle ? 'AWS Single EC2 Host' : 'AWS Auto Scaling Group (ASG)',
       layer1LeftLines: [
-        `${cost.instanceType} (${cost.archLabel}) · ${tier.name}`,
-        cfg.infra.useSpot ? 'Mixed Spot Policy (60-90% savings)' : 'On-Demand Capacity'
+        `${cost.instanceType} (${cost.archLabel}) · ${isSingle ? 'Single Host' : tier.name}`,
+        cfg.infra.useSpot ? 'Spot Capacity (60-90% savings)' : 'On-Demand Capacity'
       ],
-      layer1RightTitle: 'Scale-to-Zero & Spot Hook',
-      layer1RightLines: [
-        cfg.infra.scaleToZero ? 'min=0 · Target CPU 70%' : 'Warm Min Pool · CPU 70%',
-        cfg.infra.useSpot ? 'IMDSv2 2-min Eviction Drain' : 'Graceful Scale-In Drain'
-      ],
+      layer1RightTitle: isSingle ? 'IMDSv2 & SSM Session Mgr' : 'Scale-to-Zero & Spot Hook',
+      layer1RightLines: isSingle
+        ? ['Fixed-cost single EC2 runner', 'Encrypted gp3 · No SSH ports']
+        : [
+            cfg.infra.scaleToZero ? 'min=0 · Target CPU 70%' : 'Warm Min Pool · CPU 70%',
+            cfg.infra.useSpot ? 'IMDSv2 2-min Eviction Drain' : 'Graceful Scale-In Drain'
+          ],
       sandboxTitle: 'Docker Engine (DinD)',
       sandboxLines: [
         'Ubuntu 24.04 + Docker',
@@ -513,7 +516,7 @@ function buildTargetSpec(cfg) {
     };
   }
 
-  if (target === 'kubernetes') {
+  if (target === 'kubernetes' || target === 'aws-eks' || target === 'azure-aks') {
     const k8s = cfg.infra.k8s;
     const modeMeta = K8S_CONTAINER_MODES[k8s.containerMode] || K8S_CONTAINER_MODES.kubernetes;
     const orchMap = {
@@ -521,8 +524,13 @@ function buildTargetSpec(cfg) {
       'gitlab-runner': 'GitLab Runner Helm Operator',
       'azure-devops-agent': 'KEDA ScaledJob Controller'
     };
+    const envPrefix = target === 'aws-eks'
+      ? `AWS EKS (${cfg.infra.region.toUpperCase()}) · IRSA`
+      : target === 'azure-aks'
+        ? `AZURE AKS (${cfg.infra.region.toUpperCase()}) · WORKLOAD ID`
+        : 'KUBERNETES CLUSTER';
     return {
-      envTitle: `KUBERNETES CLUSTER · NS: ${k8s.namespace}`,
+      envTitle: `${envPrefix} · NS: ${k8s.namespace}`,
       netTitle: `NAMESPACE: ${k8s.namespace} · NETWORKPOLICY`,
       securityPill: k8s.containerMode === 'dind' ? 'ISOLATED CI NODES (DIND)' : 'ROOTLESS · NO PRIVILEGED PODS',
       edgeTitle: 'NETWORKPOLICY EGRESS BOUNDARY',
