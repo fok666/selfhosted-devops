@@ -72,10 +72,13 @@
       </div>
 
       <!-- Step 2: Image Source & Presets -->
-      <div class="card">
+      <div class="card" id="card-image-source">
         <div class="card-header card-header-split">
           <div>
-            <h2>2. Image Source &amp; Quick Presets</h2>
+            <div class="card-title-row">
+              <h2>2. Image Source &amp; Quick Presets</h2>
+              <span class="control-badge-slot" data-badge-slot="image-source-grid"></span>
+            </div>
             <span class="hint">Use prebuilt sibling repo images, official vendor images, or build a custom Dockerfile</span>
           </div>
           <a id="sibling-repo-link" class="btn btn-ghost btn-sm" href="https://github.com/fok666/github-selfhosted-runner" target="_blank" rel="noopener noreferrer">
@@ -124,8 +127,11 @@
           <span class="hint">Multi-arch builds use Docker Buildx with TARGETARCH</span>
         </div>
         <div class="two-col">
-          <div>
-            <span class="field-label" id="platforms-label">Target Platforms</span>
+          <div id="field-platforms" class="field-group">
+            <div class="field-label-row">
+              <span class="field-label" id="platforms-label">Target Platforms</span>
+              <span class="control-badge-slot" data-badge-slot="platform-list"></span>
+            </div>
             <div id="platform-list" class="stack-list" role="group" aria-labelledby="platforms-label"></div>
           </div>
           <div>
@@ -147,10 +153,13 @@
       </div>
 
       <!-- Step 4: Components -->
-      <div class="card">
+      <div class="card" id="card-components">
         <div class="card-header card-header-split">
           <div>
-            <h2>4. Toolchain Components</h2>
+            <div class="card-title-row">
+              <h2>4. Toolchain Components</h2>
+              <span class="control-badge-slot" data-badge-slot="components-container"></span>
+            </div>
             <span class="hint">Pick the CLIs, IaC tools, and runtimes to bake into your image</span>
           </div>
           <div class="filter-controls">
@@ -168,30 +177,36 @@
           <span class="hint">Customize tag, runner user privileges, and extra apt packages</span>
         </div>
         <div class="two-col">
-          <div>
+          <div id="field-image-tag" class="field-group">
             <div class="field-label-row">
               <label class="field-label" for="image-tag-input">Image Tag</label>
-              <button
-                type="button"
-                class="bp-info-btn"
-                data-bp-group="security"
-                data-bp-id="imageTag"
-                aria-label="Best practice reference for Image Tag"
-              >i</button>
+              <span class="field-label-meta">
+                <span class="control-badge-slot" data-badge-slot="image-tag-input"></span>
+                <button
+                  type="button"
+                  class="bp-info-btn"
+                  data-bp-group="security"
+                  data-bp-id="imageTag"
+                  aria-label="Best practice reference for Image Tag"
+                >i</button>
+              </span>
             </div>
             <input id="image-tag-input" type="text" class="input" value="custom" placeholder="e.g. custom-iac" maxlength="64" />
             <p class="field-note">Alphanumeric, <code>.</code>, <code>_</code>, <code>-</code> only.</p>
           </div>
-          <div>
+          <div id="field-extra-apt" class="field-group">
             <div class="field-label-row">
               <label class="field-label" for="extra-apt-input">Extra APT Packages (optional)</label>
-              <button
-                type="button"
-                class="bp-info-btn"
-                data-bp-group="security"
-                data-bp-id="extraAptPackages"
-                aria-label="Best practice reference for Extra APT Packages"
-              >i</button>
+              <span class="field-label-meta">
+                <span class="control-badge-slot" data-badge-slot="extra-apt-input"></span>
+                <button
+                  type="button"
+                  class="bp-info-btn"
+                  data-bp-group="security"
+                  data-bp-id="extraAptPackages"
+                  aria-label="Best practice reference for Extra APT Packages"
+                >i</button>
+              </span>
             </div>
             <input id="extra-apt-input" type="text" class="input" placeholder="e.g. make gcc ripgrep zip" />
             <p id="extra-apt-feedback" class="field-note">Space-separated Debian/Ubuntu package names.</p>
@@ -276,10 +291,13 @@
               <label class="field-label" for="k8s-namespace-input">Kubernetes Namespace</label>
               <input id="k8s-namespace-input" type="text" class="input" value="ci-runners" placeholder="ci-runners" maxlength="63" />
             </div>
-            <div>
+            <div id="field-k8s-mode" class="field-group">
               <div class="field-label-row">
                 <label class="field-label" for="k8s-mode-select">Container / Executor Mode</label>
-                <button id="k8s-mode-bp-btn" type="button" class="bp-info-btn" data-bp-group="k8sMode" data-bp-id="kubernetes" aria-label="Best practice reference for Kubernetes container mode">i</button>
+                <span class="field-label-meta">
+                  <span class="control-badge-slot" data-badge-slot="k8s-mode-select"></span>
+                  <button id="k8s-mode-bp-btn" type="button" class="bp-info-btn" data-bp-group="k8sMode" data-bp-id="kubernetes" aria-label="Best practice reference for Kubernetes container mode">i</button>
+                </span>
               </div>
               <select id="k8s-mode-select" class="input"></select>
             </div>
@@ -374,7 +392,7 @@
         </div>
 
         <!-- TAB 1: DOCKERFILE -->
-        <div id="tab-dockerfile" class="tab-panel active" role="tabpanel" aria-labelledby="tab-btn-dockerfile">
+        <div id="tab-dockerfile" class="tab-panel tab-panel-fill active" role="tabpanel" aria-labelledby="tab-btn-dockerfile">
           <div class="panel-toolbar">
             <span class="file-pill">Dockerfile</span>
             <div class="toolbar-buttons">
@@ -386,7 +404,7 @@
         </div>
 
         <!-- TAB 1B: ARCHITECTURE DIAGRAM -->
-        <div id="tab-architecture" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-architecture">
+        <div id="tab-architecture" class="tab-panel tab-panel-fill" role="tabpanel" aria-labelledby="tab-btn-architecture">
           <div class="panel-toolbar">
             <span class="file-pill">environment-architecture.svg</span>
             <div class="toolbar-buttons">
@@ -465,7 +483,7 @@
         </div>
 
         <!-- TAB 4: CI PIPELINE -->
-        <div id="tab-ci" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-ci">
+        <div id="tab-ci" class="tab-panel tab-panel-fill" role="tabpanel" aria-labelledby="tab-btn-ci">
           <div class="panel-toolbar">
             <span class="component-top-right">
               <span id="ci-file-pill" class="file-pill">.github/workflows/build-runner-image.yml</span>
@@ -486,7 +504,7 @@
         </div>
 
         <!-- TAB 5: AI BLUEPRINT -->
-        <div id="tab-blueprint" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-blueprint">
+        <div id="tab-blueprint" class="tab-panel tab-panel-fill" role="tabpanel" aria-labelledby="tab-btn-blueprint">
           <div class="cost-banner">
             <span>Machine-readable blueprint for AI agents &amp; GitOps automation (<a href="./llms.txt" target="_blank" rel="noopener noreferrer">llms.txt ↗</a> · <a href="./stack-spec.schema.json" target="_blank" rel="noopener noreferrer">JSON Schema ↗</a>)</span>
           </div>
