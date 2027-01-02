@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.16.0] - 2027-01-02
+
+### 🚀 Features
+
+* **stack-builder:** expand and improve tool version pinning UX ([#155](https://github.com/fok666/selfhosted-devops/issues/155)) ([f032b9e](https://github.com/fok666/selfhosted-devops/commit/f032b9e4a1409184ce5e06046be3ce6e43c137d1))
+
 ## [1.15.3] - 2027-01-02
 
 ### 🐛 Bug Fixes
