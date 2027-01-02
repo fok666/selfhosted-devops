@@ -28,6 +28,11 @@ run "validate_complete_configuration" {
     condition     = var.use_spot_instances == true
     error_message = "Should use spot instances for cost optimization"
   }
+
+  assert {
+    condition     = length(aws_kms_key.vpc_flow_logs) == 1 && aws_kms_key.vpc_flow_logs[0].enable_key_rotation == true
+    error_message = "VPC Flow Logs KMS CMK should be created with automatic key rotation enabled"
+  }
 }
 
 run "validate_spot_configuration" {
