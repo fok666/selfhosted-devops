@@ -835,6 +835,57 @@ test('CLI init, validate, and generate produce a complete stack bundle', () => {
     assert.ok(fs.existsSync(path.join(outDir, 'aws/ec2-single/terraform.tfvars')));
     assert.ok(fs.existsSync(path.join(outDir, 'stack-spec.json')));
     assert.ok(fs.existsSync(path.join(outDir, 'environment-architecture.svg')));
+
+    const pkg = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+    const cliVersion = execFileSync(process.execPath, [cliPath, '--version'], { encoding: 'utf8' }).trim();
+    assert.equal(cliVersion, pkg.version);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('sync-release-metadata updates package.json and CHANGELOG.md idempotently', async () => {
+  const { syncReleaseMetadata } = await import('../../scripts/sync-release-metadata.mjs');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'selfhosted-devops-rel-'));
+  try {
+    const pkgPath = path.join(tmpDir, 'package.json');
+    const changelogPath = path.join(tmpDir, 'CHANGELOG.md');
+    fs.writeFileSync(pkgPath, '{\n  "name": "selfhosted-devops",\n  "version": "1.14.1"\n}\n', 'utf8');
+    fs.writeFileSync(
+      changelogPath,
+      '# Changelog\n\n## [Unreleased]\n\n## [1.14.1] - 2027-01-01\n\n### Fixed\n- Old fix.\n',
+      'utf8'
+    );
+
+    const rawNotes = [
+      '## [1.15.0](https://github.com/fok666/selfhosted-devops/compare/v1.14.1...v1.15.0) (2027-01-02)',
+      '',
+      '### 🚀 Features',
+      '',
+      '* **pages:** link verification findings (#146)'
+    ].join('\n');
+
+    const first = syncReleaseMetadata({
+      version: 'v1.15.0',
+      date: '2027-01-02',
+      notes: rawNotes,
+      packageJsonPath: pkgPath,
+      changelogPath
+    });
+    assert.deepEqual(first, { version: '1.15.0', packageUpdated: true, changelogUpdated: true });
+    assert.equal(JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version, '1.15.0');
+    const changelog = fs.readFileSync(changelogPath, 'utf8');
+    assert.match(changelog, /^## \[Unreleased\]\n\n## \[1\.15\.0\] - 2027-01-02\n\n### 🚀 Features/m);
+    assert.doesNotMatch(changelog, /compare\/v1\.14\.1\.\.\.v1\.15\.0/);
+
+    const second = syncReleaseMetadata({
+      version: '1.15.0',
+      date: '2027-01-02',
+      notes: rawNotes,
+      packageJsonPath: pkgPath,
+      changelogPath
+    });
+    assert.deepEqual(second, { version: '1.15.0', packageUpdated: false, changelogUpdated: false });
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
