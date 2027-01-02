@@ -68,8 +68,8 @@ export function syncReleaseMetadata({
   let changelogUpdated = false;
   if (fs.existsSync(changelogPath)) {
     const existing = fs.readFileSync(changelogPath, 'utf8').replace(/\r\n/g, '\n');
-    const escapedVersion = cleanVersion.replace(/\./g, '\\.');
-    const alreadyPresent = new RegExp(`^## \\[${escapedVersion}\\]`, 'm').test(existing);
+    const headingPrefix = `## [${cleanVersion}]`;
+    const alreadyPresent = existing.split('\n').some((line) => line.startsWith(headingPrefix));
     if (!alreadyPresent) {
       const body = normalizeReleaseNotes(notes, cleanVersion);
       const section = `## [${cleanVersion}] - ${date}\n\n${body}`;
