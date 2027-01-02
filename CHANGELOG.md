@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.15.2] - 2027-01-02
+
+### 🐛 Bug Fixes
+
+* **security:** resolve CodeQL XSS and bad-tag-filter alerts in Stack Builder ([#151](https://github.com/fok666/selfhosted-devops/issues/151)) ([a0568b9](https://github.com/fok666/selfhosted-devops/commit/a0568b9924dc0ce393b0842b91e35cc1d89e3ec6))
+
 ## [1.15.1] - 2027-01-02
 
 ### 🐛 Bug Fixes
