@@ -164,7 +164,7 @@ write_files:
         if [ "$${#MONITORING_DOCKER_ARGS[@]}" -gt 0 ]; then
           DOCKER_ARGS+=("$${MONITORING_DOCKER_ARGS[@]}")
           AGENT_METRICS_PORT=$((METRICS_PORT + A - 1))
-          DOCKER_ARGS+=(-p "127.0.0.1:$AGENT_METRICS_PORT:$METRICS_PORT")
+          DOCKER_ARGS+=(-p "0.0.0.0:$AGENT_METRICS_PORT:$METRICS_PORT")
           echo "  Exposing metrics on host port $AGENT_METRICS_PORT"
         fi
 
@@ -205,7 +205,7 @@ write_files:
       # Stop each container gracefully
       for CONTAINER in $CONTAINERS; do
         echo "Stopping container: $CONTAINER"
-        docker stop -t 60 "$CONTAINER" || true
+        docker stop -t 90 "$CONTAINER" || true
         docker rm "$CONTAINER" || true
       done
 
@@ -226,23 +226,24 @@ write_files:
         EVENTS=$(curl -s -H "Metadata:true" "$METADATA_ENDPOINT" 2>/dev/null)
 
         if [ $? -eq 0 ] && [ ! -z "$EVENTS" ]; then
-          # Check for Preempt or Terminate events
-          EVENT_COUNT=$(echo "$EVENTS" | jq -r '.Events | length' 2>/dev/null || echo "0")
+          # Check specifically for Preempt or Terminate events
+          EVENT_ID=$(
+            echo "$EVENTS" \
+              | jq -r '.Events[]? | select(.EventType == "Terminate" or .EventType == "Preempt") | .EventId' \
+              2>/dev/null | head -n1 || true
+          )
 
-          if [ "$EVENT_COUNT" -gt 0 ]; then
-            echo "[$(date)] Scheduled event detected!" | tee -a "$LOG_FILE"
+          if [ -n "$EVENT_ID" ]; then
+            echo "[$(date)] Terminate/Preempt event detected ($EVENT_ID)!" | tee -a "$LOG_FILE"
             echo "$EVENTS" | jq '.' | tee -a "$LOG_FILE"
 
             # Stop agents gracefully
             /usr/local/bin/stop_azdevops_agent.sh 2>&1 | tee -a "$LOG_FILE"
 
             # Acknowledge the event
-            EVENT_ID=$(echo "$EVENTS" | jq -r '.Events[0].EventId')
-            if [ ! -z "$EVENT_ID" ]; then
-              curl -X POST -H "Metadata:true" \
-                -d "{\"StartRequests\": [{\"EventId\": \"$EVENT_ID\"}]}" \
-                "$METADATA_ENDPOINT" 2>&1 | tee -a "$LOG_FILE"
-            fi
+            curl -X POST -H "Metadata:true" \
+              -d "{\"StartRequests\": [{\"EventId\": \"$EVENT_ID\"}]}" \
+              "$METADATA_ENDPOINT" 2>&1 | tee -a "$LOG_FILE"
 
             echo "[$(date)] Graceful shutdown complete" | tee -a "$LOG_FILE"
             break

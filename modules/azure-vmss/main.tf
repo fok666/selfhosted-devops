@@ -78,10 +78,10 @@ resource "azurerm_linux_virtual_machine_scale_set" "vmss" {
     }
   }
 
-  # Scale-in policy
+  # Scale-in policy (disable force_deletion so graceful drain/eviction hooks can run)
   scale_in {
     rule                   = "OldestVM"
-    force_deletion_enabled = true
+    force_deletion_enabled = false
   }
 
   # Boot diagnostics
@@ -203,4 +203,42 @@ resource "azurerm_virtual_machine_scale_set_extension" "azure_monitor_agent" {
   type_handler_version         = "1.33"
   auto_upgrade_minor_version   = true
   automatic_upgrade_enabled    = true
+}
+
+# Data Collection Rule (required for AMA to ship syslog/runner logs to Log Analytics)
+resource "azurerm_monitor_data_collection_rule" "vmss_syslog" {
+  count               = var.enable_azure_monitor_agent && var.log_analytics_workspace_id != "" ? 1 : 0
+  name                = "${var.vmss_name}-dcr"
+  resource_group_name = var.resource_group_name
+  location            = var.location
+
+  destinations {
+    log_analytics {
+      workspace_resource_id = var.log_analytics_workspace_id
+      name                  = "log-analytics-dest"
+    }
+  }
+
+  data_flow {
+    streams      = ["Microsoft-Syslog"]
+    destinations = ["log-analytics-dest"]
+  }
+
+  data_sources {
+    syslog {
+      facility_names = ["daemon", "syslog", "user", "local0"]
+      log_levels     = ["Info", "Notice", "Warning", "Error", "Critical", "Alert", "Emergency"]
+      name           = "syslog-datasource"
+      streams        = ["Microsoft-Syslog"]
+    }
+  }
+
+  tags = var.tags
+}
+
+resource "azurerm_monitor_data_collection_rule_association" "vmss_syslog" {
+  count                   = var.enable_azure_monitor_agent && var.log_analytics_workspace_id != "" ? 1 : 0
+  name                    = "${var.vmss_name}-dcr-assoc"
+  target_resource_id      = azurerm_linux_virtual_machine_scale_set.vmss.id
+  data_collection_rule_id = azurerm_monitor_data_collection_rule.vmss_syslog[0].id
 }

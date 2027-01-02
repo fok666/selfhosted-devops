@@ -5,7 +5,16 @@ set -e
 
 # Update and install packages
 apt-get update
-apt-get install -y docker.io curl jq
+apt-get install -y docker.io curl jq unzip
+
+# Install AWS CLI v2 if boot-time Secrets Manager fetch is configured
+# shellcheck disable=SC2154  # runner_token_secret_arn is injected by Terraform templatefile()
+if [ -n "${runner_token_secret_arn}" ] && ! command -v aws >/dev/null 2>&1; then
+  curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip" -o /tmp/awscliv2.zip
+  unzip -q /tmp/awscliv2.zip -d /tmp
+  /tmp/aws/install
+  rm -rf /tmp/awscliv2.zip /tmp/aws
+fi
 
 # Configure Docker daemon log rotation to prevent disk exhaustion
 mkdir -p /etc/docker
@@ -38,7 +47,7 @@ if [ -z "$RUNNER_CONTAINERS" ]; then
 fi
 for CONTAINER_NAME in $RUNNER_CONTAINERS; do
   echo "Stopping $CONTAINER_NAME..."
-  docker stop -t 30 "$CONTAINER_NAME" > /dev/null 2>&1 || true
+  docker stop -t 90 "$CONTAINER_NAME" > /dev/null 2>&1 || true
   docker rm "$CONTAINER_NAME" > /dev/null 2>&1 || true
   echo "  $CONTAINER_NAME stopped and removed"
 done
@@ -191,7 +200,7 @@ for R in $(seq 1 $RUNNER_COUNT); do
   if [ "$ENABLE_MONITORING" = "true" ]; then
     RUNNER_METRICS_PORT=$((METRICS_PORT + R - 1))
     echo "  Enabling metrics on port $RUNNER_METRICS_PORT"
-    DOCKER_ARGS+=(-p "127.0.0.1:$RUNNER_METRICS_PORT:$METRICS_PORT")
+    DOCKER_ARGS+=(-p "0.0.0.0:$RUNNER_METRICS_PORT:$METRICS_PORT")
   fi
 
   DOCKER_ARGS+=(

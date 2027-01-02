@@ -1,0 +1,15 @@
+# Copy this file to `backend.tf` inside your chosen Azure Terraform root
+# (e.g., azure/github-runner/backend.tf) and replace the placeholder values.
+#
+# Prefer `use_azuread_auth = true` (Azure RBAC / OIDC) instead of static storage access keys.
+# Ensure the Storage Account has blob versioning, soft delete, and TLS 1.2+ enabled.
+
+terraform {
+  backend "azurerm" {
+    resource_group_name  = "<REPLACE_WITH_TFSTATE_RG>"
+    storage_account_name = "<REPLACE_WITH_TFSTATE_STORAGE_ACCOUNT>"
+    container_name       = "tfstate"
+    key                  = "selfhosted-devops/azure-github-runner.tfstate"
+    use_azuread_auth     = true
+  }
+}

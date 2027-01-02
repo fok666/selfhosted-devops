@@ -349,9 +349,9 @@ variable "architecture" {
 }
 
 variable "create_nat_gateway" {
-  description = "Create a public NAT subnet, EIP, and NAT Gateway for outbound internet access from private agent subnets (recommended when create_vpc = true and associate_public_ip_address = false)"
+  description = "Create a public NAT subnet, EIP, and NAT Gateway for outbound internet access from private agent subnets (enabled by default when create_vpc = true and associate_public_ip_address = false)"
   type        = bool
-  default     = false
+  default     = true
 }
 
 # EC2 Configuration

@@ -17,14 +17,16 @@ echo "========================================="
 # Environment variables (passed from Terraform)
 AZP_URL="${azp_url}"
 AZP_TOKEN="${azp_token}"
+RUNNER_TOKEN_SECRET_ARN="${runner_token_secret_arn}"
 AZP_POOL="${azp_pool}"
 AZP_AGENT_NAME="${azp_agent_name}-$(hostname)"
 
-# Validate required variables
-if [ -z "$AZP_URL" ] || [ -z "$AZP_TOKEN" ] || [ -z "$AZP_POOL" ]; then
+# Validate required variables (either AZP_TOKEN or RUNNER_TOKEN_SECRET_ARN must be provided)
+if [ -z "$AZP_URL" ] || { [ -z "$AZP_TOKEN" ] && [ -z "$RUNNER_TOKEN_SECRET_ARN" ]; } || [ -z "$AZP_POOL" ]; then
   echo "ERROR: Missing required environment variables"
   echo "AZP_URL=$AZP_URL"
   echo "AZP_TOKEN=***"
+  echo "RUNNER_TOKEN_SECRET_ARN=$RUNNER_TOKEN_SECRET_ARN"
   echo "AZP_POOL=$AZP_POOL"
   exit 1
 fi
@@ -50,6 +52,14 @@ apt-get install -y \
   unzip \
   ca-certificates \
   software-properties-common
+
+# Install AWS CLI v2 if boot-time Secrets Manager fetch is configured
+if [ -n "$RUNNER_TOKEN_SECRET_ARN" ] && ! command -v aws >/dev/null 2>&1; then
+  curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip" -o /tmp/awscliv2.zip
+  unzip -q /tmp/awscliv2.zip -d /tmp
+  /tmp/aws/install
+  rm -rf /tmp/awscliv2.zip /tmp/aws
+fi
 
 # Configure Docker daemon log rotation to prevent disk exhaustion
 echo "Configuring Docker..."
@@ -195,7 +205,7 @@ for A in $(seq 1 "$AGENT_COUNT"); do
   if [ "$${#MONITORING_DOCKER_ARGS[@]}" -gt 0 ]; then
     DOCKER_ARGS+=("$${MONITORING_DOCKER_ARGS[@]}")
     AGENT_METRICS_PORT=$((METRICS_PORT + A - 1))
-    DOCKER_ARGS+=(-p "127.0.0.1:$AGENT_METRICS_PORT:$METRICS_PORT")
+    DOCKER_ARGS+=(-p "0.0.0.0:$AGENT_METRICS_PORT:$METRICS_PORT")
     echo "  Exposing metrics on host port $AGENT_METRICS_PORT"
   fi
 
@@ -233,7 +243,7 @@ fi
 # Stop each container gracefully
 for CONTAINER in $CONTAINERS; do
   echo "Stopping container: $CONTAINER"
-  docker stop -t 60 "$CONTAINER" || true
+  docker stop -t 90 "$CONTAINER" || true
   docker rm "$CONTAINER" || true
 done
 

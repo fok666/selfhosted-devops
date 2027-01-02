@@ -67,15 +67,16 @@ resource "azurerm_network_security_group" "runner" {
   dynamic "security_rule" {
     for_each = var.nsg_outbound_internet_access ? [1] : []
     content {
-      name                       = "AllowInternetOutbound"
-      priority                   = 100
-      direction                  = "Outbound"
-      access                     = "Allow"
-      protocol                   = var.nsg_outbound_protocol
-      source_port_range          = "*"
-      destination_port_range     = strcontains(var.nsg_outbound_destination_port_range, ",") ? null : var.nsg_outbound_destination_port_range
-      destination_port_ranges    = strcontains(var.nsg_outbound_destination_port_range, ",") ? [for p in split(",", var.nsg_outbound_destination_port_range) : trimspace(p)] : null
-      source_address_prefix      = "*"
+      name                    = "AllowInternetOutbound"
+      priority                = 100
+      direction               = "Outbound"
+      access                  = "Allow"
+      protocol                = var.nsg_outbound_protocol
+      source_port_range       = "*"
+      destination_port_range  = strcontains(var.nsg_outbound_destination_port_range, ",") ? null : var.nsg_outbound_destination_port_range
+      destination_port_ranges = strcontains(var.nsg_outbound_destination_port_range, ",") ? [for p in split(",", var.nsg_outbound_destination_port_range) : trimspace(p)] : null
+      source_address_prefix   = "*"
+      # trivy:ignore:AVD-AZU-0051 Outbound egress is configurable via var.nsg_outbound_destination_address_prefix and required for CI/CD APIs and registries.
       destination_address_prefix = var.nsg_outbound_destination_address_prefix
     }
   }
