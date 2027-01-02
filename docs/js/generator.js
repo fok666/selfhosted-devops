@@ -18,6 +18,118 @@ import { generateArchitectureSvg } from './diagram.js';
 const APT_PKG_RE = /^[a-z0-9][a-z0-9+.-]{0,63}$/;
 const TAG_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/;
 const K8S_NS_RE = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/;
+const VERSION_PIN_RE = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/;
+
+export const RUNNER_VERSION_PINS = {
+  'github-runner': { arg: 'GITHUB_RUNNER_VERSION', default: '2.339.1', label: 'GitHub Actions Runner' },
+  'azure-devops-agent': { arg: 'AZP_AGENT_VERSION', default: '5.282.0', label: 'Azure Pipelines Agent' }
+};
+
+/**
+ * Sanitize a single user-supplied version pin override (prevents shell/Dockerfile injection).
+ */
+export function sanitizeVersionPin(raw) {
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed) return { valid: true, value: '' };
+  if (VERSION_PIN_RE.test(trimmed)) {
+    return { valid: true, value: trimmed };
+  }
+  return { valid: false, value: '' };
+}
+
+/**
+ * Sanitize a map of ARG_NAME -> version overrides.
+ */
+export function sanitizeVersionOverrides(rawOverrides) {
+  const valid = {};
+  const rejected = [];
+  if (!rawOverrides || typeof rawOverrides !== 'object' || Array.isArray(rawOverrides)) {
+    return { valid, rejected };
+  }
+  for (const [arg, rawVal] of Object.entries(rawOverrides)) {
+    if (!/^[A-Z][A-Z0-9_]{1,63}$/.test(arg)) continue;
+    const trimmed = String(rawVal ?? '').trim();
+    if (!trimmed) continue;
+    if (VERSION_PIN_RE.test(trimmed)) {
+      valid[arg] = trimmed;
+    } else {
+      rejected.push({ arg, value: trimmed });
+    }
+  }
+  return { valid, rejected };
+}
+
+/**
+ * Resolve the list of pinnable tools and non-pinnable (APT/package-manager) tools
+ * that apply to the generated Dockerfile for the given configuration.
+ */
+export function getActiveVersionPins(inputConfig) {
+  const cfg = normalizeConfig(inputConfig);
+  const imgInfo = resolveImageReference(cfg);
+
+  if (!imgInfo.needsBuild) {
+    return {
+      applicable: false,
+      reason: cfg.imageSource === 'fok666'
+        ? `Prebuilt ${imgInfo.baseRef} is used directly (no Dockerfile layers built). Select extra components in Step 4 or switch to Custom Build to pin versions.`
+        : `Official prebuilt ${imgInfo.baseRef} is used directly (no Dockerfile layers built). Select components in Step 4 to layer pinned tools.`,
+      pins: [],
+      unpinnedComponents: []
+    };
+  }
+
+  const pins = [];
+  const unpinnedComponents = [];
+  const isCustomRunnerInstall =
+    cfg.imageSource === 'custom' ||
+    (cfg.imageSource === 'vendor' && !RUNNERS[cfg.runner].vendorImage.isPrebuilt);
+
+  if (isCustomRunnerInstall && RUNNER_VERSION_PINS[cfg.runner]) {
+    const rPin = RUNNER_VERSION_PINS[cfg.runner];
+    const override = cfg.versionOverrides[rPin.arg];
+    const value = override || rPin.default;
+    pins.push({
+      id: cfg.runner,
+      label: rPin.label,
+      arg: rPin.arg,
+      defaultVersion: rPin.default,
+      value,
+      isCustom: Boolean(override && override !== rPin.default),
+      source: 'runner'
+    });
+  }
+
+  const installedComponentIds = cfg.imageSource === 'fok666'
+    ? getExtraComponentsForProfile(cfg.components, cfg.fok666Profile)
+    : cfg.components;
+
+  for (const id of installedComponentIds) {
+    const comp = COMPONENTS[id];
+    if (!comp) continue;
+    if (comp.versionPin) {
+      const override = cfg.versionOverrides[comp.versionPin.arg];
+      const value = override || comp.versionPin.default;
+      pins.push({
+        id: comp.id,
+        label: comp.name,
+        arg: comp.versionPin.arg,
+        defaultVersion: comp.versionPin.default,
+        value,
+        isCustom: Boolean(override && override !== comp.versionPin.default),
+        source: 'component'
+      });
+    } else {
+      unpinnedComponents.push({ id: comp.id, name: comp.name });
+    }
+  }
+
+  return {
+    applicable: true,
+    reason: '',
+    pins,
+    unpinnedComponents
+  };
+}
 
 /**
  * Resolve the effective container image reference based on imageSource.
@@ -188,6 +300,7 @@ export function normalizeConfig(input = {}) {
   const siblingProfiles = RUNNERS[runner].siblingRepo.profiles;
   const fok666Profile = siblingProfiles.includes(input.fok666Profile) ? input.fok666Profile : 'iac';
   const fok666Registry = input.fok666Registry === 'dockerhub' ? 'dockerhub' : 'ghcr';
+  const { valid: versionOverrides, rejected: rejectedVersionOverrides } = sanitizeVersionOverrides(input.versionOverrides);
 
   return {
     runner,
@@ -201,6 +314,8 @@ export function normalizeConfig(input = {}) {
     ephemeral: Boolean(input.ephemeral),
     nonRoot: input.nonRoot !== undefined ? Boolean(input.nonRoot) : true,
     pinVersions: Boolean(input.pinVersions),
+    versionOverrides,
+    rejectedVersionOverrides,
     extraAptPackages,
     rejectedAptPackages,
     infra: {
@@ -443,13 +558,9 @@ export function generateDockerfile(inputConfig) {
       ].join('\n');
     }
 
-    const pinArgLines = [];
-    if (cfg.pinVersions) {
-      for (const id of extraComponents) {
-        const pin = COMPONENTS[id].versionPin;
-        if (pin) pinArgLines.push(`ARG ${pin.arg}=${pin.default}`);
-      }
-    }
+    const pinArgLines = cfg.pinVersions
+      ? getActiveVersionPins(cfg).pins.map((p) => `ARG ${p.arg}=${p.value}`)
+      : [];
 
     const extLines = [
       '# syntax=docker/dockerfile:1',
@@ -510,13 +621,9 @@ export function generateDockerfile(inputConfig) {
       ].join('\n');
     }
 
-    const pinArgLines = [];
-    if (cfg.pinVersions) {
-      for (const id of cfg.components) {
-        const pin = COMPONENTS[id].versionPin;
-        if (pin) pinArgLines.push(`ARG ${pin.arg}=${pin.default}`);
-      }
-    }
+    const pinArgLines = cfg.pinVersions
+      ? getActiveVersionPins(cfg).pins.map((p) => `ARG ${p.arg}=${p.value}`)
+      : [];
 
     const vendorBase = cfg.runner === 'gitlab-runner' ? 'gitlab/gitlab-runner:ubuntu' : runnerMeta.vendorImage.ref;
     const extLines = [
@@ -565,20 +672,9 @@ export function generateDockerfile(inputConfig) {
     ? cfg.components.join(', ')
     : 'minimal (none)';
 
-  const pinArgLines = [];
-  if (cfg.pinVersions) {
-    if (cfg.runner === 'github-runner') {
-      pinArgLines.push('ARG GITHUB_RUNNER_VERSION=2.339.1');
-    } else if (cfg.runner === 'azure-devops-agent') {
-      pinArgLines.push('ARG AZP_AGENT_VERSION=5.282.0');
-    }
-    for (const id of cfg.components) {
-      const pin = COMPONENTS[id].versionPin;
-      if (pin) {
-        pinArgLines.push(`ARG ${pin.arg}=${pin.default}`);
-      }
-    }
-  }
+  const pinArgLines = cfg.pinVersions
+    ? getActiveVersionPins(cfg).pins.map((p) => `ARG ${p.arg}=${p.value}`)
+    : [];
 
   const lines = [
     '# syntax=docker/dockerfile:1',
@@ -1701,6 +1797,11 @@ export function generateStackBlueprint(inputConfig, verificationReport = null) {
   const imgInfo = resolveImageReference(cfg);
   const target = cfg.infra.deploymentTarget;
 
+  const activePins = cfg.pinVersions ? getActiveVersionPins(cfg) : null;
+  const pinnedVersionsMap = activePins && activePins.applicable && activePins.pins.length > 0
+    ? Object.fromEntries(activePins.pins.map((p) => [p.arg, p.value]))
+    : undefined;
+
   const spec = {
     $schema: `https://${REPO_OWNER}.github.io/${REPO_NAME}/stack-spec.schema.json`,
     schemaVersion: '1.0.0',
@@ -1719,6 +1820,7 @@ export function generateStackBlueprint(inputConfig, verificationReport = null) {
       needsCustomBuild: imgInfo.needsBuild,
       platforms: cfg.platforms,
       pinVersions: cfg.pinVersions,
+      ...(pinnedVersionsMap ? { pinnedVersions: pinnedVersionsMap } : {}),
       components: cfg.components,
       extraAptPackages: cfg.extraAptPackages
     },
@@ -1923,6 +2025,7 @@ export function parseStackSpec(specOrJson) {
     ephemeral: spec.runner.ephemeral !== undefined ? Boolean(spec.runner.ephemeral) : true,
     nonRoot: spec.runner.nonRoot !== undefined ? Boolean(spec.runner.nonRoot) : true,
     pinVersions: Boolean(image.pinVersions),
+    versionOverrides: image.pinnedVersions && typeof image.pinnedVersions === 'object' ? image.pinnedVersions : {},
     extraAptPackages: Array.isArray(image.extraAptPackages) ? image.extraAptPackages : [],
     infra: {
       deploymentTarget: dep.target,

@@ -250,6 +250,7 @@
             <span class="toggle-body">
               <span class="toggle-top">
                 <strong>Pin tool versions via Dockerfile <code>ARG</code>s</strong>
+                <span id="pin-versions-count-pill" class="pin-count-pill hidden"></span>
                 <button
                   type="button"
                   class="bp-info-btn"
@@ -258,9 +259,22 @@
                   aria-label="Best practice reference for pinning tool versions"
                 >i</button>
               </span>
-              <small>Emits deterministic <code>ARG</code> version pins (overrideable with <code>--build-arg</code>)</small>
+              <small>Emits deterministic <code>ARG</code> version pins (editable below &amp; overrideable with <code>--build-arg</code>)</small>
             </span>
           </label>
+        </div>
+
+        <!-- Expandable Tool Version Pinning Editor -->
+        <div id="version-pins-panel" class="source-subpanel version-pins-panel hidden" aria-live="polite">
+          <div class="version-pins-header">
+            <div id="version-pins-summary" class="version-pins-summary"></div>
+            <div class="version-pins-actions">
+              <button id="copy-build-args-btn" type="button" class="btn-link">Copy <code>--build-arg</code>s</button>
+              <button id="reset-version-pins-btn" type="button" class="btn-link hidden">Reset defaults</button>
+            </div>
+          </div>
+          <div id="version-pins-grid" class="version-pins-grid"></div>
+          <p id="version-pins-footnote" class="field-note version-pins-footnote hidden"></p>
         </div>
       </div>
 

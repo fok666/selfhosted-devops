@@ -75,8 +75,8 @@ test('applyComponentUpdates matches every tracked file in the repository and upd
   assert.match(updatedFiles['.github/workflows/release.yml'], /semantic-release@\^99\.0\.0/);
   assert.match(updatedFiles['.github/workflows/release.yml'], /conventional-changelog-conventionalcommits@\^88\.0\.0/);
   assert.match(updatedFiles['docs/js/catalog.js'], /KUBECTL_VERSION', default: 'v1\.99\.0'/);
-  assert.match(updatedFiles['docs/js/generator.js'], /ARG GITHUB_RUNNER_VERSION=9\.10\.0/);
-  assert.match(updatedFiles['docs/js/generator.js'], /ARG AZP_AGENT_VERSION=9\.11\.0/);
+  assert.match(updatedFiles['docs/js/generator.js'], /arg: 'GITHUB_RUNNER_VERSION', default: '9\.10\.0'/);
+  assert.match(updatedFiles['docs/js/generator.js'], /arg: 'AZP_AGENT_VERSION', default: '9\.11\.0'/);
   assert.match(updatedFiles['docs/js/generator.js'], /uses: aquasecurity\/trivy-action@v9\.12\.0/);
   assert.match(updatedFiles['docs/js/generator.js'], /image: docker:99-cli/);
   assert.match(updatedFiles['docs/js/generator.js'], /- docker:99-dind/);

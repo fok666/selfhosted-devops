@@ -5,7 +5,7 @@
  * compatibility, and operational error modes that may occur with each setting.
  */
 
-import { estimateSizeMb, normalizeConfig } from './generator.js';
+import { estimateSizeMb, getActiveVersionPins, normalizeConfig } from './generator.js';
 
 /**
  * Validate a builder configuration and return structured findings with
@@ -32,6 +32,22 @@ export function validateConfig(inputConfig) {
       fixLabel: 'Remove invalid tokens',
       controlTarget: { step: 'Step 5', label: 'Extra APT Packages', elementId: 'extra-apt-input' },
       refUrl: 'https://docs.docker.com/build/building/best-practices/#apt-get'
+    });
+  }
+
+  // 1b. Invalid custom version pin overrides rejected by sanitizer
+  if (cfg.rejectedVersionOverrides.length > 0) {
+    const badList = cfg.rejectedVersionOverrides.map((r) => `${r.arg}=${r.value}`).join(', ');
+    findings.push({
+      id: 'INPUT-002',
+      severity: 'error',
+      title: 'Invalid tool version pin(s) ignored',
+      errorMode: `Rejected version override(s): ${badList}. Only alphanumeric characters, dots, underscores, hyphens, and plus signs are permitted to prevent Dockerfile/shell injection; defaults were used instead.`,
+      remediation: 'Enter valid semantic version strings (e.g. v1.38.0, 8.30.1) or reset invalid pins to defaults.',
+      fixAction: 'clearInvalidPins',
+      fixLabel: 'Reset invalid pins',
+      controlTarget: { step: 'Step 5', label: 'Pin tool versions', elementId: 'pin-versions-checkbox' },
+      refUrl: 'https://slsa.dev/spec/v1.0/threats-overview'
     });
   }
 
@@ -93,12 +109,13 @@ export function validateConfig(inputConfig) {
     });
   }
 
-  // 6. Floating unpinned tool versions (only applies when building custom layers)
-  if (cfg.imageSource === 'custom' && !cfg.pinVersions) {
+  // 6. Floating unpinned tool versions (applies whenever building custom or extension layers with pinnable tools)
+  const activePins = getActiveVersionPins(cfg);
+  if (activePins.applicable && activePins.pins.length > 0 && !cfg.pinVersions) {
     findings.push({
       id: 'SEC-004',
       severity: 'warning',
-      title: 'Floating "latest" tool downloads during Docker build',
+      title: `Floating "latest" tool downloads (${activePins.pins.length} pinnable tool${activePins.pins.length === 1 ? '' : 's'})`,
       errorMode: 'Without ARG version pins, rebuilding the Dockerfile later pulls unreviewed upstream releases, breaking builds on major CLI changes or exposing builds to supply-chain drift.',
       remediation: 'Enable "Pin tool versions via Dockerfile ARGs" for deterministic, auditable builds.',
       fixAction: 'enablePinVersions',

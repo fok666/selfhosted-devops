@@ -8,6 +8,7 @@ import {
 } from './catalog.js';
 import {
   estimateMonthlyCost,
+  getActiveVersionPins,
   normalizeConfig,
   resolveImageReference
 } from './generator.js';
@@ -633,6 +634,18 @@ export function generateArchitectureSvg(inputConfig, options = {}) {
   const title = `Self-Hosted DevOps Environment Architecture - ${spec.runnerMeta.shortName} on ${targetMeta.name}`;
   const subtitle = `Image: ${truncate(spec.imgInfo.ref, 56)}  ·  Arch: ${cfg.platforms.join(', ')}  ·  ${cfg.nonRoot ? 'Non-Root' : 'Root'} / ${cfg.ephemeral ? 'Ephemeral' : 'Persistent'}`;
 
+  const activePins = cfg.pinVersions ? getActiveVersionPins(cfg) : null;
+  const pinSummary = !cfg.pinVersions
+    ? 'Rolling'
+    : !activePins.applicable
+      ? 'Prebuilt image'
+      : activePins.pins.length > 0
+        ? (() => {
+            const customCount = activePins.pins.filter((p) => p.isCustom).length;
+            return `${activePins.pins.length} ARGs${customCount ? ` (${customCount} custom)` : ''}`;
+          })()
+        : 'Pinned ARGs';
+
   return renderIsometricDiagramSvg({
     t,
     title,
@@ -654,7 +667,7 @@ export function generateArchitectureSvg(inputConfig, options = {}) {
     auditLines: [
       `Non-root: ${cfg.nonRoot ? 'Enforced' : 'Disabled'}`,
       `Ephemeral: ${cfg.ephemeral ? 'Single-job' : 'Persistent'}`,
-      `Pin Versions: ${cfg.pinVersions ? 'Pinned ARGs' : 'Rolling'}`
+      `Pin Versions: ${pinSummary}`
     ],
     envTitle: spec.envTitle,
     netTitle: spec.netTitle,
