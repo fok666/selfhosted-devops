@@ -17,7 +17,12 @@ services:
     image: ${GITHUB_RUNNER_IMAGE:-ghcr.io/fok666/github-selfhosted-runner:latest-iac}
     container_name: ${GITHUB_RUNNER_NAME:-github-runner-1}
     restart: unless-stopped
-    stop_grace_period: 60s
+    stop_grace_period: 90s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 512
     environment:
       GITHUB_URL: ${GITHUB_URL:?Set GITHUB_URL in .env}
       GITHUB_TOKEN: ${GITHUB_TOKEN:?Set GITHUB_TOKEN in .env}
@@ -44,7 +49,12 @@ services:
     image: ${GITLAB_RUNNER_IMAGE:-ghcr.io/fok666/gitlab-selfhosted-runner:latest-iac}
     container_name: ${GITLAB_RUNNER_NAME:-gitlab-runner-1}
     restart: unless-stopped
-    stop_grace_period: 60s
+    stop_grace_period: 90s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 512
     environment:
       GITLAB_URL: ${GITLAB_URL:-https://gitlab.com}
       GITLAB_TOKEN: ${GITLAB_TOKEN:?Set GITLAB_TOKEN in .env}
@@ -72,7 +82,12 @@ services:
     image: ${AZDO_AGENT_IMAGE:-ghcr.io/fok666/azure-devops-agent:latest-iac}
     container_name: ${AZP_AGENT_NAME:-azdo-agent-1}
     restart: unless-stopped
-    stop_grace_period: 60s
+    stop_grace_period: 90s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 512
     environment:
       AZP_URL: ${AZP_URL:?Set AZP_URL in .env}
       AZP_TOKEN: ${AZP_TOKEN:?Set AZP_TOKEN in .env}

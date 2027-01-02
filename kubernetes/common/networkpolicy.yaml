@@ -1,0 +1,40 @@
+# Default-deny NetworkPolicy for CI/CD runner pods.
+# - Blocks all unsolicited inbound traffic.
+# - Allows DNS resolution (UDP/TCP 53) and outbound HTTPS (443) to public internet.
+# - Explicitly blocks cloud instance metadata (IMDS 169.254.169.254/32) and RFC1918
+#   private networks so untrusted CI jobs cannot access node credentials or lateral services.
+# Note: Requires a CNI that enforces NetworkPolicy (Calico, Cilium, Antrea, Azure NPM, AWS VPC CNI).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ci-runners-default-egress
+  namespace: ci-runners
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress: []
+  egress:
+    # Allow DNS queries to cluster DNS
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # Allow outbound HTTPS (443) to public internet while blocking IMDS and private ranges
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 169.254.169.254/32
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+      ports:
+        - protocol: TCP
+          port: 443

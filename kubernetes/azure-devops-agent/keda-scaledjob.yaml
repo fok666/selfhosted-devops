@@ -35,15 +35,21 @@ spec:
         name: prod-azdo-agent-auth
   jobTargetRef:
     backoffLimit: 0
+    activeDeadlineSeconds: 7200
     template:
       spec:
         restartPolicy: Never
+        automountServiceAccountToken: false
+        terminationGracePeriodSeconds: 120
+        securityContext:
+          runAsNonRoot: true
+          seccompProfile:
+            type: RuntimeDefault
         containers:
           - name: azdo-agent
-            # Prebuilt multi-arch image from https://github.com/fok666/azure-devops-agent
-            # Profiles: latest-minimal, latest-k8s, latest-iac, latest-iac-pwsh, latest-full
+            # Pin to a versioned tag or @sha256 digest in production (e.g. <version>-iac)
             image: "ghcr.io/fok666/azure-devops-agent:latest-iac"
-            imagePullPolicy: IfNotPresent
+            imagePullPolicy: Always
             env:
               - name: AZP_URL
                 valueFrom:
@@ -64,10 +70,16 @@ spec:
             securityContext:
               privileged: false
               allowPrivilegeEscalation: false
+              runAsNonRoot: true
+              capabilities:
+                drop:
+                  - ALL
             resources:
               requests:
                 cpu: "500m"
                 memory: "1Gi"
+                ephemeral-storage: "2Gi"
               limits:
                 cpu: "2"
                 memory: "4Gi"
+                ephemeral-storage: "10Gi"

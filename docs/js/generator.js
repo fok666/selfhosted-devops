@@ -1480,7 +1480,7 @@ export function generateKubernetesStack(inputConfig) {
     const containerModeBlock = k8s.containerMode === 'dind'
       ? `containerMode:\n  type: "dind"`
       : k8s.containerMode === 'kubernetes'
-        ? `containerMode:\n  type: "kubernetes"\n  kubernetesModeWorkVolumeClaim:\n    accessModes: ["ReadWriteOnce"]\n    storageClassName: "standard"\n    resources:\n      requests:\n        storage: 10Gi`
+        ? `containerMode:\n  type: "kubernetes"\n  kubernetesModeWorkVolumeClaim:\n    accessModes: ["ReadWriteOnce"]\n    resources:\n      requests:\n        storage: 10Gi`
         : `# Standard pod mode (no DinD sidecar - compatible with Restricted Pod Security Standards)`;
 
     const runnerImage = imgInfo.ref;
@@ -1506,20 +1506,32 @@ ${containerModeBlock}
 
 template:
   spec:
+    automountServiceAccountToken: false
+    terminationGracePeriodSeconds: 120
     securityContext:
+      runAsNonRoot: ${cfg.nonRoot}
       fsGroup: 1000
+      seccompProfile:
+        type: RuntimeDefault
     containers:
       - name: runner
         image: "${runnerImage}"
         imagePullPolicy: IfNotPresent
         command: ["/home/runner/run.sh"]
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
         resources:
           requests:
             cpu: "500m"
             memory: "1Gi"
+            ephemeral-storage: "2Gi"
           limits:
             cpu: "2"
             memory: "4Gi"
+            ephemeral-storage: "10Gi"
 ${runnerMonitoring ? `\n# Expose ARC controller/listener Prometheus metrics\nmetrics:\n  controllerManagerAddr: ":8080"\n  listenerAddr: ":8080"\n  listenerEndpoint: "/metrics"` : ''}
 `;
 
@@ -1670,9 +1682,16 @@ spec:
         name: ${projectName}-azdo-auth
   jobTargetRef:
     backoffLimit: 0
+    activeDeadlineSeconds: 7200
     template:
       spec:
         restartPolicy: Never
+        automountServiceAccountToken: false
+        terminationGracePeriodSeconds: 120
+        securityContext:
+          runAsNonRoot: ${cfg.nonRoot}
+          seccompProfile:
+            type: RuntimeDefault
         containers:
           - name: azdo-agent
             image: "${agentImage}"
@@ -1693,17 +1712,23 @@ spec:
               - name: AZP_WORK
                 value: "/_work"
               - name: AZP_AGENT_ONCE
-                value: "true"
+                value: "true"${privileged ? '\n              - name: DOCKER_HOST\n                value: "tcp://127.0.0.1:2375"' : ''}
             securityContext:
-              privileged: ${privileged}
-              allowPrivilegeEscalation: ${privileged}
+              privileged: false
+              allowPrivilegeEscalation: false
+              runAsNonRoot: ${cfg.nonRoot}
+              capabilities:
+                drop:
+                  - ALL
             resources:
               requests:
                 cpu: "500m"
                 memory: "1Gi"
+                ephemeral-storage: "2Gi"
               limits:
                 cpu: "2"
                 memory: "4Gi"
+                ephemeral-storage: "10Gi"${privileged ? `\n          - name: dind\n            image: "docker:29-dind"\n            env:\n              - name: DOCKER_TLS_CERTDIR\n                value: ""\n            securityContext:\n              privileged: true\n            resources:\n              requests:\n                cpu: "500m"\n                memory: "1Gi"\n              limits:\n                cpu: "2"\n                memory: "4Gi"` : ''}
 `;
 
   const deployCmd = `# 1. Install KEDA (once per cluster)
@@ -1755,7 +1780,12 @@ services:
     image: ${imgInfo.ref}${imgInfo.needsBuild ? '\n    build:\n      context: .' : ''}
     container_name: ${cfg.runner}-1
     restart: ${cfg.ephemeral ? 'on-failure' : 'unless-stopped'}
-    stop_grace_period: 60s
+    stop_grace_period: 90s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 512
     environment:
 ${envBlock}
 ${useDockerSock ? `    volumes:\n      - /var/run/docker.sock:/var/run/docker.sock\n      - runner_work:${runnerMeta.workDir}` : `    volumes:\n      - runner_work:${runnerMeta.workDir}`}
@@ -1764,6 +1794,11 @@ ${useDockerSock ? `    volumes:\n      - /var/run/docker.sock:/var/run/docker.so
       options:
         max-size: "50m"
         max-file: "3"
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 4G
 
 volumes:
   runner_work:
