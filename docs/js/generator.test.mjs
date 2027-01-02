@@ -263,9 +263,9 @@ test('generateStackBundleFiles and createZip build a valid PKZIP archive with al
 });
 
 test('highlightCode escapes HTML and emits syntax tokens for all 4 languages', () => {
-  const dfHtml = highlightCode('# comment\nFROM ubuntu:24.04\nRUN echo "<script>" --flag $VAR', 'dockerfile');
-  assert.doesNotMatch(dfHtml, /<script>/);
-  assert.match(dfHtml, /&lt;script&gt;/);
+  const dfHtml = highlightCode('# comment\nFROM ubuntu:24.04\nRUN echo "<script><SCRIPT>" --flag $VAR', 'dockerfile');
+  assert.equal(dfHtml.toLowerCase().includes('<script>'), false);
+  assert.match(dfHtml, /&lt;script&gt;&lt;SCRIPT&gt;/);
   assert.match(dfHtml, /<span class="hl-comment"># comment<\/span>/);
   assert.match(dfHtml, /<span class="hl-keyword">FROM<\/span>/);
   assert.match(dfHtml, /<span class="hl-var">\$VAR<\/span>/);
