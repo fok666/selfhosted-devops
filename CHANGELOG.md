@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.15.1] - 2027-01-02
+
+### 🐛 Bug Fixes
+
+* **ci:** decouple semantic-release into dedicated release workflow and sync version metadata ([#148](https://github.com/fok666/selfhosted-devops/issues/148)) ([ce29486](https://github.com/fok666/selfhosted-devops/commit/ce29486b912c9b231637d8af3c591570610c191f))
+
 ## [1.15.0] - 2027-01-02
 
 ### Added

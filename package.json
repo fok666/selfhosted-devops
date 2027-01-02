@@ -1,6 +1,6 @@
 {
   "name": "selfhosted-devops",
-  "version": "1.15.0",
+  "version": "1.15.1",
   "description": "Zero-dependency CLI and Stack Builder for self-hosted GitHub Actions, GitLab Runner, and Azure DevOps Agent infrastructure",
   "type": "module",
   "bin": {
