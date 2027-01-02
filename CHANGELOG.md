@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.17.0] - 2027-01-02
+
+### 🚀 Features
+
+* **k8s:** harden K8s/Compose manifests, add NetworkPolicy/ESO/Kyverno/monitoring, align Stack Builder ([#158](https://github.com/fok666/selfhosted-devops/issues/158)) ([924b98f](https://github.com/fok666/selfhosted-devops/commit/924b98f18456740123699fd544970e720c65c2a2))
+
+### 🐛 Bug Fixes
+
+* **terraform:** repair AWS/Azure secrets, networking, AMA DCR, scale-in safety, and Trivy CI gate ([#157](https://github.com/fok666/selfhosted-devops/issues/157)) ([8f9d308](https://github.com/fok666/selfhosted-devops/commit/8f9d308bfb0e968daef79488c1806e1c668afe66))
+
 ## [1.16.0] - 2027-01-02
 
 ### 🚀 Features
