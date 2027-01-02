@@ -357,7 +357,7 @@ EOF`;
 WORKDIR /azp
 RUN AGENT_ARCH=$([ "\${TARGETARCH}" = "arm64" ] && echo "arm64" || echo "x64") \\
     && AGENT_VERSION="\${AZP_AGENT_VERSION:-\$(curl -fsSL https://api.github.com/repos/microsoft/azure-pipelines-agent/releases/latest | jq -r '.tag_name | ltrimstr(\"v\")')}" \\
-    && curl -fsSL "https://vstsagentpackage.azureedge.net/agent/\${AGENT_VERSION}/vsts-agent-linux-\${AGENT_ARCH}-\${AGENT_VERSION}.tar.gz" -o /tmp/agent.tar.gz \\
+    && curl -fsSL "https://download.agent.dev.azure.com/agent/\${AGENT_VERSION}/vsts-agent-linux-\${AGENT_ARCH}-\${AGENT_VERSION}.tar.gz" -o /tmp/agent.tar.gz \\
     && tar -xzf /tmp/agent.tar.gz -C /azp \\
     && rm -f /tmp/agent.tar.gz \\
     && /azp/bin/installdependencies.sh \\
@@ -568,9 +568,9 @@ export function generateDockerfile(inputConfig) {
   const pinArgLines = [];
   if (cfg.pinVersions) {
     if (cfg.runner === 'github-runner') {
-      pinArgLines.push('ARG GITHUB_RUNNER_VERSION=2.323.0');
+      pinArgLines.push('ARG GITHUB_RUNNER_VERSION=2.339.1');
     } else if (cfg.runner === 'azure-devops-agent') {
-      pinArgLines.push('ARG AZP_AGENT_VERSION=4.253.0');
+      pinArgLines.push('ARG AZP_AGENT_VERSION=5.282.0');
     }
     for (const id of cfg.components) {
       const pin = COMPONENTS[id].versionPin;
@@ -1166,16 +1166,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@v4
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: \${{ env.REGISTRY }}
           username: \${{ github.actor }}
@@ -1183,7 +1183,7 @@ jobs:
 
       - name: Build and push multi-arch runner image
         id: build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: ${platformsCsv}
@@ -1195,7 +1195,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Scan image for HIGH/CRITICAL CVEs (Trivy)
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: \${{ env.REGISTRY }}/\${{ env.IMAGE_NAME }}@\${{ steps.build.outputs.digest }}
           format: sarif
@@ -1205,7 +1205,7 @@ jobs:
 
       - name: Upload Trivy SARIF report
         if: always()
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: trivy-results.sarif
 
@@ -1217,7 +1217,7 @@ jobs:
           output-file: runner-sbom.spdx.json
 
       - name: Install Cosign
-        uses: sigstore/cosign-installer@v3
+        uses: sigstore/cosign-installer@v4
 
       - name: Sign image digest with keyless OIDC (Cosign)
         run: |
@@ -1242,9 +1242,9 @@ variables:
 
 build-runner-image:
   stage: build
-  image: docker:27-cli
+  image: docker:29-cli
   services:
-    - docker:27-dind
+    - docker:29-dind
   before_script:
     - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
     - docker buildx create --use --name runner-builder || docker buildx use runner-builder
@@ -1283,7 +1283,7 @@ syft-sbom:
 
 cosign-sign:
   stage: sign
-  image: gcr.io/projectsigstore/cosign:v2.4.3
+  image: gcr.io/projectsigstore/cosign:v3.1.7
   needs: ["build-runner-image", "trivy-cve-scan"]
   id_tokens:
     SIGSTORE_ID_TOKEN:

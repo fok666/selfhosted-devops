@@ -13,7 +13,7 @@ repos:
       - id: detect-private-key
 
   - repo: https://github.com/adrienverge/yamllint
-    rev: v1.37.1
+    rev: v1.38.0
     hooks:
       - id: yamllint
         args: [-c, .yamllint, -f, parsable, --strict]
@@ -26,7 +26,7 @@ repos:
         args: [-no-color, -oneline, '-ignore', 'shellcheck reported issue in this script: SC[0-9]+:(info|style):']
 
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: v0.10.0.1
+    rev: v0.12.0.1
     hooks:
       - id: shellcheck
         args: [-f, gcc, -x]

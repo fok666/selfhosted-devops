@@ -404,7 +404,7 @@ RUN apt-get update \\
     name: 'Terragrunt',
     category: 'iac',
     sizeMb: 70,
-    versionPin: { arg: 'TERRAGRUNT_VERSION', default: 'v0.75.4' },
+    versionPin: { arg: 'TERRAGRUNT_VERSION', default: 'v1.2.4' },
     desc: 'DRY wrapper for Terraform/OpenTofu configurations.',
     bestPractice: {
       standard: 'DRY Multi-Environment IaC',
@@ -439,7 +439,7 @@ RUN apt-get update \\
     name: 'kubectl',
     category: 'kubernetes',
     sizeMb: 55,
-    versionPin: { arg: 'KUBECTL_VERSION', default: 'v1.32.2' },
+    versionPin: { arg: 'KUBECTL_VERSION', default: 'v1.38.0' },
     desc: 'Kubernetes command-line tool (latest stable).',
     bestPractice: {
       standard: 'Kubernetes Official Release & RBAC',
@@ -626,7 +626,7 @@ RUN curl -fsSL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib
     name: 'Gitleaks Secret Scanner',
     category: 'security',
     sizeMb: 18,
-    versionPin: { arg: 'GITLEAKS_VERSION', default: '8.24.2' },
+    versionPin: { arg: 'GITLEAKS_VERSION', default: '8.30.1' },
     desc: 'Fast Git secret and credential leak detection for CI gates.',
     bestPractice: {
       standard: 'OWASP CI/CD-SEC-6 / Secret Hygiene',
@@ -647,7 +647,7 @@ RUN GL_ARCH=$([ "\${TARGETARCH}" = "arm64" ] && echo "arm64" || echo "x64") \\
     name: 'Cosign (Sigstore)',
     category: 'security',
     sizeMb: 60,
-    versionPin: { arg: 'COSIGN_VERSION', default: 'v2.4.3' },
+    versionPin: { arg: 'COSIGN_VERSION', default: 'v3.1.7' },
     desc: 'Keyless OIDC container signing, verification, and attestation.',
     bestPractice: {
       standard: 'SLSA / Sigstore Supply-Chain Integrity',
@@ -665,7 +665,7 @@ RUN COSIGN_VER="\${COSIGN_VERSION:-\$(curl -fsSL https://api.github.com/repos/si
     name: 'Syft SBOM Generator',
     category: 'security',
     sizeMb: 35,
-    versionPin: { arg: 'SYFT_VERSION', default: '1.20.0' },
+    versionPin: { arg: 'SYFT_VERSION', default: '1.58.0' },
     desc: 'Generate SPDX & CycloneDX Software Bill of Materials (SBOM).',
     bestPractice: {
       standard: 'NTIA / Executive Order 14028 SBOM',
@@ -703,7 +703,7 @@ RUN python3 -m venv /opt/checkov \\
     name: 'Hadolint Dockerfile Linter',
     category: 'security',
     sizeMb: 15,
-    versionPin: { arg: 'HADOLINT_VERSION', default: 'v2.12.0' },
+    versionPin: { arg: 'HADOLINT_VERSION', default: 'v2.20.0' },
     desc: 'Haskell Dockerfile linter with ShellCheck integration.',
     bestPractice: {
       standard: 'Docker & ShellCheck Best Practices',
@@ -714,7 +714,7 @@ RUN python3 -m venv /opt/checkov \\
     dockerfile: `# Hadolint Dockerfile linter
 RUN HL_ARCH=$([ "\${TARGETARCH}" = "arm64" ] && echo "arm64" || echo "x86_64") \\
     && HL_VER="\${HADOLINT_VERSION:-\$(curl -fsSL https://api.github.com/repos/hadolint/hadolint/releases/latest | jq -r '.tag_name')}" \\
-    && curl -fsSL "https://github.com/hadolint/hadolint/releases/download/\${HL_VER}/hadolint-Linux-\${HL_ARCH}" -o /usr/local/bin/hadolint \\
+    && curl -fsSL "https://github.com/hadolint/hadolint/releases/download/\${HL_VER}/hadolint-linux-\${HL_ARCH}" -o /usr/local/bin/hadolint \\
     && chmod +x /usr/local/bin/hadolint`
   },
   'conftest': {
@@ -722,7 +722,7 @@ RUN HL_ARCH=$([ "\${TARGETARCH}" = "arm64" ] && echo "arm64" || echo "x86_64") \
     name: 'Conftest (OPA Policy)',
     category: 'security',
     sizeMb: 45,
-    versionPin: { arg: 'CONFTEST_VERSION', default: '0.58.0' },
+    versionPin: { arg: 'CONFTEST_VERSION', default: '0.71.1' },
     desc: 'Open Policy Agent (Rego) testing for Terraform, K8s, and Dockerfiles.',
     bestPractice: {
       standard: 'CNCF Open Policy Agent (OPA)',
@@ -758,7 +758,7 @@ RUN curl -fsSL https://raw.githubusercontent.com/terraform-linters/tflint/master
     name: 'SOPS & age',
     category: 'security',
     sizeMb: 35,
-    versionPin: { arg: 'SOPS_VERSION', default: 'v3.9.4' },
+    versionPin: { arg: 'SOPS_VERSION', default: 'v3.13.3' },
     desc: 'Encrypted secrets management for GitOps workflows.',
     bestPractice: {
       standard: 'OWASP Secrets Management / GitOps',
