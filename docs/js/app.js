@@ -1058,6 +1058,23 @@ function renderVerification(report) {
   syncControlFindingBadges(report);
 }
 
+function renderDiagramImage(container, svgUrl, altText) {
+  if (!container) return;
+  if (!svgUrl) {
+    container.replaceChildren();
+    return;
+  }
+  let img = container.querySelector('img.diagram-svg-img');
+  if (!img) {
+    img = document.createElement('img');
+    img.className = 'diagram-svg-img';
+    img.decoding = 'async';
+    container.replaceChildren(img);
+  }
+  img.alt = altText;
+  img.src = svgUrl;
+}
+
 function renderOutputs() {
   const cfg = normalizeConfig(state);
   const runnerMeta = RUNNERS[cfg.runner];
@@ -1112,14 +1129,20 @@ function renderOutputs() {
 
   // Tab 1B: Live Oracle-style Environment Architecture Diagram
   const diagramSvg = generateArchitectureSvg(cfg, { theme: state.diagramTheme });
+  const diagramAlt = `Self-Hosted DevOps Environment Architecture - ${runnerMeta.shortName} on ${DEPLOYMENT_TARGETS[target].name}`;
+  const prevDiagramUrl = renderOutputs._lastDiagramUrl;
+  const nextDiagramUrl = URL.createObjectURL(new Blob([diagramSvg], { type: 'image/svg+xml;charset=utf-8' }));
   renderOutputs._lastDiagramSvg = diagramSvg;
+  renderOutputs._lastDiagramUrl = nextDiagramUrl;
+  renderOutputs._lastDiagramAlt = diagramAlt;
   const diagramContainer = $('architecture-diagram-container');
-  if (diagramContainer) {
-    diagramContainer.innerHTML = diagramSvg;
-  }
+  renderDiagramImage(diagramContainer, nextDiagramUrl, diagramAlt);
   const modalBody = $('diagram-modal-body');
   if (modalBody && !$('diagram-modal').classList.contains('hidden')) {
-    modalBody.innerHTML = diagramSvg;
+    renderDiagramImage(modalBody, nextDiagramUrl, diagramAlt);
+  }
+  if (prevDiagramUrl) {
+    URL.revokeObjectURL(prevDiagramUrl);
   }
   const themeBtnLabel = state.diagramTheme === 'light' ? 'Dark Mode' : 'Light Mode';
   if ($('diagram-theme-btn')) $('diagram-theme-btn').textContent = themeBtnLabel;
@@ -1496,7 +1519,11 @@ function bindEvents() {
     lastDiagramTrigger = document.activeElement;
     const modal = $('diagram-modal');
     const modalBody = $('diagram-modal-body');
-    modalBody.innerHTML = renderOutputs._lastDiagramSvg || '';
+    renderDiagramImage(
+      modalBody,
+      renderOutputs._lastDiagramUrl || '',
+      renderOutputs._lastDiagramAlt || 'Self-Hosted DevOps Environment Architecture'
+    );
     modal.classList.remove('hidden');
     $('diagram-modal-close-btn').focus();
   };

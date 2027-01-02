@@ -1306,7 +1306,8 @@ code {
   cursor: zoom-in;
 }
 
-.diagram-viewport svg {
+.diagram-viewport svg,
+.diagram-viewport img {
   display: block;
   width: 100%;
   height: auto;
@@ -1359,7 +1360,8 @@ code {
   background: #090d13;
 }
 
-.diagram-modal-body svg {
+.diagram-modal-body svg,
+.diagram-modal-body img {
   display: block;
   width: 100%;
   height: auto;
