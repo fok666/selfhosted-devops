@@ -70,16 +70,16 @@ variable "custom_data" {
 variable "runner_count_per_instance" {
   description = <<-EOT
     Number of runners per VM/instance. Set to 0 for auto-detection based on vCPU count.
-    
+
     **Resource Allocation:**
     - 0 = Auto-detect (recommended): Uses number of vCPUs
     - 1 = Dedicated: One runner with full VM resources
     - 2+ = Shared: Multiple runners sharing VM resources
-    
+
     **Cost/Performance Tradeoff:**
     - Higher count = Better VM utilization = Lower cost per runner
     - Lower count = More resources per runner = Better performance
-    
+
     **Default:** 0 (auto-detect based on vCPU count)
   EOT
   type        = number
