@@ -124,6 +124,7 @@ module "agent_vmss" {
 
   source_image_reference     = local.effective_source_image_reference
   enable_azure_monitor_agent = var.enable_centralized_logging
+  log_analytics_workspace_id = var.log_analytics_workspace_id
 
   tags = merge(
     var.tags,

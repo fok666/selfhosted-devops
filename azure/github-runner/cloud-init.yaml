@@ -33,7 +33,7 @@ write_files:
       fi
       for CONTAINER_NAME in $RUNNER_CONTAINERS; do
         echo "Stopping $CONTAINER_NAME..."
-        docker stop -t 30 "$CONTAINER_NAME" > /dev/null 2>&1 || true
+        docker stop -t 90 "$CONTAINER_NAME" > /dev/null 2>&1 || true
         docker rm "$CONTAINER_NAME" > /dev/null 2>&1 || true
         echo "  $CONTAINER_NAME stopped and removed"
       done
@@ -49,22 +49,23 @@ write_files:
       STOP_SCRIPT='/opt/stop.sh'
       while true; do
         curl -s "$METADATA_ENDPOINT" -H 'Metadata: true' > "$EVENTS_FILE" || true
-        if grep -q "Terminate" "$EVENTS_FILE" 2>/dev/null; then
-          echo "[$(date)] Terminate event detected! Initiating graceful shutdown..."
+        EventId=$(
+          jq -r '.Events[]? | select(.EventType == "Terminate" or .EventType == "Preempt") | .EventId' \
+            "$EVENTS_FILE" 2>/dev/null | head -n1 || true
+        )
+        if [ -n "$EventId" ]; then
+          echo "[$(date)] Terminate/Preempt event detected ($EventId)! Initiating graceful shutdown..."
           if [ -x "$STOP_SCRIPT" ]; then
             echo "Executing stop script: $STOP_SCRIPT"
             "$STOP_SCRIPT"
           else
             echo "Warning: Stop script not found or not executable: $STOP_SCRIPT"
           fi
-          EventId=$(jq -r '.Events[] | select(.EventType == "Terminate") | .EventId' "$EVENTS_FILE" 2>/dev/null || true)
-          if [ -n "$EventId" ]; then
-            echo "Acknowledging event: $EventId"
-            curl -s -X POST "$METADATA_ENDPOINT" \
-              -H 'Metadata: true' \
-              -d "{\"StartRequests\": [{\"EventId\": \"$${EventId}\"}]}"
-            echo "Event acknowledged successfully"
-          fi
+          echo "Acknowledging event: $EventId"
+          curl -s -X POST "$METADATA_ENDPOINT" \
+            -H 'Metadata: true' \
+            -d "{\"StartRequests\": [{\"EventId\": \"$${EventId}\"}]}"
+          echo "Event acknowledged successfully"
           break
         fi
         sleep 5
@@ -190,7 +191,7 @@ write_files:
         if [ "$ENABLE_MONITORING" = "true" ]; then
           RUNNER_METRICS_PORT=$((METRICS_PORT + R - 1))
           echo "  Enabling metrics on port $RUNNER_METRICS_PORT"
-          DOCKER_ARGS+=(-p "127.0.0.1:$RUNNER_METRICS_PORT:$METRICS_PORT")
+          DOCKER_ARGS+=(-p "0.0.0.0:$RUNNER_METRICS_PORT:$METRICS_PORT")
         fi
 
         DOCKER_ARGS+=(

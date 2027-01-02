@@ -1,0 +1,15 @@
+# Copy this file to `backend.tf` inside your chosen AWS Terraform root
+# (e.g., aws/github-runner/backend.tf) and replace the placeholder values.
+#
+# Requires Terraform >= 1.10 for native S3 state locking (`use_lockfile = true`).
+# Ensure the S3 bucket has versioning, KMS/SSE-S3 encryption, and Block Public Access enabled.
+
+terraform {
+  backend "s3" {
+    bucket       = "<REPLACE_WITH_TFSTATE_BUCKET>"
+    key          = "selfhosted-devops/aws-github-runner/terraform.tfstate"
+    region       = "us-east-1"
+    encrypt      = true
+    use_lockfile = true
+  }
+}

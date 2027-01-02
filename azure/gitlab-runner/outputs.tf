@@ -13,6 +13,11 @@ output "vmss_name" {
   value       = module.gitlab_runner_vmss.vmss_name
 }
 
+output "vmss_principal_id" {
+  description = "Principal ID of the VMSS system-assigned managed identity (grant Key Vault Secrets User here)"
+  value       = module.gitlab_runner_vmss.vmss_principal_id
+}
+
 output "vnet_id" {
   description = "ID of the Virtual Network"
   value       = local.vnet_id

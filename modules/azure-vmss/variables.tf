@@ -64,6 +64,7 @@ variable "ssh_public_key" {
 variable "custom_data" {
   description = "Cloud-init script or custom data for VM initialization"
   type        = string
+  sensitive   = true
 }
 
 variable "runner_count_per_instance" {
@@ -175,4 +176,10 @@ variable "enable_azure_monitor_agent" {
   description = "Install the Azure Monitor Agent (AMA) VMSS extension for centralized logging"
   type        = bool
   default     = false
+}
+
+variable "log_analytics_workspace_id" {
+  description = "Optional Log Analytics Workspace resource ID for AMA Data Collection Rule association"
+  type        = string
+  default     = ""
 }

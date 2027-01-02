@@ -86,9 +86,10 @@ resource "aws_security_group" "runner" {
   vpc_id      = data.aws_vpc.selected.id
 
   egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
+    from_port = 0
+    to_port   = 0
+    protocol  = "-1"
+    # trivy:ignore:AVD-AWS-0104 Single-host CI/CD runner requires outbound internet access for control planes and registries.
     cidr_blocks = ["0.0.0.0/0"]
     description = "Allow outbound internet access for CI/CD"
   }

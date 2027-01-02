@@ -70,6 +70,7 @@ variable "key_name" {
 variable "user_data" {
   description = "User data script for instance initialization"
   type        = string
+  sensitive   = true
 }
 
 variable "runner_count_per_instance" {

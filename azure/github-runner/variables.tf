@@ -183,10 +183,10 @@ variable "nsg_outbound_destination_port_range" {
     - "80,443": HTTP and HTTPS
     - "*": All ports (use only if required by your CI/CD workflow)
 
-    Default: "443" (secure by default, HTTPS-only)
+    Default: "80,443" (allows Ubuntu apt-get HTTP mirrors during cloud-init plus HTTPS for CI/CD)
   EOT
   type        = string
-  default     = "443"
+  default     = "80,443"
 }
 
 # trivy:ignore:AVD-AZU-0047 "Unrestricted outbound internet required for CI/CD: GitHub, Docker Hub, package repos, etc."

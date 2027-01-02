@@ -138,7 +138,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Run Trivy for Terraform
+      - name: Run Trivy for Terraform (SARIF report)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: 'config'
@@ -153,6 +153,15 @@ jobs:
         continue-on-error: true
         with:
           sarif_file: 'trivy-results.sarif'
+
+      - name: Fail on CRITICAL or HIGH IaC misconfigurations
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: 'config'
+          scan-ref: '.'
+          format: 'table'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '1'
 
   summary:
     name: Validation Summary
@@ -172,5 +181,9 @@ jobs:
 
           if [ "${{ needs.terraform-check.result }}" != "success" ]; then
             echo "❌ Terraform validation or tests failed"
+            exit 1
+          fi
+          if [ "${{ needs.security-scan.result }}" != "success" ]; then
+            echo "❌ Trivy IaC security scan failed"
             exit 1
           fi

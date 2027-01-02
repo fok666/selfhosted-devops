@@ -279,7 +279,7 @@ resource "aws_subnet" "nat_public" {
   vpc_id                  = local.vpc_id
   cidr_block              = cidrsubnet(var.vpc_cidr, 8, 250)
   availability_zone       = try(data.aws_availability_zones.available.names[0], null)
-  map_public_ip_on_launch = true
+  map_public_ip_on_launch = false
 
   tags = merge(
     var.tags,
@@ -387,11 +387,12 @@ resource "aws_security_group" "runner" {
   description = "Security group for GitLab runners"
   vpc_id      = local.vpc_id
 
-  # Allow outbound traffic
+  # Allow outbound traffic (CI/CD runners require configurable outbound internet access; restrict via var.egress_cidr_blocks)
   egress {
-    from_port   = var.egress_from_port
-    to_port     = var.egress_to_port
-    protocol    = var.egress_protocol
+    from_port = var.egress_from_port
+    to_port   = var.egress_to_port
+    protocol  = var.egress_protocol
+    # trivy:ignore:AVD-AWS-0104 Outbound egress is configurable via var.egress_cidr_blocks and required for CI/CD APIs and registries.
     cidr_blocks = var.egress_cidr_blocks
     description = "Allow outbound traffic"
   }
