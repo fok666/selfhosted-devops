@@ -10,8 +10,9 @@
     "node": ">=20.0.0"
   },
   "scripts": {
-    "check": "node --check docs/js/catalog.js docs/js/diagram.js docs/js/generator.js docs/js/highlight.js docs/js/validator.js docs/js/zip.js docs/js/app.js bin/selfhosted-devops.mjs scripts/sync-release-metadata.mjs",
-    "test": "node --test docs/js/generator.test.mjs"
+    "check": "node --check docs/js/catalog.js docs/js/diagram.js docs/js/generator.js docs/js/highlight.js docs/js/validator.js docs/js/zip.js docs/js/app.js bin/selfhosted-devops.mjs scripts/sync-release-metadata.mjs scripts/update-components.mjs",
+    "test": "node --test docs/js/generator.test.mjs scripts/update-components.test.mjs",
+    "update-components": "node scripts/update-components.mjs"
   },
   "repository": {
     "type": "git",

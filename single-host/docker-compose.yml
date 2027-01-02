@@ -96,7 +96,7 @@ services:
 
   dind:
     profiles: ["dind"]
-    image: docker:27-dind
+    image: docker:29-dind
     container_name: runner-dind
     privileged: true
     restart: unless-stopped

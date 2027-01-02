@@ -38,7 +38,7 @@ jobs:
         run: |
           npm install -g \
             semantic-release@^26.0.0 \
-            conventional-changelog-conventionalcommits@^8.0.0
+            conventional-changelog-conventionalcommits@^10.0.0
 
       - name: Dry-run semantic-release
         id: dry-run
@@ -151,7 +151,7 @@ jobs:
         run: |
           npm install -g \
             semantic-release@^26.0.0 \
-            conventional-changelog-conventionalcommits@^8.0.0
+            conventional-changelog-conventionalcommits@^10.0.0
 
       - name: Run semantic-release
         id: release
