@@ -18,24 +18,50 @@ metrics:
   enabled: true
   portName: metrics
   port: 9252
+  serviceMonitor:
+    enabled: false
+
+resources:
+  requests:
+    cpu: "100m"
+    memory: "128Mi"
+    ephemeral-storage: "256Mi"
+  limits:
+    cpu: "500m"
+    memory: "512Mi"
+    ephemeral-storage: "1Gi"
 
 runners:
   config: |
     [[runners]]
       [runners.kubernetes]
         namespace = "ci-runners"
-        # Default job image: use official alpine/ubuntu or fok666/* ecosystem profiles
+        # Pin to a versioned tag or @sha256 digest in production (e.g. <version>-k8s)
         image = "ghcr.io/fok666/gitlab-selfhosted-runner:latest-k8s"
         privileged = false
         allow_privilege_escalation = false
+        cap_drop = ["ALL"]
         cpu_request = "500m"
         memory_request = "1Gi"
+        ephemeral_storage_request = "2Gi"
         cpu_limit = "2"
         memory_limit = "4Gi"
+        ephemeral_storage_limit = "10Gi"
         poll_timeout = 300
         cleanup_grace_period_seconds = 60
 
-securityContext:
+podSecurityContext:
   runAsNonRoot: true
   fsGroup: 65533
   runAsUser: 100
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: false
+  runAsNonRoot: true
+  privileged: false
+  capabilities:
+    drop:
+      - ALL

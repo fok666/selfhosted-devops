@@ -20,30 +20,46 @@ containerMode:
   kubernetesModeWorkVolumeClaim:
     accessModes:
       - "ReadWriteOnce"
-    storageClassName: "standard"
+    # Omit storageClassName to use the cluster default (gp3 on EKS, managed-csi on AKS)
     resources:
       requests:
         storage: 10Gi
 
 template:
   spec:
+    automountServiceAccountToken: false
+    terminationGracePeriodSeconds: 120
     securityContext:
+      runAsNonRoot: true
+      runAsUser: 1001
       fsGroup: 1000
+      seccompProfile:
+        type: RuntimeDefault
     containers:
       - name: runner
-        # Switch between official vendor image or prebuilt fok666/* ecosystem profiles:
-        #   ghcr.io/actions/actions-runner:latest
-        #   ghcr.io/fok666/github-selfhosted-runner:latest-k8s
-        #   ghcr.io/fok666/github-selfhosted-runner:latest-iac
-        #   ghcr.io/fok666/github-selfhosted-runner:latest-full
+        # Pin to a versioned tag or @sha256 digest in production:
+        #   ghcr.io/fok666/github-selfhosted-runner:<version>-k8s
+        #   ghcr.io/actions/actions-runner:<version>
         image: "ghcr.io/actions/actions-runner:latest"
-        imagePullPolicy: IfNotPresent
+        imagePullPolicy: Always
         command:
           - "/home/runner/run.sh"
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
         resources:
           requests:
             cpu: "500m"
             memory: "1Gi"
+            ephemeral-storage: "2Gi"
           limits:
             cpu: "2"
             memory: "4Gi"
+            ephemeral-storage: "10Gi"
+
+metrics:
+  controllerManagerAddr: ":8080"
+  listenerAddr: ":8080"
+  listenerEndpoint: "/metrics"

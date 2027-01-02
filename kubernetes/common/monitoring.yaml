@@ -1,0 +1,54 @@
+# Prometheus Operator ServiceMonitor & PrometheusRule for CI/CD runner fleet observability.
+# Requires kube-prometheus-stack (monitoring.coreos.com/v1 CRDs).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: ci-runners-metrics
+  namespace: ci-runners
+  labels:
+    release: kube-prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: selfhosted-devops
+  endpoints:
+    - port: metrics
+      interval: 30s
+      path: /metrics
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ci-runners-alerts
+  namespace: ci-runners
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: ci-runners.rules
+      rules:
+        - alert: CIRunnerPodCrashLooping
+          expr: |
+            sum by (namespace, pod) (
+              increase(kube_pod_container_status_restarts_total{namespace="ci-runners"}[15m])
+            ) > 3
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CI runner pod {{ $labels.pod }} is crash-looping"
+            description: "Pod {{ $labels.pod }} in {{ $labels.namespace }} restarted more than 3 times in 15m."
+
+        - alert: GitLabRunnerHighFailureRate
+          expr: |
+            (
+              sum(rate(gitlab_runner_failed_jobs_total[15m]))
+              /
+              clamp_min(sum(rate(gitlab_runner_jobs_total[15m])), 1)
+            ) > 0.25
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "GitLab Runner job failure rate above 25%"
+            description: "Over 25% of GitLab Runner jobs failed in the last 15 minutes."

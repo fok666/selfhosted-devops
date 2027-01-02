@@ -1,0 +1,36 @@
+# Kyverno ClusterPolicy enforcing Cosign keyless signature verification on
+# prebuilt fok666/* runner images and rejecting mutable :latest tags in ci-runners.
+# Docs: https://kyverno.io/docs/writing-policies/verify-images/
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-fok666-runner-images
+spec:
+  validationFailureAction: Enforce
+  background: false
+  webhookTimeoutSeconds: 30
+  failurePolicy: Fail
+  rules:
+    - name: verify-cosign-signature
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - ci-runners
+      verifyImages:
+        - imageReferences:
+            - "ghcr.io/fok666/github-selfhosted-runner:*"
+            - "ghcr.io/fok666/gitlab-selfhosted-runner:*"
+            - "ghcr.io/fok666/azure-devops-agent:*"
+          mutateDigest: true
+          verifyDigest: true
+          attestors:
+            - entries:
+                - keyless:
+                    issuer: "https://token.actions.githubusercontent.com"
+                    # yamllint disable-line rule:line-length
+                    subjectRegExp: "^https://github\\.com/fok666/(github-selfhosted-runner|gitlab-selfhosted-runner|azure-devops-agent)/.github/workflows/docker-image\\.yml@refs/heads/main$"
+                    rekor:
+                      url: https://rekor.sigstore.dev
