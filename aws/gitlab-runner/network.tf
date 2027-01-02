@@ -73,12 +73,79 @@ resource "aws_vpc" "runner" {
 # VPC Flow Logs (created only if create_vpc = true and enable_vpc_flow_logs = true)
 # =============================================================================
 
+# KMS CMK for VPC Flow Logs CloudWatch Log Group encryption (when BYOK ARN is not provided)
+data "aws_caller_identity" "vpc_flow_logs" {
+  count = var.create_vpc && var.enable_vpc_flow_logs && var.vpc_flow_logs_kms_key_arn == "" ? 1 : 0
+}
+
+data "aws_partition" "vpc_flow_logs" {
+  count = var.create_vpc && var.enable_vpc_flow_logs && var.vpc_flow_logs_kms_key_arn == "" ? 1 : 0
+}
+
+resource "aws_kms_key" "vpc_flow_logs" {
+  count = var.create_vpc && var.enable_vpc_flow_logs && var.vpc_flow_logs_kms_key_arn == "" ? 1 : 0
+
+  description             = "KMS CMK for ${var.project_name} VPC Flow Logs CloudWatch Log Group"
+  deletion_window_in_days = 7
+  enable_key_rotation     = true
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "EnableRootAccountPermissions"
+        Effect = "Allow"
+        Principal = {
+          AWS = "arn:${data.aws_partition.vpc_flow_logs[0].partition}:iam::${data.aws_caller_identity.vpc_flow_logs[0].account_id}:root"
+        }
+        Action   = "kms:*"
+        Resource = "*"
+      },
+      {
+        Sid    = "AllowCloudWatchLogsEncryption"
+        Effect = "Allow"
+        Principal = {
+          Service = "logs.${var.aws_region}.amazonaws.com"
+        }
+        Action = [
+          "kms:Encrypt*",
+          "kms:Decrypt*",
+          "kms:ReEncrypt*",
+          "kms:GenerateDataKey*",
+          "kms:Describe*"
+        ]
+        Resource = "*"
+        Condition = {
+          ArnLike = {
+            "kms:EncryptionContext:aws:logs:arn" = "arn:${data.aws_partition.vpc_flow_logs[0].partition}:logs:${var.aws_region}:${data.aws_caller_identity.vpc_flow_logs[0].account_id}:log-group:/aws/vpc/flowlogs/${var.project_name}"
+          }
+        }
+      }
+    ]
+  })
+
+  tags = merge(
+    var.tags,
+    {
+      Name = "${var.project_name}-vpc-flow-logs-kms"
+    }
+  )
+}
+
+resource "aws_kms_alias" "vpc_flow_logs" {
+  count = var.create_vpc && var.enable_vpc_flow_logs && var.vpc_flow_logs_kms_key_arn == "" ? 1 : 0
+
+  name          = "alias/${var.project_name}-vpc-flow-logs"
+  target_key_id = aws_kms_key.vpc_flow_logs[0].key_id
+}
+
 # CloudWatch Log Group for VPC Flow Logs
 resource "aws_cloudwatch_log_group" "vpc_flow_logs" {
   count = var.create_vpc && var.enable_vpc_flow_logs ? 1 : 0
 
   name              = "/aws/vpc/flowlogs/${var.project_name}"
   retention_in_days = var.vpc_flow_logs_retention_days
+  kms_key_id        = var.vpc_flow_logs_kms_key_arn != "" ? var.vpc_flow_logs_kms_key_arn : aws_kms_key.vpc_flow_logs[0].arn
 
   tags = merge(
     var.tags,

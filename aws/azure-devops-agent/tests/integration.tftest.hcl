@@ -31,6 +31,11 @@ run "validate_complete_configuration" {
     condition     = var.enable_imdsv2 == true
     error_message = "IMDSv2 should be enabled by default"
   }
+
+  assert {
+    condition     = length(aws_kms_key.vpc_flow_logs) == 1 && aws_kms_key.vpc_flow_logs[0].enable_key_rotation == true
+    error_message = "VPC Flow Logs KMS CMK should be created with automatic key rotation enabled"
+  }
 }
 
 run "validate_high_availability" {

@@ -149,6 +149,16 @@ variable "vpc_flow_logs_retention_days" {
   }
 }
 
+variable "vpc_flow_logs_kms_key_arn" {
+  description = <<-EOT
+    Optional ARN of an existing AWS KMS customer-managed key (CMK) to encrypt the VPC Flow Logs
+    CloudWatch Log Group. When empty (default), a dedicated KMS CMK with automatic key rotation
+    enabled is created automatically whenever VPC Flow Logs are enabled.
+  EOT
+  type        = string
+  default     = ""
+}
+
 variable "create_subnets" {
   description = <<-EOT
     Create new Subnets or use existing ones.
