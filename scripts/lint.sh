@@ -158,7 +158,7 @@ if has_changed '\.(tf|tfvars|hcl)$'; then
 fi
 
 # 5. Stack Builder JS/CLI syntax & unit tests
-if has_changed '^(docs/|bin/|package\.json)'; then
+if has_changed '^(docs/|bin/|scripts/.*\.mjs|package\.json)'; then
   if command -v node >/dev/null 2>&1; then
     run_check "node check" npm run --silent check
     run_check "node test" npm test --silent

@@ -33,8 +33,14 @@ Options:
   --spec <file>    Path to stack-spec.json
   --out <path>     Output file (for init) or directory (for generate, default: ./generated-stack)
   --json           Output validation report as JSON
+  -v, --version    Show CLI version
   -h, --help       Show this help message
 `;
+
+function getCliVersion() {
+  const pkgPath = new URL('../package.json', import.meta.url);
+  return JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version;
+}
 
 function parseArgs(argv) {
   const args = { _: [] };
@@ -42,6 +48,8 @@ function parseArgs(argv) {
     const token = argv[i];
     if (token === '-h' || token === '--help') {
       args.help = true;
+    } else if (token === '-v' || token === '--version') {
+      args.version = true;
     } else if (token === '--json') {
       args.json = true;
     } else if (token.startsWith('--')) {
@@ -134,6 +142,10 @@ function cmdGenerate(args) {
 try {
   const args = parseArgs(process.argv.slice(2));
   const cmd = args._[0];
+  if (args.version) {
+    console.log(getCliVersion());
+    process.exit(0);
+  }
   if (args.help || !cmd) {
     console.log(USAGE);
     process.exit(0);

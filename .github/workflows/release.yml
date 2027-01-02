@@ -2,161 +2,90 @@ name: Release
 
 on:
   push:
-    tags:
-      - 'v*.*.*'  # Trigger on semantic version tags (v1.0.0, v1.2.3, etc.)
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
 jobs:
-  prepare-release:
-    name: Prepare Release
+  check-release:
+    name: Check Release Eligibility
     runs-on: ubuntu-latest
     permissions:
       contents: write
     outputs:
-      version: ${{ steps.version.outputs.version }}
-      changelog: ${{ steps.changelog.outputs.changelog }}
+      should_release: ${{ steps.dry-run.outputs.should_release }}
+      next_version: ${{ steps.dry-run.outputs.next_version }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract version from tag
-        id: version
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+
+      - name: Install semantic-release
         run: |
-          VERSION=${GITHUB_REF#refs/tags/v}
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "📦 Release Version: $VERSION"
+          npm install -g \
+            semantic-release@^26.0.0 \
+            conventional-changelog-conventionalcommits@^8.0.0
 
-      - name: Generate changelog for this release
-        id: changelog
+      - name: Dry-run semantic-release
+        id: dry-run
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "Generating changelog for version ${{ steps.version.outputs.version }}"
-
-          # Get the previous tag
-          PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
-
-          if [ -z "$PREV_TAG" ]; then
-            echo "First release - including all commits"
-            CHANGELOG=$(git log --pretty=format:"- %s (%h)" --no-merges)
+          npx semantic-release --dry-run 2>&1 | tee dry-run.log
+          NEXT_VERSION=$(
+            grep -oE 'The next release version is [0-9]+\.[0-9]+\.[0-9]+' dry-run.log \
+              | awk '{print $NF}' \
+              | tail -n 1 || true
+          )
+          if [ -n "$NEXT_VERSION" ]; then
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+            echo "next_version=$NEXT_VERSION" >> "$GITHUB_OUTPUT"
+            echo "Next release version: v$NEXT_VERSION"
           else
-            echo "Generating changelog from $PREV_TAG to HEAD"
-            CHANGELOG=$(git log ${PREV_TAG}..HEAD --pretty=format:"- %s (%h)" --no-merges)
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            echo "next_version=" >> "$GITHUB_OUTPUT"
+            echo "No releasable commits since last tag."
           fi
 
-          # Save to file for multiline output
-          echo "$CHANGELOG" > changelog.txt
-          echo "changelog<<EOF" >> $GITHUB_OUTPUT
-          cat changelog.txt >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
-
-      - name: Update Release Notes
-        uses: actions/github-script@v9
-        env:
-          RELEASE_VERSION: ${{ steps.version.outputs.version }}
-          RELEASE_CHANGELOG: ${{ steps.changelog.outputs.changelog }}
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          script: |
-            const version = process.env.RELEASE_VERSION;
-            const changelog = process.env.RELEASE_CHANGELOG || '';
-            const tag = `v${version}`;
-
-            // Look up the exact release for this tag
-            let release;
-            try {
-              const res = await github.rest.repos.getReleaseByTag({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                tag
-              });
-              release = res.data;
-            } catch (err) {
-              if (err.status === 404) {
-                console.log(`No release found for tag ${tag}, skipping notes update.`);
-                return;
-              }
-              throw err;
-            }
-
-            if (release) {
-              console.log(`Found release: ${release.name}`);
-
-            const baseUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/blob/v${version}`;
-            const additionalNotes = `
-
-            ## 🚀 Deployment Information
-
-            This release has been validated and is ready for deployment.
-
-            ### 📋 Changes in this release:
-            ${changelog}
-
-            ### 🔧 Deployment Instructions
-
-            #### Azure Deployment:
-            \`\`\`bash
-            cd azure/gitlab-runner  # or github-runner, azure-devops-agent
-            terraform init
-            terraform plan
-            terraform apply
-            \`\`\`
-
-            #### AWS Deployment:
-            \`\`\`bash
-            cd aws/gitlab-runner  # or github-runner, azure-devops-agent
-            terraform init
-            terraform plan
-            terraform apply
-            \`\`\`
-
-            ### ✅ Validation
-            - All Terraform configurations validated
-            - Security scans passed
-            - Tests completed successfully
-
-            ### 📚 Documentation
-            - [Quickstart Guide](${baseUrl}/QUICKSTART.md)
-            - [Security Guide](${baseUrl}/SECURITY.md)
-            - [Testing Guide](${baseUrl}/TESTING_GUIDE.md)
-
-            ---
-            *Released via GitHub Actions on ${new Date().toISOString()}*
-            `;
-
-              // Update the release
-              await github.rest.repos.updateRelease({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                release_id: release.id,
-                body: release.body + additionalNotes
-              });
-
-              console.log('✅ Release notes updated successfully');
-            }
-
-      - name: Summary
-        run: |
-          echo "## 🎉 Release v${{ steps.version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### 📦 Release Information" >> $GITHUB_STEP_SUMMARY
-          echo "- **Version:** v${{ steps.version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Tag:** ${{ github.ref }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Commit:** ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          VERSION="${{ steps.version.outputs.version }}"
-          REPO_URL="https://github.com/${{ github.repository }}"
-          echo "### 🔗 Links" >> $GITHUB_STEP_SUMMARY
-          echo "- [Release Notes](${REPO_URL}/releases/tag/v${VERSION})" >> $GITHUB_STEP_SUMMARY
-          echo "- [Deployment Guide](${REPO_URL}/blob/v${VERSION}/QUICKSTART.md)" >> $GITHUB_STEP_SUMMARY
-
-  validate-release:
-    name: Validate Release Artifacts
+  validate-stack-builder:
+    name: Validate Stack Builder & CLI
     runs-on: ubuntu-latest
-    needs: [prepare-release]
+    needs: [check-release]
+    if: needs.check-release.outputs.should_release == 'true'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Run syntax check and unit tests
+        run: |
+          npm run check
+          npm test
+
+  validate-terraform:
+    name: Validate Terraform (${{ matrix.terraform-dir }})
+    runs-on: ubuntu-latest
+    needs: [check-release]
+    if: needs.check-release.outputs.should_release == 'true'
 
     strategy:
       matrix:
@@ -173,51 +102,103 @@ jobs:
       fail-fast: false
 
     steps:
-      - name: Checkout code at tag
+      - name: Checkout code
         uses: actions/checkout@v7
-        with:
-          ref: ${{ github.ref }}
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: ~1.17.0
 
-      - name: Validate Terraform Configuration
-        run: |
-          echo "Validating ${{ matrix.terraform-dir }} at version ${{ needs.prepare-release.outputs.version }}"
-          terraform init -backend=false
-          terraform validate
+      - name: Validate Terraform configuration and required files
         working-directory: ${{ matrix.terraform-dir }}
-
-      - name: Check for required files
         run: |
-          echo "Checking for required files in ${{ matrix.terraform-dir }}"
-
-          required_files="main.tf variables.tf outputs.tf terraform.tfvars.example"
-          missing=0
-
-          for file in $required_files; do
+          for file in main.tf variables.tf outputs.tf terraform.tfvars.example; do
             if [ ! -f "$file" ]; then
-              echo "❌ Missing: $file"
-              missing=1
-            else
-              echo "✅ Found: $file"
+              echo "Missing required file: $file"
+              exit 1
             fi
           done
+          terraform init -backend=false
+          terraform validate
 
-          if [ $missing -eq 1 ]; then
-            echo "❌ Some required files are missing"
-            exit 1
-          else
-            echo "✅ All required files present"
-          fi
-        working-directory: ${{ matrix.terraform-dir }}
-
-  create-changelog-pr:
-    name: Create CHANGELOG Update PR
+  publish-release:
+    name: Publish Semantic Release
     runs-on: ubuntu-latest
-    needs: [prepare-release, validate-release]
+    needs: [check-release, validate-stack-builder, validate-terraform]
+    if: needs.check-release.outputs.should_release == 'true'
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      published: ${{ steps.release.outputs.published }}
+      version: ${{ steps.release.outputs.version }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+
+      - name: Install semantic-release
+        run: |
+          npm install -g \
+            semantic-release@^26.0.0 \
+            conventional-changelog-conventionalcommits@^8.0.0
+
+      - name: Run semantic-release
+        id: release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EXPECTED_VERSION: ${{ needs.check-release.outputs.next_version }}
+        run: |
+          npx semantic-release 2>&1 | tee release.log
+          VERSION=$(
+            grep -oE 'Published release [0-9]+\.[0-9]+\.[0-9]+' release.log \
+              | awk '{print $NF}' \
+              | tail -n 1 || true
+          )
+          if [ -z "$VERSION" ] && [ -n "$EXPECTED_VERSION" ]; then
+            if gh release view "v${EXPECTED_VERSION}" >/dev/null 2>&1; then
+              VERSION="$EXPECTED_VERSION"
+            fi
+          fi
+          if [ -n "$VERSION" ]; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+            echo "version=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Summary
+        if: steps.release.outputs.published == 'true'
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          REPO_URL: https://github.com/${{ github.repository }}
+        run: |
+          {
+            echo "## Release v${VERSION}"
+            echo ""
+            echo "- **Tag:** \`v${VERSION}\`"
+            echo "- **Commit:** \`${GITHUB_SHA}\`"
+            echo "- **Release Notes:** [v${VERSION}](${REPO_URL}/releases/tag/v${VERSION})"
+            echo "- **Quickstart:** [QUICKSTART.md](${REPO_URL}/blob/v${VERSION}/QUICKSTART.md)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  sync-release-metadata:
+    name: Open Metadata Sync PR
+    runs-on: ubuntu-latest
+    needs: [publish-release]
+    if: needs.publish-release.outputs.published == 'true'
     permissions:
       contents: write
       pull-requests: write
@@ -231,66 +212,44 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '26'
+          node-version: '22'
 
-      - name: Install conventional-changelog
-        run: npm install -g conventional-changelog-cli
-
-      - name: Generate CHANGELOG
+      - name: Sync package.json and CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.publish-release.outputs.version }}
         run: |
-          echo "Generating CHANGELOG.md..."
-          conventional-changelog -p conventionalcommits -i CHANGELOG.md -s -r 0
+          gh release view "v${VERSION}" --json body --jq '.body' > /tmp/release-notes.md
+          DATE=$(
+            gh release view "v${VERSION}" --json publishedAt --jq '.publishedAt[0:10]' \
+              || date -u +%Y-%m-%d
+          )
+          node scripts/sync-release-metadata.mjs \
+            --version "$VERSION" \
+            --date "$DATE" \
+            --notes-file /tmp/release-notes.md
 
       - name: Create Pull Request
         uses: peter-evans/create-pull-request@v8
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          commit-message: "docs: update CHANGELOG.md for v${{ needs.prepare-release.outputs.version }}"
-          title: "docs: update CHANGELOG.md for v${{ needs.prepare-release.outputs.version }}"
+          commit-message: >-
+            chore(release): sync package.json and CHANGELOG.md for
+            v${{ needs.publish-release.outputs.version }}
+          title: >-
+            chore(release): sync package.json and CHANGELOG.md for
+            v${{ needs.publish-release.outputs.version }}
           body: |
-            ## 📝 CHANGELOG Update for v${{ needs.prepare-release.outputs.version }}
+            ## Release Metadata Sync for v${{ needs.publish-release.outputs.version }}
 
-            This PR updates the CHANGELOG.md file with the changes from the latest release.
+            Automated follow-up PR created after publishing GitHub Release
+            `v${{ needs.publish-release.outputs.version }}`.
 
             ### Changes
-            - Updated CHANGELOG.md with release notes for v${{ needs.prepare-release.outputs.version }}
-
-            ### Review
-            - [ ] CHANGELOG accurately reflects release changes
-            - [ ] Formatting is correct
-            - [ ] Version number matches release
-
-            ---
-            *Auto-generated by release workflow*
-          branch: docs/changelog-v${{ needs.prepare-release.outputs.version }}
+            - Updated `package.json` version to `${{ needs.publish-release.outputs.version }}`
+            - Added `v${{ needs.publish-release.outputs.version }}` entry to `CHANGELOG.md`
+          branch: chore/release-metadata-v${{ needs.publish-release.outputs.version }}
           delete-branch: true
           labels: |
             documentation
             automated
-
-  notification:
-    name: Send Release Notification
-    runs-on: ubuntu-latest
-    needs: [prepare-release, validate-release]
-    if: success()
-
-    steps:
-      - name: Release Success Summary
-        run: |
-          echo "## ✅ Release Pipeline Completed Successfully" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### 🎉 Release v${{ needs.prepare-release.outputs.version }}" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "All validation checks passed!" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          VERSION="${{ needs.prepare-release.outputs.version }}"
-          REPO_URL="https://github.com/${{ github.repository }}"
-          echo "#### Next Steps:" >> $GITHUB_STEP_SUMMARY
-          echo "1. Review the [release notes](${REPO_URL}/releases/tag/v${VERSION})" >> $GITHUB_STEP_SUMMARY
-          echo "2. Review and merge the CHANGELOG PR" >> $GITHUB_STEP_SUMMARY
-          echo "3. Deploy using the instructions in the release notes" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "#### 📚 Documentation:" >> $GITHUB_STEP_SUMMARY
-          echo "- [Quickstart](${REPO_URL}/blob/v${VERSION}/QUICKSTART.md)" >> $GITHUB_STEP_SUMMARY
-          echo "- [Security](${REPO_URL}/blob/v${VERSION}/SECURITY.md)" >> $GITHUB_STEP_SUMMARY
-          echo "- [Testing](${REPO_URL}/blob/v${VERSION}/TESTING_GUIDE.md)" >> $GITHUB_STEP_SUMMARY

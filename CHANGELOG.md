@@ -7,25 +7,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-- Zero-dependency CLI (`bin/selfhosted-devops.mjs` / `package.json`) with `init`, `validate`, and `generate` subcommands for deterministic GitOps stack generation.
-- Bidirectional `stack-spec.json` import (`parseStackSpec` + **Import Spec** button in Stack Builder UI).
-- Optional **AWS Secrets Manager** (`runner_token_secret_arn`) and **Azure Key Vault** (`key_vault_secret_id`) boot-time token fetch with least-privilege IAM / Managed Identity access so runner tokens do not need to be passed in plaintext `user-data` / `cloud-init`.
-- Terraform-to-Stack Builder contract tests verifying every emitted `tfvars` key exists in the target root's `variables.tf`.
-- JSON syntax highlighting mode in Stack Builder (`docs/js/highlight.js`) for the AI Blueprint tab.
-- `disk_encryption_set_id` variable exposure across `azure/{github-runner,gitlab-runner,azure-devops-agent}` roots.
-- `aws/ec2-single`, `aws/eks`, and `azure/aks` coverage in Terraform CI workflows, Dependabot, release validation, and `scripts/run-tests.sh`.
+## [1.15.0] - 2027-01-02
 
-### Changed
-- Made `estimateMonthlyCost()` target-aware (Docker host, single EC2, EKS control plane, AWS NAT Gateway, scale-to-zero).
-- Hardened `aws/ec2-single` IMDSv2 hop limit from `2` to `1` and bound VM runner metrics ports to `127.0.0.1`.
-- Improved Stack Builder accessibility (WAI-ARIA keyboard tab navigation, modal focus trapping, keyboard-activatable diagram preview) and updated stale "Image Builder" labels to "Stack Builder".
-- Removed undocumented webhook scaling variables from `PRODUCTION_FEATURES.md` in favor of Kubernetes scale-to-zero guidance.
+### Added
+- Linked Stack Builder verification findings directly to controls, fitted desktop right panel, and improved scrollbars (#146).
 
 ### Fixed
-- Fixed Stack Builder URL sharing (`buildShareUrl` / `loadStateFromUrl`) for `aws-ec2`, `aws-eks`, `azure-aks`, and `ephemeral=false`.
-- Removed duplicate `modules/aws-asg` and `modules/azure-vmss` entries in `.github/workflows/terraform-validation.yml`.
-- Added `docs/js/diagram.js` to the `node --check` step in `.github/workflows/pages.yml`.
+- Fixed squeezed mobile code panel and improved mobile responsiveness in Stack Builder (#147).
+
+### Changed
+- Updated `hashicorp/helm` provider constraint to `~> 3.3` in `aws/eks` (#135) and `azure/aks` (#137), and bumped GitHub Actions workflows (#134, #136, #138, #139, #140).
+
+## [1.14.1] - 2027-01-01
+
+### Fixed
+- Resolved all 11 `tflint` unused declaration warnings across Terraform roots and modules and enforced `tflint` in CI (#145).
+
+### Changed
+- Added unified local lint gate (`scripts/lint.sh`), `actionlint`, `.tflint.hcl`, and Stack Builder CI checks (#144).
+
+## [1.14.0] - 2027-01-01
+
+### Added
+- Added remote Terraform backend state templates, EKS/AKS `ServiceAccount` YAML outputs, and Kubernetes/Docker Compose CI validation (#143).
+
+## [1.13.1] - 2027-01-01
+
+### Changed
+- Consolidated Terraform validation matrix jobs, added workflow concurrency guards, and eliminated redundant CI runs (#142).
+
+## [1.13.0] - 2027-01-01
+
+### Added
+- Zero-dependency CLI (`bin/selfhosted-devops.mjs` / `package.json`) with `init`, `validate`, and `generate` subcommands for deterministic GitOps stack generation (#141).
+- Bidirectional `stack-spec.json` import (`parseStackSpec` + **Import Spec** button in Stack Builder UI) (#141).
+- Optional **AWS Secrets Manager** (`runner_token_secret_arn`) and **Azure Key Vault** (`key_vault_secret_id`) boot-time token fetch with least-privilege IAM / Managed Identity access (#141).
+- Terraform-to-Stack Builder contract tests verifying every emitted `tfvars` key exists in the target root's `variables.tf` (#141).
+- JSON syntax highlighting mode in Stack Builder (`docs/js/highlight.js`) for the AI Blueprint tab (#141).
+
+## [1.12.0] - 2027-01-01
+
+### Added
+- `disk_encryption_set_id` variable exposure across `azure/{github-runner,gitlab-runner,azure-devops-agent}` roots (#133).
+- `aws/ec2-single`, `aws/eks`, and `azure/aks` coverage in Terraform CI workflows, Dependabot, release validation, and `scripts/run-tests.sh` (#133).
+
+### Changed
+- Made `estimateMonthlyCost()` target-aware (Docker host, single EC2, EKS control plane, AWS NAT Gateway, scale-to-zero) (#133).
+- Hardened `aws/ec2-single` IMDSv2 hop limit from `2` to `1` and bound VM runner metrics ports to `127.0.0.1` (#133).
+- Improved Stack Builder accessibility (WAI-ARIA keyboard tab navigation, modal focus trapping, keyboard-activatable diagram preview) and updated stale "Image Builder" labels to "Stack Builder" (#133).
+- Removed undocumented webhook scaling variables from `PRODUCTION_FEATURES.md` in favor of Kubernetes scale-to-zero guidance (#133).
+
+### Fixed
+- Fixed Stack Builder URL sharing (`buildShareUrl` / `loadStateFromUrl`) for `aws-ec2`, `aws-eks`, `azure-aks`, and `ephemeral=false` (#133).
+- Removed duplicate `modules/aws-asg` and `modules/azure-vmss` entries in `.github/workflows/terraform-validation.yml` (#133).
+- Added `docs/js/diagram.js` to the `node --check` step in `.github/workflows/pages.yml` (#133).
 
 ## [1.11.0] - 2026-12-31
 
