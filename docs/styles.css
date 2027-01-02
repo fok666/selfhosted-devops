@@ -504,6 +504,167 @@ code {
   white-space: nowrap;
 }
 
+.version-pill {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  color: var(--accent);
+  background: rgba(88, 166, 255, 0.14);
+  border: 1px solid rgba(88, 166, 255, 0.28);
+  padding: 0.03rem 0.38rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.version-pill.is-custom {
+  color: var(--success);
+  background: rgba(63, 185, 80, 0.14);
+  border-color: rgba(63, 185, 80, 0.35);
+}
+
+.pin-count-pill {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: rgba(88, 166, 255, 0.14);
+  border: 1px solid rgba(88, 166, 255, 0.28);
+  padding: 0.05rem 0.42rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.pin-count-pill.is-custom {
+  color: var(--success);
+  background: rgba(63, 185, 80, 0.14);
+  border-color: rgba(63, 185, 80, 0.35);
+}
+
+.pin-count-pill.is-muted {
+  color: var(--text-muted);
+  background: rgba(110, 118, 129, 0.16);
+  border-color: var(--border);
+}
+
+/* Version Pins Subpanel */
+.version-pins-panel {
+  margin-top: 0.8rem;
+}
+
+.version-pins-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.6rem;
+}
+
+.version-pins-summary {
+  font-size: 0.8rem;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.version-pins-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.version-pins-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem 0.75rem;
+}
+
+.version-pin-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  padding: 0.48rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+}
+
+.version-pin-row.is-custom {
+  border-color: rgba(63, 185, 80, 0.45);
+}
+
+.version-pin-row.is-invalid {
+  border-color: var(--danger);
+}
+
+.version-pin-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.version-pin-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.version-pin-arg {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.version-pin-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.version-pin-input {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  padding: 0.32rem 0.5rem;
+}
+
+.version-pin-input.is-custom {
+  border-color: rgba(63, 185, 80, 0.55);
+}
+
+.version-pin-input.is-invalid {
+  border-color: var(--danger);
+}
+
+.version-pin-reset {
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  border-radius: 6px;
+  padding: 0.24rem 0.46rem;
+  font-size: 0.75rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.version-pin-reset:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.version-pins-footnote {
+  margin-top: 0.6rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--border);
+}
+
 .component-desc {
   display: block;
   margin-top: 0.15rem;
@@ -1523,7 +1684,8 @@ code {
   .two-col,
   .three-col,
   .component-grid,
-  .toggles-row {
+  .toggles-row,
+  .version-pins-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .card {

@@ -250,8 +250,8 @@ export function applyComponentUpdates(filesMap, versions) {
 
   // 4. docs/js/generator.js (runner pin defaults & generated CI templates)
   updateFile('docs/js/generator.js', [
-    [/(ARG GITHUB_RUNNER_VERSION=)([0-9]+\.[0-9]+\.[0-9]+)(')/, versions.githubRunner, 'GITHUB_RUNNER_VERSION'],
-    [/(ARG AZP_AGENT_VERSION=)([0-9]+\.[0-9]+\.[0-9]+)(')/, versions.azpAgent, 'AZP_AGENT_VERSION'],
+    [/(arg: 'GITHUB_RUNNER_VERSION', default: ')([0-9]+\.[0-9]+\.[0-9]+)(')/, versions.githubRunner, 'GITHUB_RUNNER_VERSION'],
+    [/(arg: 'AZP_AGENT_VERSION', default: ')([0-9]+\.[0-9]+\.[0-9]+)(')/, versions.azpAgent, 'AZP_AGENT_VERSION'],
     [/(uses: actions\/checkout@)(v\d+)(\s)/, `v${versions.actionCheckoutMajor}`, 'generated actions/checkout'],
     [/(uses: docker\/setup-qemu-action@)(v\d+)(\s)/, `v${versions.actionQemuMajor}`, 'generated docker/setup-qemu-action'],
     [/(uses: docker\/setup-buildx-action@)(v\d+)(\s)/, `v${versions.actionBuildxMajor}`, 'generated docker/setup-buildx-action'],

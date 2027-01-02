@@ -23,10 +23,12 @@ import {
   generateStackBlueprint,
   generateStackBundleFiles,
   generateTerraformStack,
+  getActiveVersionPins,
   normalizeConfig,
   parseStackSpec,
   resolveComponents,
-  resolveImageReference
+  resolveImageReference,
+  sanitizeVersionPin
 } from './generator.js';
 import { highlightCode } from './highlight.js';
 import { generateArchitectureSvg } from './diagram.js';
@@ -45,6 +47,7 @@ const state = {
   ephemeral: true,
   nonRoot: true,
   pinVersions: false,
+  versionOverrides: {},
   extraAptPackages: '',
   searchQuery: '',
   activePreset: 'iac',
@@ -125,6 +128,21 @@ function loadStateFromUrl() {
   if (params.has('pin')) {
     state.pinVersions = params.get('pin') === '1';
   }
+  if (params.has('pins')) {
+    const overrides = {};
+    for (const pair of params.get('pins').split(',')) {
+      const idx = pair.indexOf(':');
+      if (idx > 0) {
+        const arg = pair.slice(0, idx).trim();
+        const val = pair.slice(idx + 1).trim();
+        if (arg && val) overrides[arg] = val;
+      }
+    }
+    state.versionOverrides = overrides;
+    if (Object.keys(overrides).length > 0 && !params.has('pin')) {
+      state.pinVersions = true;
+    }
+  }
   if (params.has('apt')) {
     state.extraAptPackages = params.get('apt');
   }
@@ -188,7 +206,16 @@ function buildShareUrl() {
   url.searchParams.set('tag', cfg.imageTag);
   url.searchParams.set('ephemeral', cfg.ephemeral ? '1' : '0');
   if (!cfg.nonRoot) url.searchParams.set('nonRoot', '0');
-  if (cfg.pinVersions) url.searchParams.set('pin', '1');
+  if (cfg.pinVersions) {
+    url.searchParams.set('pin', '1');
+    const activePins = getActiveVersionPins(cfg);
+    const customPairs = activePins.pins
+      .filter((p) => p.isCustom)
+      .map((p) => `${p.arg}:${p.value}`);
+    if (customPairs.length > 0) {
+      url.searchParams.set('pins', customPairs.join(','));
+    }
+  }
   if (cfg.extraAptPackages.length) url.searchParams.set('apt', cfg.extraAptPackages.join(' '));
   url.searchParams.set('target', cfg.infra.deploymentTarget);
   if (['aws', 'azure', 'aws-ec2', 'aws-eks', 'azure-aks'].includes(cfg.infra.deploymentTarget)) {
@@ -422,6 +449,7 @@ function renderRunners() {
       state.runner = runner.id;
       renderRunners();
       renderImageSources();
+      renderVersionPins();
       renderOutputs();
     };
     btn.addEventListener('click', (e) => {
@@ -476,6 +504,7 @@ function renderImageSources() {
       renderImageSources();
       renderPresets();
       renderComponents();
+      renderVersionPins();
       renderOutputs();
     };
     card.addEventListener('click', (e) => {
@@ -531,6 +560,7 @@ function renderPresets() {
       $('image-tag-input').value = state.imageTag;
       renderPresets();
       renderComponents();
+      renderVersionPins();
       renderOutputs();
     });
 
@@ -636,6 +666,7 @@ function renderComponents() {
       state.activePreset = detectPreset(state.components);
       renderPresets();
       renderComponents();
+      renderVersionPins();
       renderOutputs();
     });
     head.appendChild(toggleAllBtn);
@@ -649,6 +680,14 @@ function renderComponents() {
       const label = document.createElement('label');
       label.className = `component-item${checked ? ' checked' : ''}`;
       label.dataset.componentId = comp.id;
+      const pinMeta = comp.versionPin;
+      const rawOverride = pinMeta ? state.versionOverrides[pinMeta.arg] : '';
+      const pinSanitized = rawOverride ? sanitizeVersionPin(rawOverride) : { valid: true, value: '' };
+      const effectivePin = pinMeta ? (pinSanitized.valid && pinSanitized.value ? pinSanitized.value : pinMeta.default) : '';
+      const isCustomPin = Boolean(pinMeta && pinSanitized.valid && pinSanitized.value && pinSanitized.value !== pinMeta.default);
+      const versionPillHtml = checked && state.pinVersions && pinMeta
+        ? `<span class="version-pill${isCustomPin ? ' is-custom' : ''}" data-version-pill-arg="${escapeHtml(pinMeta.arg)}" title="${escapeHtml(pinMeta.arg)}=${escapeHtml(effectivePin)}">${escapeHtml(effectivePin)}</span>`
+        : '';
       label.innerHTML = `
         <input type="checkbox" ${checked ? 'checked' : ''} />
         <div class="component-meta">
@@ -656,6 +695,7 @@ function renderComponents() {
             <span class="component-name">${comp.name}</span>
             <span class="component-top-right">
               <span class="control-badge-slot" data-badge-slot="component:${comp.id}"></span>
+              ${versionPillHtml}
               <span class="size-pill">+${comp.sizeMb} MB</span>
               ${renderBpTrigger('component', comp.id, comp.name)}
             </span>
@@ -679,6 +719,7 @@ function renderComponents() {
         state.activePreset = detectPreset(state.components);
         renderPresets();
         renderComponents();
+        renderVersionPins();
         renderOutputs();
       });
 
@@ -694,6 +735,153 @@ function renderComponents() {
     empty.className = 'field-note';
     empty.textContent = `No components match "${state.searchQuery.trim()}".`;
     container.appendChild(empty);
+  }
+}
+
+function updateVersionPinsHeader(activePins) {
+  const pill = $('pin-versions-count-pill');
+  const summaryEl = $('version-pins-summary');
+  const copyBtn = $('copy-build-args-btn');
+  const resetBtn = $('reset-version-pins-btn');
+
+  const pinCount = activePins.pins.length;
+  const customCount = activePins.pins.filter((p) => p.isCustom).length;
+
+  if (pill) {
+    if (!activePins.applicable) {
+      pill.textContent = 'prebuilt';
+      pill.className = 'pin-count-pill is-muted';
+    } else if (pinCount === 0) {
+      pill.textContent = '0 ARGs';
+      pill.className = 'pin-count-pill is-muted';
+    } else if (state.pinVersions) {
+      pill.textContent = customCount > 0 ? `${pinCount} ARGs · ${customCount} custom` : `${pinCount} ARGs`;
+      pill.className = `pin-count-pill${customCount > 0 ? ' is-custom' : ''}`;
+    } else {
+      pill.textContent = `${pinCount} pinnable`;
+      pill.className = 'pin-count-pill is-muted';
+    }
+  }
+
+  if (summaryEl) {
+    if (!activePins.applicable) {
+      summaryEl.textContent = activePins.reason;
+    } else if (pinCount === 0) {
+      summaryEl.textContent = 'No ARG-pinnable binary tools in the current selection (selected tools use APT/package managers).';
+    } else {
+      summaryEl.innerHTML = `Pinning <strong>${pinCount}</strong> tool${pinCount === 1 ? '' : 's'} via Dockerfile <code>ARG</code>${customCount > 0 ? ` (<strong>${customCount}</strong> customized)` : ''}`;
+    }
+  }
+
+  if (copyBtn) {
+    copyBtn.classList.toggle('hidden', !activePins.applicable || pinCount === 0);
+  }
+  if (resetBtn) {
+    resetBtn.classList.toggle('hidden', customCount === 0);
+  }
+}
+
+function renderVersionPins() {
+  const panel = $('version-pins-panel');
+  const grid = $('version-pins-grid');
+  const footnote = $('version-pins-footnote');
+  if (!panel || !grid || !footnote) return;
+
+  const activePins = getActiveVersionPins(state);
+  updateVersionPinsHeader(activePins);
+  panel.classList.toggle('hidden', !state.pinVersions);
+
+  grid.innerHTML = '';
+  if (!state.pinVersions || !activePins.applicable || activePins.pins.length === 0) {
+    grid.classList.add('hidden');
+  } else {
+    grid.classList.remove('hidden');
+    for (const pin of activePins.pins) {
+      const rawVal = Object.prototype.hasOwnProperty.call(state.versionOverrides, pin.arg)
+        ? state.versionOverrides[pin.arg]
+        : pin.defaultVersion;
+      const check = sanitizeVersionPin(rawVal);
+      const isInvalid = !check.valid;
+      const isCustom = !isInvalid && check.value !== '' && check.value !== pin.defaultVersion;
+
+      const row = document.createElement('div');
+      row.className = `version-pin-row${isInvalid ? ' is-invalid' : (isCustom ? ' is-custom' : '')}`;
+      row.dataset.pinArg = pin.arg;
+
+      const meta = document.createElement('div');
+      meta.className = 'version-pin-meta';
+      meta.innerHTML = `
+        <span class="version-pin-label" title="${escapeHtml(pin.label)}">${escapeHtml(pin.label)}</span>
+        <span class="version-pin-arg" title="ARG ${escapeHtml(pin.arg)}">${escapeHtml(pin.arg)}</span>
+      `;
+
+      const inputWrap = document.createElement('div');
+      inputWrap.className = 'version-pin-input-wrap';
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = `input version-pin-input${isInvalid ? ' is-invalid' : (isCustom ? ' is-custom' : '')}`;
+      input.value = rawVal;
+      input.placeholder = pin.defaultVersion;
+      input.maxLength = 64;
+      input.setAttribute('aria-label', `${pin.label} (${pin.arg}) version`);
+
+      const resetRowBtn = document.createElement('button');
+      resetRowBtn.type = 'button';
+      resetRowBtn.className = `version-pin-reset${(isCustom || isInvalid) ? '' : ' hidden'}`;
+      resetRowBtn.title = `Reset ${pin.arg} to default (${pin.defaultVersion})`;
+      resetRowBtn.setAttribute('aria-label', `Reset ${pin.label} version to ${pin.defaultVersion}`);
+      resetRowBtn.textContent = '↺';
+
+      const applyInputUpdate = (nextRaw) => {
+        const trimmed = nextRaw.trim();
+        if (!trimmed || trimmed === pin.defaultVersion) {
+          delete state.versionOverrides[pin.arg];
+        } else {
+          state.versionOverrides[pin.arg] = nextRaw;
+        }
+        const status = sanitizeVersionPin(nextRaw);
+        const nowInvalid = !status.valid;
+        const nowCustom = !nowInvalid && status.value !== '' && status.value !== pin.defaultVersion;
+        row.classList.toggle('is-invalid', nowInvalid);
+        row.classList.toggle('is-custom', nowCustom);
+        input.classList.toggle('is-invalid', nowInvalid);
+        input.classList.toggle('is-custom', nowCustom);
+        resetRowBtn.classList.toggle('hidden', !(nowCustom || nowInvalid));
+
+        // Sync Step 4 component pill in-place if visible
+        const compPill = document.querySelector(`[data-version-pill-arg="${pin.arg}"]`);
+        if (compPill) {
+          const eff = !nowInvalid && status.value ? status.value : pin.defaultVersion;
+          compPill.textContent = eff;
+          compPill.title = `${pin.arg}=${eff}`;
+          compPill.classList.toggle('is-custom', nowCustom);
+        }
+
+        updateVersionPinsHeader(getActiveVersionPins(state));
+        renderOutputs();
+      };
+
+      input.addEventListener('input', (e) => applyInputUpdate(e.target.value));
+      resetRowBtn.addEventListener('click', () => {
+        input.value = pin.defaultVersion;
+        applyInputUpdate(pin.defaultVersion);
+      });
+
+      inputWrap.appendChild(input);
+      inputWrap.appendChild(resetRowBtn);
+      row.appendChild(meta);
+      row.appendChild(inputWrap);
+      grid.appendChild(row);
+    }
+  }
+
+  if (state.pinVersions && activePins.applicable && activePins.unpinnedComponents.length > 0) {
+    const names = activePins.unpinnedComponents.map((c) => c.name).join(', ');
+    footnote.textContent = `Managed via APT / package manager (not ARG-pinned): ${names}.`;
+    footnote.classList.remove('hidden');
+  } else {
+    footnote.classList.add('hidden');
   }
 }
 
@@ -825,6 +1013,15 @@ function applyVerificationFix(action) {
   } else if (action === 'enablePinVersions') {
     state.pinVersions = true;
     $('pin-versions-checkbox').checked = true;
+    renderComponents();
+    renderVersionPins();
+  } else if (action === 'clearInvalidPins') {
+    const { valid } = normalizeConfig(state).versionOverrides
+      ? { valid: normalizeConfig(state).versionOverrides }
+      : { valid: {} };
+    state.versionOverrides = { ...valid };
+    renderComponents();
+    renderVersionPins();
   } else if (action === 'fixLatestTag') {
     state.imageTag = `custom-${state.activePreset || 'v1'}`;
     $('image-tag-input').value = state.imageTag;
@@ -842,17 +1039,20 @@ function applyVerificationFix(action) {
     state.activePreset = detectPreset(state.components);
     renderPresets();
     renderComponents();
+    renderVersionPins();
   } else if (action === 'setK8sModeKubernetes') {
     state.infra.k8s.containerMode = 'kubernetes';
     renderInfraControls();
   } else if (action === 'useFok666Source') {
     state.imageSource = 'fok666';
     renderImageSources();
+    renderVersionPins();
   } else if (action === 'addKubectl') {
     state.components = resolveComponents([...state.components, 'kubectl']);
     state.activePreset = detectPreset(state.components);
     renderPresets();
     renderComponents();
+    renderVersionPins();
   } else if (action === 'useSinglePlatform') {
     state.platforms = ['linux/amd64'];
     renderPlatformsAndBase();
@@ -1253,6 +1453,7 @@ function bindEvents() {
     $('image-tag-input').value = state.imageTag;
     renderPresets();
     renderComponents();
+    renderVersionPins();
     renderOutputs();
   });
 
@@ -1264,6 +1465,7 @@ function bindEvents() {
 
   $('extra-apt-input').addEventListener('input', (e) => {
     state.extraAptPackages = e.target.value;
+    renderVersionPins();
     renderOutputs();
   });
 
@@ -1279,7 +1481,30 @@ function bindEvents() {
 
   $('pin-versions-checkbox').addEventListener('change', (e) => {
     state.pinVersions = e.target.checked;
+    renderComponents();
+    renderVersionPins();
     renderOutputs();
+  });
+
+  $('copy-build-args-btn').addEventListener('click', () => {
+    const activePins = getActiveVersionPins(state);
+    if (!activePins.applicable || activePins.pins.length === 0) {
+      showToast('No active version pins to copy.');
+      return;
+    }
+    const flags = activePins.pins.map((p) => `--build-arg ${p.arg}=${p.value}`).join(' \\\n  ');
+    copyText(flags, `Copied ${activePins.pins.length} --build-arg flag${activePins.pins.length === 1 ? '' : 's'}!`);
+  });
+
+  $('reset-version-pins-btn').addEventListener('click', () => {
+    const activePins = getActiveVersionPins(state);
+    for (const pin of activePins.pins) {
+      delete state.versionOverrides[pin.arg];
+    }
+    renderComponents();
+    renderVersionPins();
+    renderOutputs();
+    showToast('Reset tool version pins to catalog defaults');
   });
 
   // Infrastructure & Terraform controls
@@ -1306,6 +1531,7 @@ function bindEvents() {
     }
     renderPresets();
     renderComponents();
+    renderVersionPins();
     renderOutputs();
   });
 
@@ -1425,6 +1651,7 @@ function bindEvents() {
       state.ephemeral = imported.ephemeral;
       state.nonRoot = imported.nonRoot;
       state.pinVersions = imported.pinVersions;
+      state.versionOverrides = { ...imported.versionOverrides };
       state.extraAptPackages = imported.extraAptPackages.join(' ');
       state.infra = {
         ...imported.infra,
@@ -1449,6 +1676,7 @@ function bindEvents() {
       renderPresets();
       renderPlatformsAndBase();
       renderComponents();
+      renderVersionPins();
       renderInfraControls();
       renderOutputs();
       window.history.replaceState(null, '', buildShareUrl());
@@ -1614,6 +1842,7 @@ function init() {
   renderPresets();
   renderPlatformsAndBase();
   renderComponents();
+  renderVersionPins();
   renderInfraControls();
   renderOutputs();
   bindEvents();

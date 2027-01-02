@@ -288,6 +288,7 @@ RUN curl -fsSL https://aka.ms/InstallAzureCLIDeb | bash \\
     name: 'AWS CLI v2',
     category: 'cloud',
     sizeMb: 240,
+    versionPin: { arg: 'AWS_CLI_VERSION', default: '2.24.0' },
     desc: 'Official AWS CLI v2 (multi-arch: x86_64 & aarch64).',
     bestPractice: {
       standard: 'AWS IAM Temporary Credentials',
@@ -297,7 +298,7 @@ RUN curl -fsSL https://aka.ms/InstallAzureCLIDeb | bash \\
     },
     dockerfile: `# AWS CLI v2
 RUN ARCH=$([ "\${TARGETARCH}" = "arm64" ] && echo "aarch64" || echo "x86_64") \\
-    && curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-\${ARCH}.zip" -o /tmp/awscliv2.zip \\
+    && curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-\${ARCH}\${AWS_CLI_VERSION:+-\${AWS_CLI_VERSION}}.zip" -o /tmp/awscliv2.zip \\
     && unzip -q /tmp/awscliv2.zip -d /tmp \\
     && /tmp/aws/install \\
     && rm -rf /tmp/aws /tmp/awscliv2.zip`
@@ -346,6 +347,7 @@ RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | d
     name: 'Terraform',
     category: 'iac',
     sizeMb: 95,
+    versionPin: { arg: 'TERRAFORM_VERSION', default: '1.11.4' },
     desc: 'HashiCorp Terraform CLI from official apt repository.',
     bestPractice: {
       standard: 'HashiCorp Signed APT & Automation',
@@ -358,7 +360,7 @@ RUN curl -fsSL https://apt.releases.hashicorp.com/gpg | gpg --dearmor -o /usr/sh
     && . /etc/os-release \\
     && echo "deb [arch=\${TARGETARCH} signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com \${VERSION_CODENAME} main" > /etc/apt/sources.list.d/hashicorp.list \\
     && apt-get update \\
-    && apt-get install -y --no-install-recommends terraform \\
+    && apt-get install -y --no-install-recommends "terraform\${TERRAFORM_VERSION:+=\${TERRAFORM_VERSION}*}" \\
     && rm -rf /var/lib/apt/lists/*`
   },
   'opentofu': {
@@ -457,6 +459,7 @@ RUN KUBECTL_VER="\${KUBECTL_VERSION:-\$(curl -fsSL https://dl.k8s.io/release/sta
     name: 'Helm',
     category: 'kubernetes',
     sizeMb: 55,
+    versionPin: { arg: 'HELM_VERSION', default: 'v3.17.3' },
     desc: 'Kubernetes package manager (v3).',
     bestPractice: {
       standard: 'Helm v3 Provenance & Pinning',
@@ -465,13 +468,14 @@ RUN KUBECTL_VER="\${KUBECTL_VERSION:-\$(curl -fsSL https://dl.k8s.io/release/sta
       refUrl: 'https://helm.sh/docs/topics/provenance/'
     },
     dockerfile: `# Helm
-RUN curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash`
+RUN curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | DESIRED_VERSION="\${HELM_VERSION:-}" bash`
   },
   'kustomize': {
     id: 'kustomize',
     name: 'Kustomize',
     category: 'kubernetes',
     sizeMb: 35,
+    versionPin: { arg: 'KUSTOMIZE_VERSION', default: '5.6.0' },
     desc: 'Kubernetes native configuration customization.',
     bestPractice: {
       standard: 'Declarative Kubernetes Overlays',
@@ -480,13 +484,18 @@ RUN curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm
       refUrl: 'https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/'
     },
     dockerfile: `# Kustomize
-RUN curl -fsSL https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh | bash -s -- /usr/local/bin`
+RUN if [ -n "\${KUSTOMIZE_VERSION:-}" ]; then \\
+      curl -fsSL https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh | bash -s -- "\${KUSTOMIZE_VERSION#v}" /usr/local/bin; \\
+    else \\
+      curl -fsSL https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh | bash -s -- /usr/local/bin; \\
+    fi`
   },
   'kubelogin': {
     id: 'kubelogin',
     name: 'kubelogin (AKS AAD)',
     category: 'kubernetes',
     sizeMb: 40,
+    versionPin: { arg: 'KUBELOGIN_VERSION', default: 'v0.2.8' },
     desc: 'Azure Kubernetes Service Entra ID / AAD credential plugin.',
     bestPractice: {
       standard: 'AKS Entra ID & Non-Interactive Auth',
@@ -495,8 +504,8 @@ RUN curl -fsSL https://raw.githubusercontent.com/kubernetes-sigs/kustomize/maste
       refUrl: 'https://learn.microsoft.com/en-us/azure/aks/managed-aad'
     },
     dockerfile: `# kubelogin
-RUN KUBELOGIN_VERSION=$(curl -fsSL https://api.github.com/repos/Azure/kubelogin/releases/latest | jq -r '.tag_name') \\
-    && curl -fsSL "https://github.com/Azure/kubelogin/releases/download/\${KUBELOGIN_VERSION}/kubelogin-linux-\${TARGETARCH}.zip" -o /tmp/kubelogin.zip \\
+RUN KUBELOGIN_VER="\${KUBELOGIN_VERSION:-\$(curl -fsSL https://api.github.com/repos/Azure/kubelogin/releases/latest | jq -r '.tag_name')}" \\
+    && curl -fsSL "https://github.com/Azure/kubelogin/releases/download/\${KUBELOGIN_VER}/kubelogin-linux-\${TARGETARCH}.zip" -o /tmp/kubelogin.zip \\
     && unzip -q /tmp/kubelogin.zip -d /tmp/kubelogin \\
     && mv "/tmp/kubelogin/bin/linux_\${TARGETARCH}/kubelogin" /usr/local/bin/kubelogin \\
     && chmod +x /usr/local/bin/kubelogin \\
@@ -507,6 +516,7 @@ RUN KUBELOGIN_VERSION=$(curl -fsSL https://api.github.com/repos/Azure/kubelogin/
     name: 'Argo CD CLI',
     category: 'kubernetes',
     sizeMb: 120,
+    versionPin: { arg: 'ARGOCD_VERSION', default: 'v2.14.11' },
     desc: 'GitOps continuous delivery CLI for Kubernetes.',
     bestPractice: {
       standard: 'CNCF GitOps Delivery',
@@ -515,7 +525,8 @@ RUN KUBELOGIN_VERSION=$(curl -fsSL https://api.github.com/repos/Azure/kubelogin/
       refUrl: 'https://argo-cd.readthedocs.io/en/stable/operator-manual/security/'
     },
     dockerfile: `# Argo CD CLI
-RUN curl -fsSL "https://github.com/argoproj/argo-cd/releases/latest/download/argocd-linux-\${TARGETARCH}" -o /usr/local/bin/argocd \\
+RUN ARGOCD_VER="\${ARGOCD_VERSION:-\$(curl -fsSL https://api.github.com/repos/argoproj/argo-cd/releases/latest | jq -r '.tag_name')}" \\
+    && curl -fsSL "https://github.com/argoproj/argo-cd/releases/download/\${ARGOCD_VER}/argocd-linux-\${TARGETARCH}" -o /usr/local/bin/argocd \\
     && chmod +x /usr/local/bin/argocd`
   },
   'flux': {
@@ -523,6 +534,7 @@ RUN curl -fsSL "https://github.com/argoproj/argo-cd/releases/latest/download/arg
     name: 'Flux CLI',
     category: 'kubernetes',
     sizeMb: 45,
+    versionPin: { arg: 'FLUX_VERSION', default: '2.5.1' },
     desc: 'GitOps toolkit CLI for Kubernetes.',
     bestPractice: {
       standard: 'CNCF Flux GitOps Security',
@@ -531,13 +543,14 @@ RUN curl -fsSL "https://github.com/argoproj/argo-cd/releases/latest/download/arg
       refUrl: 'https://fluxcd.io/flux/security/'
     },
     dockerfile: `# Flux CLI
-RUN curl -fsSL https://fluxcd.io/install.sh | bash`
+RUN curl -fsSL https://fluxcd.io/install.sh | FLUX_VERSION="\${FLUX_VERSION:-}" bash`
   },
   'powershell': {
     id: 'powershell',
     name: 'PowerShell (pwsh)',
     category: 'shell',
     sizeMb: 220,
+    versionPin: { arg: 'POWERSHELL_VERSION', default: '7.5.1' },
     desc: 'Cross-platform PowerShell 7 (multi-arch: x64 & arm64).',
     bestPractice: {
       standard: 'Cross-Platform PowerShell 7',
@@ -550,8 +563,9 @@ RUN apt-get update \\
     && apt-get install -y --no-install-recommends libicu-dev \\
     && rm -rf /var/lib/apt/lists/* \\
     && PWSH_ARCH=$([ "\${TARGETARCH}" = "arm64" ] && echo "arm64" || echo "x64") \\
-    && PWSH_VERSION=$(curl -fsSL https://api.github.com/repos/PowerShell/PowerShell/releases/latest | jq -r '.tag_name | ltrimstr("v")') \\
-    && curl -fsSL "https://github.com/PowerShell/PowerShell/releases/download/v\${PWSH_VERSION}/powershell-\${PWSH_VERSION}-linux-\${PWSH_ARCH}.tar.gz" -o /tmp/powershell.tar.gz \\
+    && PWSH_VER="\${POWERSHELL_VERSION:-\$(curl -fsSL https://api.github.com/repos/PowerShell/PowerShell/releases/latest | jq -r '.tag_name | ltrimstr(\"v\")')}" \\
+    && PWSH_VER="\${PWSH_VER#v}" \\
+    && curl -fsSL "https://github.com/PowerShell/PowerShell/releases/download/v\${PWSH_VER}/powershell-\${PWSH_VER}-linux-\${PWSH_ARCH}.tar.gz" -o /tmp/powershell.tar.gz \\
     && mkdir -p /opt/microsoft/powershell/7 \\
     && tar -xzf /tmp/powershell.tar.gz -C /opt/microsoft/powershell/7 \\
     && chmod +x /opt/microsoft/powershell/7/pwsh \\
@@ -595,6 +609,7 @@ RUN pwsh -NoLogo -NoProfile -Command "Set-PSRepository -Name PSGallery -Installa
     name: 'jq & yq',
     category: 'utilities',
     sizeMb: 18,
+    versionPin: { arg: 'YQ_VERSION', default: 'v4.45.4' },
     desc: 'Lightweight JSON (jq) and YAML (mikefarah/yq) processors.',
     bestPractice: {
       standard: 'Safe Structured Parsing in CI',
@@ -603,7 +618,8 @@ RUN pwsh -NoLogo -NoProfile -Command "Set-PSRepository -Name PSGallery -Installa
       refUrl: 'https://mikefarah.gitbook.io/yq/'
     },
     dockerfile: `# yq (jq is included in base utilities)
-RUN curl -fsSL "https://github.com/mikefarah/yq/releases/latest/download/yq_linux_\${TARGETARCH}" -o /usr/local/bin/yq \\
+RUN YQ_VER="\${YQ_VERSION:-\$(curl -fsSL https://api.github.com/repos/mikefarah/yq/releases/latest | jq -r '.tag_name')}" \\
+    && curl -fsSL "https://github.com/mikefarah/yq/releases/download/\${YQ_VER}/yq_linux_\${TARGETARCH}" -o /usr/local/bin/yq \\
     && chmod +x /usr/local/bin/yq`
   },
   'trivy': {
@@ -611,6 +627,7 @@ RUN curl -fsSL "https://github.com/mikefarah/yq/releases/latest/download/yq_linu
     name: 'Trivy Security Scanner',
     category: 'security',
     sizeMb: 85,
+    versionPin: { arg: 'TRIVY_VERSION', default: 'v0.62.1' },
     desc: 'Vulnerability, IaC misconfiguration, and SBOM scanner.',
     bestPractice: {
       standard: 'NIST SSDF / Shift-Left Scanning',
@@ -619,7 +636,7 @@ RUN curl -fsSL "https://github.com/mikefarah/yq/releases/latest/download/yq_linu
       refUrl: 'https://trivy.dev/latest/tutorials/integrations/github-actions/'
     },
     dockerfile: `# Trivy security scanner
-RUN curl -fsSL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin`
+RUN curl -fsSL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin \${TRIVY_VERSION:+v\${TRIVY_VERSION#v}}`
   },
   'gitleaks': {
     id: 'gitleaks',
@@ -743,6 +760,7 @@ RUN CF_ARCH=$([ "\${TARGETARCH}" = "arm64" ] && echo "arm64" || echo "x86_64") \
     name: 'TFLint',
     category: 'utilities',
     sizeMb: 35,
+    versionPin: { arg: 'TFLINT_VERSION', default: 'v0.56.0' },
     desc: 'Pluggable Terraform linter.',
     bestPractice: {
       standard: 'IaC Static Analysis Gate',
@@ -751,7 +769,7 @@ RUN CF_ARCH=$([ "\${TARGETARCH}" = "arm64" ] && echo "arm64" || echo "x86_64") \
       refUrl: 'https://github.com/terraform-linters/tflint#readme'
     },
     dockerfile: `# TFLint
-RUN curl -fsSL https://raw.githubusercontent.com/terraform-linters/tflint/master/install_linux.sh | bash`
+RUN curl -fsSL https://raw.githubusercontent.com/terraform-linters/tflint/master/install_linux.sh | TFLINT_VERSION="\${TFLINT_VERSION:-}" bash`
   },
   'sops-age': {
     id: 'sops-age',
@@ -811,6 +829,7 @@ RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \\
     name: 'Go (latest stable)',
     category: 'languages',
     sizeMb: 260,
+    versionPin: { arg: 'GO_VERSION', default: 'go1.24.3' },
     desc: 'Go compiler and toolchain installed to /usr/local/go.',
     bestPractice: {
       standard: 'Official Go Multi-Arch Tarball',
@@ -819,8 +838,8 @@ RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \\
       refUrl: 'https://go.dev/doc/install'
     },
     dockerfile: `# Go toolchain
-RUN GO_VERSION=$(curl -fsSL https://go.dev/VERSION?m=text | head -n 1) \\
-    && curl -fsSL "https://go.dev/dl/\${GO_VERSION}.linux-\${TARGETARCH}.tar.gz" -o /tmp/go.tar.gz \\
+RUN GO_VER="\${GO_VERSION:-\$(curl -fsSL https://go.dev/VERSION?m=text | head -n 1)}" \\
+    && curl -fsSL "https://go.dev/dl/\${GO_VER}.linux-\${TARGETARCH}.tar.gz" -o /tmp/go.tar.gz \\
     && tar -C /usr/local -xzf /tmp/go.tar.gz \\
     && rm -f /tmp/go.tar.gz
 ENV PATH="/usr/local/go/bin:\${PATH}"`

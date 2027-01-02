@@ -34,6 +34,10 @@
           "items": { "type": "string", "enum": ["linux/amd64", "linux/arm64"] }
         },
         "pinVersions": { "type": "boolean" },
+        "pinnedVersions": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
         "components": { "type": "array", "items": { "type": "string" } },
         "extraAptPackages": { "type": "array", "items": { "type": "string" } }
       }
