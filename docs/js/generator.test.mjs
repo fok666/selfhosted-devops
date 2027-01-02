@@ -839,3 +839,23 @@ test('CLI init, validate, and generate produce a complete stack bundle', () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('styles.css mobile media queries prevent squeezed code panels and horizontal overflow', () => {
+  const cssPath = new URL('../styles.css', import.meta.url);
+  const css = fs.readFileSync(cssPath, 'utf8');
+
+  const mobile1024Idx = css.indexOf('@media (max-width: 1024px)');
+  const mobile680Idx = css.indexOf('@media (max-width: 680px)');
+  assert.ok(mobile1024Idx !== -1 && mobile680Idx > mobile1024Idx, 'Expected 1024px and 680px media queries');
+
+  const block1024 = css.slice(mobile1024Idx, mobile680Idx);
+  const block680 = css.slice(mobile680Idx);
+
+  assert.match(block1024, /\.layout\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/, 'Mobile layout must use minmax(0, 1fr)');
+  assert.match(block1024, /\.tab-panel,\s*\.tab-panel\.tab-panel-fill\.active\s*\{[^}]*flex:\s*none;/, 'Mobile fill tab-panel must reset flex: none');
+  assert.match(block1024, /\.tab-panel,\s*\.tab-panel\.tab-panel-fill\.active\s*\{[^}]*min-height:\s*auto;/, 'Mobile fill tab-panel must reset min-height: auto');
+  assert.match(block1024, /\.tab-panel,\s*\.tab-panel\.tab-panel-fill\.active\s*\{[^}]*overflow:\s*visible;/, 'Mobile fill tab-panel must reset overflow: visible on both axes');
+  assert.match(block1024, /\.tab-panel\.tab-panel-fill\s*>\s*\.code-block\s*\{[^}]*min-height:\s*\d+px;/, 'Mobile fill code-block must have explicit min-height');
+  assert.match(block680, /overflow-x:\s*clip;/, 'Small mobile viewport should clip stray horizontal overflow');
+  assert.match(block680, /\.topbar\s*\{[^}]*position:\s*static;/, 'Small mobile topbar should unstick to preserve vertical space');
+});
