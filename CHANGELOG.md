@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.15.3] - 2027-01-02
+
+### 🐛 Bug Fixes
+
+* **security:** encrypt VPC Flow Logs CloudWatch Log Groups with KMS CMK (AWS-0017) ([#152](https://github.com/fok666/selfhosted-devops/issues/152)) ([78b4472](https://github.com/fok666/selfhosted-devops/commit/78b4472319f5d78513db239f92617d42a68c430c))
+
 ## [1.15.2] - 2027-01-02
 
 ### 🐛 Bug Fixes
